@@ -14,5 +14,5 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
 RUN useradd --system --uid 10001 --create-home appuser
 COPY --from=build /workspace/build/libs/*.jar /app/application.jar
 USER 10001
-EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/application.jar"]
+EXPOSE 10000
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=50", "-jar", "/app/application.jar"]
