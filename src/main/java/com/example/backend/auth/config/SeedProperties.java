@@ -1,0 +1,6 @@
+package com.example.backend.auth.config;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+@ConfigurationProperties("app.seed")
+public record SeedProperties(String email, String password) {}

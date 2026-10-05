@@ -1,0 +1,7 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "gradle": { "enabled": true },
+  "gradle-wrapper": { "enabled": true },
+  "github-actions": { "enabled": true }
+}

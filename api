@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+usage() {
+  cat <<'USAGE'
+Usage:
+  ./api db up       Start only the database and wait until it is healthy.
+  ./api all up      Build and start the API and database.
+  ./api all down    Stop all services without deleting database data.
+  ./api help        Show this help message.
+USAGE
+}
+
+ensure_docker_compose() {
+  if ! command -v docker >/dev/null 2>&1; then
+    printf 'Error: install the Docker CLI before using api.\n' >&2
+    exit 127
+  fi
+
+  if ! docker compose version >/dev/null 2>&1; then
+    printf 'Error: this project requires Docker Compose v2 (`docker compose`).\n' >&2
+    exit 127
+  fi
+}
+
+ensure_env_file() {
+  if [[ -e .env ]]; then
+    return
+  fi
+
+  if [[ ! -r .env.example ]]; then
+    printf 'Error: .env.example was not found at %s.\n' "$SCRIPT_DIR" >&2
+    exit 1
+  fi
+
+  (umask 077 && cp .env.example .env)
+  printf 'Created .env from .env.example. Review local settings before sharing this environment.\n'
+}
+
+if [[ $# -eq 1 && ( "$1" == "help" || "$1" == "--help" || "$1" == "-h" ) ]]; then
+  usage
+  exit 0
+fi
+
+if [[ $# -ne 2 ]]; then
+  usage >&2
+  exit 2
+fi
+
+case "$1:$2" in
+  db:up|all:up|all:down)
+    ;;
+  *)
+    printf 'Unknown command: %s %s\n\n' "$1" "$2" >&2
+    usage >&2
+    exit 2
+    ;;
+esac
+
+cd -- "$SCRIPT_DIR"
+ensure_docker_compose
+ensure_env_file
+
+case "$1:$2" in
+  db:up)
+    docker compose up --detach --wait --wait-timeout 180 database
+    ;;
+  all:up)
+    docker compose up --build --detach --wait --wait-timeout 180
+    api_binding="$(docker compose port api 8080)"
+    api_port="${api_binding##*:}"
+    api_port="${api_port//$'\r'/}"
+    if [[ -z "$api_port" ]]; then
+      printf 'Error: could not determine the API host port.\n' >&2
+      exit 1
+    fi
+    printf 'API is available from the host at http://localhost:%s\n' "$api_port"
+    ;;
+  all:down)
+    docker compose down --remove-orphans
+    ;;
+  *)
+    printf 'Unknown command: %s %s\n\n' "$1" "$2" >&2
+    usage >&2
+    exit 2
+    ;;
+esac
