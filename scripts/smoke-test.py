@@ -7,10 +7,31 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 BASE_URL = os.getenv("BASE_URL", "http://localhost:18080")
-SEED_USER_EMAIL = os.getenv("SEED_USER_EMAIL", "developer@example.test")
-SEED_USER_PASSWORD = os.getenv("SEED_USER_PASSWORD", "change-this-local-password")
+
+
+def configured_value(name, default):
+    """Read a setting from the process environment or the project's .env file."""
+    if name in os.environ:
+        return os.environ[name]
+
+    env_file = Path(__file__).resolve().parents[1] / ".env"
+    try:
+        lines = env_file.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return default
+
+    for line in lines:
+        key, separator, value = line.partition("=")
+        if separator and key.strip() == name:
+            return value.strip().strip("\"'")
+    return default
+
+
+SEED_USER_EMAIL = configured_value("SEED_USER_EMAIL", "developer@example.test")
+SEED_USER_PASSWORD = configured_value("SEED_USER_PASSWORD", "password123@")
 
 
 def request(path, method="GET", body=None, token=None, expected=200):
