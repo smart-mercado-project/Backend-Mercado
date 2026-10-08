@@ -1,13 +1,13 @@
-# Spring Boot Backend Template
+# Mercadô Backend
 
-A reusable foundation for building REST APIs with Java and Spring Boot.
+Mercadô REST backend, prepared to support the grocery-shopping domain.
 
-This template includes a working API, database migrations, JWT authentication, API documentation, local development tooling, and CI checks. It is designed to support different application domains. The included authentication and task features are complete examples that can be kept, changed, or removed.
+The repository includes the JWT authentication API and a persistent model for users, catalog, prices, shopping lists, active shopping sessions, carts, substitutions, and purchase history.
 
 ## What’s included
 
 - Spring Boot REST API with request validation and RFC 9457 Problem Details.
-- PostgreSQL with Flyway database migrations.
+- PostgreSQL with a five-step Flyway baseline for the Mercadô data model.
 - JWT access-token authentication and BCrypt password hashing.
 - Scalar API reference backed by an OpenAPI specification.
 - Spring Boot Actuator health checks and Prometheus metrics.
@@ -17,7 +17,7 @@ This template includes a working API, database migrations, JWT authentication, A
 - Integration tests using a real PostgreSQL database through Testcontainers.
 - GitHub Actions CI and Renovate dependency update proposals.
 
-The task API is a working vertical slice, not placeholder scaffolding. It demonstrates how to add a feature using the project’s API, application, model, and repository layers.
+The data model is documented in [the Mercadô database overview](docs/database/mercado-database.md), with one detailed page for each domain.
 
 ## Requirements
 
@@ -51,6 +51,7 @@ By default, the API is available at:
 - API base URL: `API_URL`
 - Scalar API reference: `${API_URL}/docs`
 - OpenAPI document: `${API_URL}/api`
+- Domain model guide: `${API_URL}/docs/domain-model.html`
 - PostgreSQL from the host: `localhost:15432`
 
 The Compose setup waits for PostgreSQL to become healthy before starting the API. Flyway applies pending migrations when the application starts.
@@ -82,14 +83,14 @@ The container includes Docker tooling for running the project’s Compose servic
 
 ### Authentication
 
-- `POST /api/authentication/register` creates an account and starts a device session.
+- `POST /api/authentication/register` creates a user and starts a device session.
 - `POST /api/authentication/login` starts a new device session.
 - `POST /api/authentication/refresh` rotates the refresh token and returns a new access and refresh token.
 - `POST /api/authentication/logout` revokes the device session identified by a refresh token in the request body.
-- `POST /api/authentication/logout-all` revokes every session for the authenticated account.
+- `POST /api/authentication/logout-all` revokes every session for the authenticated user.
 
 This API uses one HTTP JSON contract for native and web clients. Login and registration return
-both tokens in the response body; no user ID is returned separately because the account ID is in
+both tokens in the response body; no user ID is returned separately because the user ID is in
 the access JWT `sub` claim.
 
 ```json
@@ -135,14 +136,11 @@ Refresh tokens are random opaque values. The database stores only their SHA-256 
 successful refresh invalidates the submitted token and issues a replacement. Reuse of a rotated
 token revokes that device session, which helps contain a stolen token.
 
-### Tasks
+### Domain model
 
-The task endpoints require a valid bearer token. Each account can access only its own tasks.
+The database schema includes user profiles, reference dimensions and units, stores and categories, products and sellable SKUs, identifiers, comparison measures, private price observations, reusable shopping lists, one-active-session-per-user enforcement, cart snapshots, substitutions, and immutable purchase snapshots.
 
-- `GET /api/tasks`
-- `POST /api/tasks`
-- `PATCH /api/tasks/{id}`
-- `DELETE /api/tasks/{id}`
+The reference-data seed defines base conversions for mass, volume, length, unit count, package count, washes, and servings. It does not seed products or categories.
 
 ### Operations and documentation
 
@@ -158,9 +156,9 @@ The task endpoints require a valid bearer token. Each account can access only it
 
 The local PostgreSQL setup uses separate roles for application queries and Flyway migrations. The database initialization script creates the roles and grants their privileges when the PostgreSQL volume is first initialized. If you change database credentials after initialization, update the roles in PostgreSQL or recreate the local volume.
 
-A development-only seeder can create a demo account. It is enabled by the local Compose configuration, does not overwrite an existing account, and is not enabled by the production configuration. Configure it with `SEED_ENABLED`, `SEED_USER_EMAIL`, and `SEED_USER_PASSWORD`.
+A development-only seeder can create a demo user. It is enabled by the local Compose configuration, does not overwrite an existing user, and is disabled in the Render service configuration. Configure it with `SEED_ENABLED`, `SEED_USER_EMAIL`, and `SEED_USER_PASSWORD`.
 
-Flyway migrations live in `src/main/resources/db/migration`. Add a new versioned migration for each schema change; do not edit migrations that have already been applied to shared environments. Hibernate validates the schema and does not manage schema changes at runtime.
+Flyway migrations live in `src/main/resources/db/migration`. The current V1–V5 files form a clean initial baseline and replace the earlier template migrations. They require a fresh or deliberately reset database; an existing database with the old Flyway history must be reset before this baseline is deployed. Back up any data that must be retained before resetting it. After this baseline is applied, add a new versioned migration for each schema change and do not edit migrations already applied to shared environments. Hibernate validates the schema and does not manage schema changes at runtime.
 
 ## Authentication configuration
 
@@ -171,29 +169,32 @@ Configure the access-token lifetime with `JWT_ACCESS_TOKEN_TTL` (seconds), the a
 For browser clients, configure `CORS_ALLOWED_ORIGINS` with exact trusted origins. CORS is not
 needed by native clients. Configure HTTPS at the public deployment boundary.
 
-The template includes access-token validation, refresh rotation, reuse detection, per-device
-logout, and account-wide logout. Password recovery, multi-factor authentication, login rate
+The backend includes access-token validation, refresh rotation, reuse detection, per-device
+logout, and user-wide logout. Password recovery, multi-factor authentication, login rate
 limiting, and business-role authorization remain application-specific additions.
 
 ## Project structure
 
 ```text
-src/main/java/com/example/backend/
+src/main/java/com/mercado/backend/
   auth/
     api/          HTTP controllers, request/response DTOs, and mappers
     application/  registration, login, token issuance, and session renewal use cases
-    model/        account, authentication session, and refresh token entities
-    repository/   account, session, and refresh-token persistence
-    config/       development account seeder
+    model/        user, authentication session, and refresh token entities
+    repository/   user, session, and refresh-token persistence
+    config/       development user seeder
   common/
     api/          HTTP error responses using RFC 9457 Problem Details
     application/  application exceptions
   config/         Spring Security and OpenAPI configuration
-  task/
-    api/          task controller, HTTP DTOs, and mapper
-    application/  task use cases, commands, and results
-    model/        task entity
-    repository/   task persistence
+  catalog/model/     products, SKUs, identifiers, categories, comparisons
+  history/model/     purchases and immutable purchase lines
+  measurement/model/ dimensions and units
+  planning/model/    reusable shopping lists and list items
+  pricing/model/     user-submitted price observations
+  profile/model/     user profile
+  shopping/model/    shopping sessions, checklist, cart, substitutions
+  store/model/       store references
 src/main/resources/db/migration/
 src/test/                  integration tests
 docker/                    local PostgreSQL initialization
@@ -211,7 +212,7 @@ Run the full Gradle verification locally:
 ./gradlew check bootJar
 ```
 
-The integration tests start PostgreSQL with Testcontainers and exercise Flyway migrations, Hibernate schema validation, registration and login, refresh-token rotation and replay detection, JWT validation, task ownership, task operations, validation errors, and OpenAPI endpoints. Docker must be available to run these tests.
+The integration tests start PostgreSQL with Testcontainers and exercise Flyway migrations, Hibernate schema validation, registration and login, refresh-token rotation and replay detection, JWT validation, validation errors, and OpenAPI endpoints. Docker must be available to run these tests.
 
 Apply the configured Java formatter with:
 
