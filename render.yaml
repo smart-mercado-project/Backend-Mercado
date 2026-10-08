@@ -9,8 +9,6 @@ services:
     healthCheckPath: /actuator/health
     autoDeployTrigger: checksPass
     envVars:
-      - key: SPRING_PROFILES_ACTIVE
-        value: dev
       - key: DB_URL
         sync: false
       - key: DB_USER
@@ -25,9 +23,5 @@ services:
         sync: false
       - key: JWT_ISSUER
         sync: false
-      - key: SEED_USER_EMAIL
-        sync: false
-      - key: SEED_USER_PASSWORD
-        sync: false
       - key: SEED_ENABLED
-        value: "true"
+        value: "false"

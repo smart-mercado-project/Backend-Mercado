@@ -1,0 +1,173 @@
+# Domain: purchase history
+
+[Back to the database overview](../mercado-database.md)
+
+This domain records the fact that a shopping session was completed and preserves the lines that
+made up that purchase. A Purchase is not a payment, fiscal receipt, or live cart. PurchaseLine
+describes what was recorded at completion, not the current state of the catalog.
+
+## Domain map
+
+| Table | Concept | Relationship |
+| --- | --- | --- |
+| purchases | Completed shopping record | Belongs to one user and originates from one shopping session |
+| purchase_lines | Historical item lines | Belong to a purchase; SKU and source cart line are optional |
+
+```mermaid
+erDiagram
+    USERS ||--o{ PURCHASES : owns
+    SHOPPING_SESSIONS ||--o| PURCHASES : completes_as
+    STORES o|--o{ PURCHASES : context_for
+    PURCHASES ||--o{ PURCHASE_LINES : contains
+    CART_ITEMS o|--o{ PURCHASE_LINES : may_be_source
+    SKUS o|--o{ PURCHASE_LINES : identifies
+    MEASUREMENT_UNITS ||--o{ PURCHASE_LINES : gives_quantity_meaning
+```
+
+The unique source-session rule allows zero or one Purchase per ShoppingSession. The schema permits
+zero PurchaseLines structurally; the completion operation is responsible for requiring at least
+one eligible line before creating a Purchase.
+
+## purchases — completed purchase
+
+A Purchase exists when a ShoppingSession is completed. It has no separate status: the purchase
+record is the fact of completion. One source session must not produce duplicate purchases.
+
+**One row represents:** one completed shopping record for one user and one source session. It
+summarizes recorded outlay; it is not a payment transaction or fiscal receipt.
+
+| Field | Stored form | Meaning |
+| --- | --- | --- |
+| id | UUID<br>required<br>PK | UUID identifying the purchase. |
+| user_id | UUID<br>required<br>FK → users.id / delete RESTRICT; shopping_sessions.user_id / delete RESTRICT | User that owns the purchase history. |
+| source_session_id | UUID<br>required<br>FK → shopping_sessions.id / delete RESTRICT | Completed shopping session; unique among purchases. |
+| store_id | UUID<br>optional<br>FK → stores.id / delete RESTRICT | Optional store context. |
+| completed_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the session was completed. |
+| currency | VARCHAR(3)<br>required<br>default 'BRL' | Currency for monetary amounts, initially BRL. |
+| budget_amount | NUMERIC(14, 2)<br>optional | Optional session budget copied as historical context. |
+| total_amount | NUMERIC(14, 2)<br>required | Total recorded outlay for this purchase; cannot be negative. |
+| created_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the historical record was created. |
+
+### Relationships and rules
+
+- Each purchase belongs to one user and one source session.
+- A source session can produce at most one purchase.
+- The user on the purchase must match the owner of its source session.
+- A purchase may have an optional store; absent store information remains absent.
+- total_amount, budget_amount, and completed_at are historical values, not references to mutable
+  aggregates.
+- Completing a session with an empty cart is not a valid purchase.
+- Cancellation does not create a Purchase.
+
+An active ShoppingSession is mutable; its completed Purchase is immutable. The purchase is the
+business history of the completed trip, not a continuing view of a mutable cart. A separate
+Purchase status is unnecessary because the record itself means completion.
+
+## purchase_lines — historical lines
+
+PurchaseLine is a snapshot of an item actually recorded in the completed purchase. Its values
+must remain understandable when the catalog or a category changes later.
+
+**One row represents:** one item line included in the recorded purchase. It usually comes from a
+cart line, but both its source cart link and its catalog SKU are optional to preserve manual items.
+
+| Field | Stored form | Meaning |
+| --- | --- | --- |
+| id | UUID<br>required<br>PK | UUID identifying the purchase line. |
+| purchase_id | UUID<br>required<br>FK → purchases.id / delete RESTRICT | Purchase that contains the line. |
+| source_cart_item_id | UUID<br>optional<br>FK → cart_items.id / delete RESTRICT | Optional cart line from which the history was copied. |
+| sku_id | UUID<br>optional<br>FK → skus.id / delete RESTRICT | Optional recognized catalog presentation. |
+| name_snapshot | VARCHAR(200)<br>required | Required name as recorded at purchase time. |
+| brand_snapshot | VARCHAR(120)<br>optional | Optional brand as recorded at purchase time. |
+| variant_snapshot | VARCHAR(160)<br>optional | Optional variant as recorded at purchase time. |
+| category_id_snapshot | UUID<br>optional | Optional category identifier at purchase time. |
+| category_name_snapshot | VARCHAR(120)<br>optional | Optional category name at purchase time. |
+| category_path_snapshot | TEXT<br>optional | Optional full category path at purchase time. |
+| package_quantity_snapshot | NUMERIC(18, 6)<br>optional | Optional package contents at purchase time. |
+| package_unit_id_snapshot | UUID<br>optional<br>FK → measurement_units.id / delete RESTRICT | Unit for package contents; paired with the quantity. |
+| quantity | NUMERIC(18, 6)<br>required | Positive quantity recorded for the line. |
+| quantity_unit_id | UUID<br>required<br>FK → measurement_units.id / delete RESTRICT | Unit for quantity. |
+| price_amount | NUMERIC(14, 2)<br>required | Nonnegative monetary value per stated price basis. |
+| price_basis_quantity | NUMERIC(18, 6)<br>required | Positive quantity to which price_amount applies. |
+| price_basis_unit_id | UUID<br>required<br>FK → measurement_units.id / delete RESTRICT | Unit for the price basis. |
+| line_total_amount | NUMERIC(14, 2)<br>required | Nonnegative outlay attributed to the line. |
+
+### Snapshot and history rules
+
+- SKU is optional so an item entered manually can still appear in purchase history.
+- Product names, brand, variant, package, category, and price are snapshots. Current catalog values
+  do not rewrite the past.
+- Category snapshots preserve the classification used for historical analysis when a hierarchy is
+  reorganized. When present, `category_path_snapshot` records the displayed path at purchase time.
+- source_cart_item_id is optional because not every historical line must originate from a
+  catalog-resolved cart row.
+- A source cart line may appear at most once in a given purchase.
+- Quantity, price basis, and package content must obey their quantity/unit pairing and positivity
+  rules.
+- A historical correction must be explicit and auditable; do not silently edit a confirmed line.
+
+Purchase and PurchaseLine represent immutable history. If a completed record needs correction,
+record an explicit correction or audit event; do not silently edit the original purchase.
+
+## Completion as a domain operation
+
+Completion is one business event: validate that the session is active, validate a nonempty set of
+eligible cart lines, calculate each line total with exact decimal arithmetic, round each line to two
+currency decimal places using HALF_UP, sum those rounded line totals, create the purchase and its
+line snapshots, and mark the session completed. These effects must succeed or fail together.
+
+The operation is idempotent: retrying after a client timeout returns the purchase for that source
+session instead of creating a duplicate. The unique session reference supplies this guarantee.
+The purchase total equals the sum of its already-rounded line totals. Monetary calculations use
+`BigDecimal`; binary floating-point values are not a source of truth.
+
+## Analytics boundaries
+
+- Purchase lines represent actual recorded outlay, not a comparison estimate.
+- A price comparison may use an observation from another time; purchase history must preserve the
+  price actually selected for the purchase.
+- Manual items remain usable in history even when no SKU exists.
+- Category and SKU analysis can be derived from snapshots and references; future catalog changes
+  must not silently rewrite old purchases.
+- Remaining under budget must not be reported as substitution savings.
+- Historical prices can inform a later suggestion but are not proof of a current price.
+
+### Example: the historical line survives a catalog edit
+
+During a trip, Ana adds one 500 g coffee package at BRL 8.00 per PACKAGE. The cart line stores the
+selected name, package contents, quantity, price basis, and total. At completion, the purchase
+line keeps those values and may keep the SKU reference as an additional link to the catalog.
+
+If the catalog later changes the displayed name or package metadata, the historical snapshot
+still says what Ana recorded at completion. A manual “tomatoes, 2 KG” line follows the same
+history path with no SKU. In both cases, the purchase records the shopper's recorded outlay; it
+does not claim that a payment settled or that the store issued a receipt.
+
+## What the database guarantees
+
+| Guarantee | Effect |
+| --- | --- |
+| One purchase per source session | A unique constraint prevents a source session from producing duplicate purchase rows. |
+| Purchase ownership | The purchase user must match the owner of its source shopping session. |
+| Nonnegative amounts | Purchase total, budget, line price, and line total cannot be negative; quantity and price basis must be positive. |
+| Purchase-line reference | Each line points to an existing purchase. Optional SKU and cart references must point to existing rows. |
+| Source line uniqueness | A non-null cart source line can appear at most once within one purchase. Manual lines with a null source are not collapsed by this unique rule. |
+
+The schema does not require the source session to have status COMPLETED, require a nonempty set of
+lines, prove each source cart line came from that purchase's source session, or reconcile
+`total_amount` with the sum of line totals. The completion service must validate these conditions
+and create the purchase, its lines, and the completed session together. The unique source-session
+rule provides an important retry boundary, but the service still needs an idempotent response.
+
+The schema stores immutable purchase snapshots and prevents deleting a user while purchase history
+still references that user. The completion operation exposes no ordinary update path for a
+completed Purchase or PurchaseLine. A correction is an explicit, auditable record and does not
+rewrite the original snapshot.
+
+## See also
+
+- [Database overview](../mercado-database.md)
+- [Planning and active shopping](planning-and-shopping.md)
+- [Identity and access](identity-and-access.md)
+- [Catalog and pricing](catalog-and-pricing.md)
+- [Reference data and measurements](reference-data.md)

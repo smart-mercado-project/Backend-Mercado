@@ -63,9 +63,7 @@ def main():
                 raise RuntimeError(f"API did not become ready at {BASE_URL}")
             time.sleep(2)
 
-    request("/api/tasks", expected=401)
     openapi = request("/api").decode()
-    assert '"/api/tasks"' in openapi, "OpenAPI document is missing the task endpoints"
     assert '"/api/authentication/login"' in openapi, "OpenAPI document is missing login"
     assert '"summary":"Login"' in openapi, "Login operation summary should stay concise"
     scalar = request("/docs").decode(errors="replace")
@@ -85,11 +83,6 @@ def main():
     refresh_token = refreshed["refreshToken"]
     metrics = request("/actuator/prometheus", token=token).decode()
     assert "# HELP" in metrics, "Prometheus metrics endpoint did not return metrics"
-    created = json.loads(request("/api/tasks", "POST", {"title": "CI smoke task"}, token, expected=201))
-    task_id = created["id"]
-    updated = json.loads(request(f"/api/tasks/{task_id}", "PATCH", {"completed": True}, token))
-    assert updated["completed"] is True, "Task update did not persist"
-    request(f"/api/tasks/{task_id}", "DELETE", token=token, expected=204)
     request("/api/authentication/logout", "POST", {"refreshToken": refresh_token}, expected=204)
     print("Compose API smoke test passed.")
 

@@ -1,1 +1,1 @@
-rootProject.name = "spring-backend-template"
+rootProject.name = "mercado-backend"

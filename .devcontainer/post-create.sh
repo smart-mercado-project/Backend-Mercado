@@ -11,5 +11,7 @@ if [[ ! -w "$GRADLE_CACHE_HOME" ]]; then
 fi
 
 ./gradlew --no-daemon resolveAllDependencies testClasses
-chmod +x ./api
-./api db up
+if [[ ! -x ./api ]]; then
+  chmod +x ./api 2>/dev/null || true
+fi
+bash ./api db up
