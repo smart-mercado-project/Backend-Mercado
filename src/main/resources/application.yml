@@ -1,6 +1,6 @@
 spring:
   application:
-    name: spring-backend-template
+    name: mercado-backend
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/backend_dev}
     username: ${DB_USER:backend}
@@ -72,4 +72,4 @@ scalar:
 info:
   app:
     name: ${spring.application.name}
-    description: Spring Boot backend template
+    description: Mercadô backend API

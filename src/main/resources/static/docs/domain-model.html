@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Mercadô domain entities, relationships, and behavior." />
+    <title>Domain model · Mercadô API</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #f4eaf0;
+        background: #1b0a18;
+        line-height: 1.65;
+      }
+      body { margin: 0; background: #1b0a18; }
+      header { background: #320a28; border-bottom: 1px solid #511730; }
+      nav, main { width: min(1040px, calc(100% - 40px)); margin: 0 auto; }
+      nav { display: flex; gap: 8px; padding: 16px 0; flex-wrap: wrap; }
+      nav a { color: #e4cbd6; text-decoration: none; padding: 8px 12px; border-radius: 8px; }
+      nav a:hover, nav a[aria-current="page"] { color: #f8d36a; background: #511730; }
+      main { padding: 42px 0 72px; }
+      h1, h2, h3 { line-height: 1.25; color: #fff4d6; }
+      h1 { font-size: clamp(2rem, 5vw, 3rem); margin: 8px 0 12px; }
+      h2 { margin-top: 40px; padding-bottom: 8px; border-bottom: 1px solid #511730; }
+      .eyebrow { color: #f8d36a; font-size: .8rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+      .lead { max-width: 800px; font-size: 1.12rem; color: #d9c2cd; }
+      table { width: 100%; border-collapse: collapse; margin: 18px 0 28px; background: #271020; }
+      th, td { padding: 12px 14px; border: 1px solid #511730; text-align: left; vertical-align: top; }
+      th { background: #3a142c; color: #f8d36a; }
+      code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: #f8d36a; background: #511730; padding: 2px 5px; border-radius: 4px; }
+      a { color: #f8d36a; }
+      .flow { padding: 18px; background: #271020; border: 1px solid #511730; border-radius: 10px; overflow-x: auto; }
+      .flow ol { margin: 0; padding-left: 22px; }
+      .flow li { padding: 6px 0; }
+      @media (max-width: 680px) { th, td { padding: 9px; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Documentation">
+        <a href="/docs">API reference</a>
+        <a href="/docs/domain-model.html" aria-current="page">Domain model</a>
+      </nav>
+    </header>
+    <main>
+      <p class="eyebrow">Data concepts and behavior</p>
+      <h1>Mercadô domain model</h1>
+      <p class="lead">
+        The model maps a shopper's journey from reusable planning and an active trip to purchase
+        history. It defines the persisted entities, their relationships, and the rules that govern
+        their behavior.
+      </p>
+
+      <h2>Entity map</h2>
+      <table>
+        <thead><tr><th>Domain</th><th>Entities</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Identity and access</td>
+            <td><code>User</code>, <code>UserProfile</code>, <code>AuthSession</code>, <code>RefreshToken</code></td>
+            <td>A user owns personal data. Authentication sessions represent device access and are distinct from shopping sessions.</td>
+          </tr>
+          <tr>
+            <td>Reference data</td>
+            <td><code>MeasurementDimension</code>, <code>MeasurementUnit</code>, <code>Store</code>, <code>Category</code>, <code>CategoryMapping</code></td>
+            <td>Units define quantity meaning; stores add optional context; categories classify products without proving comparability.</td>
+          </tr>
+          <tr>
+            <td>Catalog and pricing</td>
+            <td><code>Product</code>, <code>SKU</code>, <code>ProductIdentifier</code>, <code>ComparisonGroup</code>, <code>SKUComparisonMeasure</code>, <code>PriceObservation</code></td>
+            <td>A product groups sellable presentations. Identifiers resolve a SKU; measures and dated price observations support comparisons when their bases are compatible.</td>
+          </tr>
+          <tr>
+            <td>Planning and active shopping</td>
+            <td><code>ShoppingList</code>, <code>ShoppingListItem</code>, <code>ShoppingSession</code>, <code>SessionListItem</code>, <code>CartItem</code>, <code>CartItemSubstitution</code></td>
+            <td>Reusable intent seeds a trip-specific checklist; cart lines record choices and substitutions made during that trip.</td>
+          </tr>
+          <tr>
+            <td>Purchase history</td>
+            <td><code>Purchase</code>, <code>PurchaseLine</code></td>
+            <td>Completion creates a historical record of the session and the selected lines, preserving snapshots of what was recorded.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>How entities connect</h2>
+      <div class="flow">
+        <ol>
+          <li><strong>User ownership:</strong> a user may own reusable shopping lists, shopping sessions, and completed purchases. A price observation has one required author and remains private to that user in the MVP.</li>
+          <li><strong>Product identity:</strong> one Product groups one or more SKUs. Each SKU describes a specific sellable presentation and may have identifiers, package contents, comparison measures, and price observations.</li>
+          <li><strong>Planning:</strong> a ShoppingList contains reusable ShoppingListItems. Starting a ShoppingSession may copy those items into SessionListItems; copied names and planned quantities describe that trip even if the reusable list later changes.</li>
+          <li><strong>Cart:</strong> a ShoppingSession contains CartItems. A line can reference a SKU or remain a manual item. It may link to one checklist item; multiple active lines can contribute to that item's fulfillment when their units are compatible.</li>
+          <li><strong>Substitution:</strong> a CartItemSubstitution links source and replacement lines in the same session. The accepted replacement is active in the cart; the event's estimate is not proof of realized savings.</li>
+          <li><strong>Completion:</strong> one completed session produces at most one Purchase. Its PurchaseLines preserve the recorded names, quantities, units, prices, and totals as history.</li>
+        </ol>
+      </div>
+
+      <h2>Behavioral rules the client should preserve</h2>
+      <table>
+        <thead><tr><th>Area</th><th>Rule</th><th>Why it matters to a client</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Identity</td>
+            <td>Ownership is derived from the authenticated user. Price observations require an author and are private to that author in the MVP.</td>
+            <td>Do not treat a submitted UUID as authorization or expose another user's price history.</td>
+          </tr>
+          <tr>
+            <td>Catalog</td>
+            <td>Product is the commercial concept; SKU is the specific presentation. Category is for classification, not proof that two SKUs are comparable.</td>
+            <td>Compare only when explicit measures and compatible units support the same basis.</td>
+          </tr>
+          <tr>
+            <td>Units and price</td>
+            <td>Convert only within a dimension or by an explicit reliable SKU measure. Every price has a quantity and unit basis.</td>
+            <td>If conversion is unsupported, show comparison as unavailable instead of inventing a normalized price.</td>
+          </tr>
+          <tr>
+            <td>Shopping session</td>
+            <td>Each user can have at most one ACTIVE shopping session. A session may have no list, budget, or known store.</td>
+            <td>Do not start a second active trip for the same user; the budget is informational and may be exceeded.</td>
+          </tr>
+          <tr>
+            <td>Checklist</td>
+            <td><code>PENDING</code>, <code>CHECKED</code>, and <code>SKIPPED</code> record manual action. Fulfillment is derived separately from linked active cart quantities.</td>
+            <td>Checking an item does not add a cart line. Skipping is blocked until its active linked cart lines are removed or replaced.</td>
+          </tr>
+          <tr>
+            <td>Cart and money</td>
+            <td>Only <code>ACTIVE</code> cart lines contribute to the total. Calculate with <code>BigDecimal</code>, round each line to two currency decimals using <code>HALF_UP</code>, then sum the rounded lines.</td>
+            <td>Normalized unit price and checkout outlay answer different questions; do not present an estimate as the actual cart total.</td>
+          </tr>
+          <tr>
+            <td>History</td>
+            <td>Completion snapshots the recorded purchase. Catalog edits do not rewrite purchase lines; the purchase total is the sum of its rounded line totals.</td>
+            <td>Show historical snapshot values for the completed purchase rather than silently replacing them with current catalog values.</td>
+          </tr>
+        </tbody>
+      </table>
+
+    </main>
+  </body>
+</html>
