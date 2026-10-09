@@ -2,19 +2,21 @@
 
 Mercadô REST backend, prepared to support the grocery-shopping domain.
 
-The repository includes the JWT authentication API and a persistent model for users, catalog, prices, shopping lists, active shopping sessions, carts, substitutions, and purchase history.
+The repository includes the JWT authentication API, the shopping API (budgeted shopping sessions, cart, substitutions, purchase completion, and history), barcode lookup through a replaceable external catalog adapter, and a persistent model for users, catalog, prices, shopping lists, and purchases.
 
 ## What’s included
 
 - Spring Boot REST API with request validation and RFC 9457 Problem Details.
 - PostgreSQL with a five-step Flyway baseline for the Mercadô data model.
 - JWT access-token authentication and BCrypt password hashing.
+- Shopping API with server-side totals, unit conversion, and idempotent purchase completion.
+- Barcode lookup and catalog search, with an Open Facts adapter behind a catalog port.
 - Scalar API reference backed by an OpenAPI specification.
 - Spring Boot Actuator health checks and Prometheus metrics.
 - Docker Compose for local API and database development.
 - A Dev Container that prepares the development environment and downloads dependencies.
 - Gradle Wrapper, a version catalog, Lombok, and Spotless formatting.
-- Integration tests using a real PostgreSQL database through Testcontainers.
+- Unit, adapter, architecture, and HTTP flow tests; flow tests use a real PostgreSQL database through Testcontainers.
 - GitHub Actions CI and Renovate dependency update proposals.
 
 The data model is documented in [the Mercadô database overview](docs/database/mercado-database.md), with one detailed page for each domain.
@@ -48,10 +50,10 @@ The helper creates `.env` from `.env.example` if it does not exist. Review `.env
 
 By default, the API is available at:
 
-- API base URL: `API_URL`
-- Scalar API reference: `${API_URL}/docs`
-- OpenAPI document: `${API_URL}/api`
-- Domain model guide: `${API_URL}/docs/domain-model.html`
+- API base URL: `http://localhost:18080` (the helper prints the selected port)
+- Scalar API reference: `http://localhost:18080/docs`
+- OpenAPI document: `http://localhost:18080/api`
+- Domain model guide: `http://localhost:18080/docs/domain-model.html`
 - PostgreSQL from the host: `localhost:15432` by default (the helper prints the selected port)
 
 The Compose setup waits for PostgreSQL to become healthy before starting the API. Flyway applies pending migrations when the application starts.
@@ -59,12 +61,12 @@ The Compose setup waits for PostgreSQL to become healthy before starting the API
 ### API helper commands
 
 ```bash
-./api db up       # Start only the database
-./api all up      # Build and start the API and database
-./api all down    # Stop the services and keep the database volume
+./api db up             # Start only the database
+./api all up            # Build and start the API and database
+./api all down          # Stop the services and keep the database volume
 ./api rebuild all       # Rebuild the API image and pull the database image
 ./api rebuild api up    # Rebuild one service (api or database), then start it
-./api help        # Show available commands
+./api help              # Show available commands
 ```
 
 The PostgreSQL cluster uses its own `postgres_data` volume. Existing database data is not copied automatically when changing database engines; export and import it separately if it must be preserved. To remove the PostgreSQL database and its data, run `docker compose down --volumes` from the project directory.
@@ -189,16 +191,14 @@ java -jar build/libs/*-SNAPSHOT.jar --spring.profiles.active=import \
   --app.catalog.open-facts.importer.file=/path/to/openfoodfacts-products.jsonl.gz
 ```
 
-The import needs the same environment variables as a normal start, stores products exactly as lookups do,
-and stops when it finishes. Running it again updates the same products.
+The import needs the same environment variables as a normal start, stores products exactly as
+lookups do, and stops when it finishes. Running it again updates the same products.
 
 ### Domain model
 
 The database schema includes user profiles, reference dimensions and units, stores and categories, products and sellable SKUs, external catalog sources and lookups, identifiers, comparison measures, private price observations, reusable shopping lists, one-active-session-per-user enforcement, cart snapshots, substitutions, and immutable purchase snapshots.
 
 The baseline seeds base conversions for mass, volume, length, unit count, package count, washes, and servings; Mercadô's product category taxonomy (12 roots, 58 subcategories); and the per-kilogram and per-litre comparison groups. It does not seed products.
-
-The catalog core reaches external product data through a provider port. The current adapter uses the Open Facts databases (Open Food Facts, Open Beauty Facts, Open Pet Food Facts, and Open Products Facts); their data is used only for product identity, never for prices, and keeps its ODbL and CC BY-SA attribution requirements.
 
 ### Operations and documentation
 
@@ -214,7 +214,7 @@ The catalog core reaches external product data through a provider port. The curr
 
 The local PostgreSQL setup uses separate roles for application queries and Flyway migrations. The database initialization script creates the roles and grants their privileges when the PostgreSQL volume is first initialized. If you change database credentials after initialization, update the roles in PostgreSQL or recreate the local volume.
 
-A development-only seeder can create a demo user. It is enabled by the local Compose configuration, does not overwrite an existing user, and is disabled in the Render service configuration. Configure it with `SEED_ENABLED`, `SEED_USER_EMAIL`, and `SEED_USER_PASSWORD`.
+A development-only seeder can create a demo user. It is enabled by the local Compose configuration, does not overwrite an existing user, and is disabled in the Render service configuration. Configure it with `SEED_ENABLED`, `SEED_USER_EMAIL`, and `SEED_USER_PASSWORD`; the values in `.env.example` create `developer@example.test` with the password `password123@`.
 
 Flyway migrations live in `src/main/resources/db/migration`. The current V1–V5 files form a clean initial baseline and replace the earlier template migrations. They require a fresh or deliberately reset database; an existing database with the old Flyway history must be reset before this baseline is deployed. Back up any data that must be retained before resetting it. After this baseline is applied, add a new versioned migration for each schema change and do not edit migrations already applied to shared environments. Hibernate validates the schema and does not manage schema changes at runtime.
 
