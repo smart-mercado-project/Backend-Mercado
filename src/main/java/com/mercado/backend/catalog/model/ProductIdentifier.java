@@ -34,4 +34,15 @@ public class ProductIdentifier {
 
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
+
+  public static ProductIdentifier of(UUID skuId, Gtin gtin, Instant now) {
+    ProductIdentifier identifier = new ProductIdentifier();
+    identifier.id = UUID.randomUUID();
+    identifier.skuId = skuId;
+    identifier.type = gtin.type();
+    identifier.value = gtin.value();
+    identifier.normalizedValue = gtin.normalized();
+    identifier.createdAt = now;
+    return identifier;
+  }
 }

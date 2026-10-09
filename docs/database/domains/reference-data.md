@@ -14,18 +14,15 @@ context when known. These roles must not be conflated.
 | measurement_units | Unit within a dimension | SKUs, lists, prices, cart, and history |
 | stores | Opaque store reference | Price observations, sessions, and purchases |
 | categories | Mercadô's own taxonomy | Products and categorized history |
-| category_mappings | Mapping to an external classification | Catalog enrichment and import |
 
 ```mermaid
 erDiagram
     MEASUREMENT_DIMENSIONS ||--o{ MEASUREMENT_UNITS : defines
     CATEGORIES o|--o{ CATEGORIES : parent_of
-    CATEGORIES ||--o{ CATEGORY_MAPPINGS : receives
 ```
 
 External consumers are listed after the table descriptions. This diagram focuses on the shared
-reference records: units belong to one dimension, categories can form a hierarchy, and external
-classification codes point to an internal category.
+reference records: units belong to one dimension and categories can form a hierarchy.
 
 ## measurement_dimensions — dimensions
 
@@ -56,7 +53,7 @@ rule is `quantity in base units = quantity × factor_to_base`.
 | --- | --- | --- |
 | id | UUID<br>required<br>PK | UUID identifying the unit. |
 | dimension_id | UUID<br>required<br>FK → measurement_dimensions.id / delete RESTRICT | Dimension to which the unit belongs. |
-| code | VARCHAR(32)<br>required | Code unique within the dimension, such as G, KG, ML, or L. |
+| code | VARCHAR(32)<br>required | Globally unique code, such as G, KG, ML, or L; the API identifies units by it. |
 | symbol | VARCHAR(16)<br>required | Display symbol or label, such as g, kg, or un. |
 | factor_to_base | NUMERIC(24, 12)<br>required | Decimal factor for conversion to the dimensional base. |
 | is_base | BOOLEAN<br>required<br>default FALSE | Indicates the unit designated as the dimension's base. |
@@ -144,35 +141,38 @@ a child points to at most one parent.
 An operational depth of up to three levels is a navigation guideline, not a persisted field or
 confirmed structural limit.
 
-## category_mappings — external mappings
+### Seeded taxonomy
 
-A mapping connects an external code to a Mercadô category. GPC and NCM are evidence sources; they
-do not replace the internal taxonomy.
+The baseline seeds Mercadô's product taxonomy: twelve roots that follow the aisles of a Brazilian
+supermarket, each with second-level subcategories. Names and slugs are in English; clients localize
+the display name by slug. Slugs are stable identifiers: a child slug is its root slug followed by
+its own name, such as `pantry-coffee-and-tea`.
 
-**One row represents:** one association between an external taxonomy code and one internal
-category. The same code may have an inactive historical mapping and a current active mapping.
+| Root (`slug`) | Subcategories |
+| --- | --- |
+| Produce (`produce`) | Fruits · Vegetables · Eggs |
+| Meat & Seafood (`meat-and-seafood`) | Beef · Poultry · Pork · Fish & Seafood |
+| Dairy & Deli (`dairy-and-deli`) | Milk · Yogurt & Fermented · Cheese · Butter & Margarine · Cold Cuts & Sausages |
+| Bakery (`bakery`) | Bread · Cakes & Toasts |
+| Pantry (`pantry`) | Rice & Beans · Pasta · Flour & Baking · Oils · Sugar & Sweeteners · Coffee & Tea · Breakfast · Sauces & Seasonings · Canned & Preserved · Cookies & Crackers · Sweets & Desserts · Snacks |
+| Beverages (`beverages`) | Water · Soft Drinks · Juices · Beer · Wine · Spirits · Energy & Sports Drinks |
+| Frozen (`frozen`) | Ready Meals · Ice Cream · Frozen Vegetables · Frozen Snacks |
+| Cleaning (`cleaning`) | Laundry · Kitchen · All-Purpose & Disinfectants · Cleaning Tools |
+| Personal Care (`personal-care`) | Oral Care · Hair Care · Bath · Deodorants · Toilet Paper · Feminine Care · Shaving · Skin Care |
+| Baby (`baby`) | Diapers · Baby Food · Baby Care |
+| Pet (`pet`) | Dogs · Cats |
+| Home (`home`) | Disposables · Kitchenware · Batteries & Light Bulbs · Charcoal & Barbecue |
 
-| Field | Stored form | Meaning |
-| --- | --- | --- |
-| id | UUID<br>required<br>PK | UUID identifying the mapping. |
-| taxonomy | VARCHAR(16)<br>required | External family: GPC or NCM. |
-| external_code | VARCHAR(64)<br>required | Code within the declared taxonomy. |
-| category_id | UUID<br>required<br>FK → categories.id / delete RESTRICT | Associated internal category. |
-| active | BOOLEAN<br>required<br>default TRUE | Indicates whether the mapping is preferred for new uses. |
-| created_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the mapping was created. |
+There is no catch-all category. A product that cannot be classified reliably stays uncategorized.
 
-### Classification rules
+### Classification from external catalogs
 
-- GPC is a signal for commercial classification; NCM serves fiscal and customs purposes. Neither
-  is Mercadô's navigation category.
-- An unknown code may remain uncategorized until a reliable mapping exists.
-- The model permits inactive mappings to remain as history.
-- Use an active GPC mapping first. Use an active NCM mapping only when no GPC mapping exists.
-- At most one active category mapping may exist for each taxonomy/code pair. If there is no active
-  mapping, leave Product.category_id unset instead of inferring a category from text.
-
-GPC and NCM are evidence for Mercadô's internal taxonomy, not replacements for it. A mapping does
-not change the category of an already-recorded purchase line; history uses its category snapshot.
+An external catalog adapter translates its own classification into a Mercadô category slug before
+the data reaches the core. The mapping is part of the adapter, not of this schema: replacing the
+adapter replaces its mapping, and the core only verifies that the slug exists and is active. When
+the adapter cannot map a product, Product.category_id stays unset instead of being inferred from
+text. A later classification change does not alter an already-recorded purchase line; history uses
+its category snapshot.
 
 ## Relationships to other domains
 
@@ -182,7 +182,6 @@ not change the category of an already-recorded purchase line; history uses its c
 | measurement_units → list/cart/history | The unit gives meaning to a recorded quantity. |
 | measurement_units → price/comparison measure | The unit defines a price or comparison basis. |
 | categories → Product | Category is optional and classifies the concept, not each individual price. |
-| category_mappings → categories | An external code suggests an internal category; it does not change Category's role. |
 | stores → price/session/purchase | Optional context; absence of a store is valid. |
 
 ### Example: classify first, compare only with evidence
@@ -201,11 +200,10 @@ leaving `store_id` absent is valid and does not mean “all stores.”
 
 | Guarantee | Effect |
 | --- | --- |
-| Unit code unique within a dimension | A dimension cannot have duplicate unit codes. The same short code may exist in another dimension if the domain permits it. |
+| Unique unit code | No two units share a code, even across dimensions, so a code identifies one unit. |
 | Positive conversion factor | A stored unit cannot use a zero or negative factor. |
 | At most one base unit per dimension | A partial unique index prevents two units in one dimension from both being marked as base. It does not require every dimension to have a base unit. |
 | Category slug and parent reference | Slugs are unique; a non-null parent must exist; a category cannot directly parent itself. |
-| Active external-code mapping | At most one active mapping exists for a taxonomy/code pair. Inactive historical rows can remain. |
 | Reference integrity | Products, units, prices, sessions, and purchases can refer only to existing reference rows where their foreign keys require it. |
 
 Same-dimension conversion, prevention of longer category cycles, and product-specific equivalence
