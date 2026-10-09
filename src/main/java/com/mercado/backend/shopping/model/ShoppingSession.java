@@ -9,6 +9,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -52,4 +53,57 @@ public class ShoppingSession {
   @Version
   @Column(nullable = false)
   private long version;
+
+  public static final String DEFAULT_CURRENCY = "BRL";
+
+  /** Starts a trip. The budget is an optional, informational ceiling. */
+  public static ShoppingSession start(UUID userId, BigDecimal budgetAmount, Instant now) {
+    requireValidBudget(budgetAmount);
+    ShoppingSession session = new ShoppingSession();
+    session.id = UUID.randomUUID();
+    session.userId = Objects.requireNonNull(userId, "userId is required");
+    session.status = ShoppingSessionStatus.ACTIVE;
+    session.budgetAmount = budgetAmount;
+    session.currency = DEFAULT_CURRENCY;
+    session.startedAt = now;
+    session.createdAt = now;
+    return session;
+  }
+
+  public boolean isActive() {
+    return status == ShoppingSessionStatus.ACTIVE;
+  }
+
+  public boolean isCompleted() {
+    return status == ShoppingSessionStatus.COMPLETED;
+  }
+
+  public void changeBudget(BigDecimal amount) {
+    requireActive();
+    requireValidBudget(amount);
+    this.budgetAmount = amount;
+  }
+
+  public void cancel() {
+    requireActive();
+    this.status = ShoppingSessionStatus.CANCELLED;
+  }
+
+  public void complete(Instant now) {
+    requireActive();
+    this.status = ShoppingSessionStatus.COMPLETED;
+    this.completedAt = now;
+  }
+
+  private void requireActive() {
+    if (!isActive()) {
+      throw new IllegalStateException("Shopping session " + id + " is " + status);
+    }
+  }
+
+  private static void requireValidBudget(BigDecimal amount) {
+    if (amount != null && (amount.signum() < 0 || amount.scale() > 2)) {
+      throw new IllegalArgumentException("budget must be a nonnegative amount with two decimals");
+    }
+  }
 }
