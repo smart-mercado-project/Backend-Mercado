@@ -22,7 +22,9 @@ public final class AuthDtos {
 
   @Schema(name = "LoginRequest", description = "Credentials for an existing user.")
   public record LoginRequest(
-      @Schema(description = "User email address.", example = "developer@example.test") @NotBlank @Email
+      @Schema(description = "User email address.", example = "developer@example.test")
+          @NotBlank
+          @Email
           String email,
       @Schema(description = "The user's password.") @NotBlank String password) {}
 
