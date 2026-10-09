@@ -1,0 +1,239 @@
+# Open Facts category tags mapped to Mercadô category slugs.
+# Every tag was checked against the official Open Food, Beauty, Pet Food, and Products Facts
+# taxonomies. A tag belongs to one slug only; the adapter picks the most specific mapped tag.
+
+produce:
+  - en:fruits-and-vegetables-based-foods
+produce-fruits:
+  - en:fruits
+  - en:fresh-fruits
+  - en:bananas
+  - en:apples
+  - en:oranges
+produce-vegetables:
+  - en:vegetables
+  - en:fresh-vegetables
+  - en:tomatoes
+  - en:potatoes
+  - en:onions
+produce-eggs:
+  - en:eggs
+  - en:chicken-eggs
+meat-and-seafood:
+  - en:meats
+meat-and-seafood-beef:
+  - en:beef
+meat-and-seafood-poultry:
+  - en:poultries
+  - en:chickens
+meat-and-seafood-pork:
+  - en:pork
+meat-and-seafood-fish-and-seafood:
+  - en:fishes
+  - en:seafood
+dairy-and-deli:
+  - en:dairies
+dairy-and-deli-milk:
+  - en:milks
+  - en:uht-milks
+  - en:condensed-milks
+dairy-and-deli-yogurt-and-fermented:
+  - en:yogurts
+  - en:fermented-milk-products
+dairy-and-deli-cheese:
+  - en:cheeses
+dairy-and-deli-butter-and-margarine:
+  - en:butters
+  - en:margarines
+dairy-and-deli-cold-cuts-and-sausages:
+  - en:sausages
+  - en:hams
+  - en:prepared-meats
+bakery:
+  - en:bakery-products
+bakery-bread:
+  - en:breads
+  - en:sliced-breads
+bakery-cakes-and-toasts:
+  - en:cakes
+  - en:rusks
+  - en:toasts
+pantry-rice-and-beans:
+  - en:rices
+  - en:common-beans
+  - en:pulses
+  - en:legumes
+pantry-pasta:
+  - en:pastas
+  - en:dry-pastas
+  - en:instant-noodles
+pantry-flour-and-baking:
+  - en:flours
+  - en:wheat-flours
+  - en:yeast
+  - en:baker-s-yeast
+  - en:baking-powders
+pantry-oils:
+  - en:vegetable-oils
+  - en:olive-oils
+  - en:sunflower-oils
+  - en:soybean-oils
+pantry-sugar-and-sweeteners:
+  - en:sugars
+  - en:sweeteners
+pantry-coffee-and-tea:
+  - en:coffees
+  - en:ground-coffees
+  - en:instant-coffees
+  - en:coffee-beans
+  - en:teas
+  - en:herbal-teas
+pantry-breakfast:
+  - en:breakfast-cereals
+  - en:cocoa-and-chocolate-powders
+pantry-sauces-and-seasonings:
+  - en:sauces
+  - en:condiments
+  - en:salts
+  - en:spices
+  - en:tomato-sauces
+  - en:ketchup
+  - en:mayonnaises
+pantry-canned-and-preserved:
+  - en:canned-foods
+  - en:canned-vegetables
+  - en:canned-fishes
+pantry-cookies-and-crackers:
+  - en:biscuits
+  - en:biscuits-and-crackers
+  - en:crackers-appetizers
+pantry-sweets-and-desserts:
+  - en:chocolates
+  - en:candies
+  - en:confectioneries
+  - en:desserts
+  - en:jams
+pantry-snacks:
+  - en:salty-snacks
+  - en:crisps
+  - en:popcorn
+  - en:nuts
+beverages:
+  - en:beverages
+  - en:alcoholic-beverages
+beverages-water:
+  - en:waters
+  - en:mineral-waters
+  - en:spring-waters
+beverages-soft-drinks:
+  - en:sodas
+  - en:carbonated-drinks
+  - en:colas
+beverages-juices:
+  - en:fruit-juices
+  - en:fruit-nectars
+  - en:juices-and-nectars
+beverages-beer:
+  - en:beers
+beverages-wine:
+  - en:wines
+beverages-spirits:
+  - en:distilled-beverages
+  - en:hard-liquors
+  - en:cachaca
+beverages-energy-and-sports-drinks:
+  - en:energy-drinks
+frozen:
+  - en:frozen-foods
+frozen-ready-meals:
+  - en:frozen-ready-made-meals
+  - en:frozen-pizzas
+frozen-ice-cream:
+  - en:ice-creams
+  - en:frozen-desserts
+frozen-frozen-vegetables:
+  - en:frozen-vegetables
+frozen-frozen-snacks:
+  - en:frozen-snacks-and-starters
+  - en:frozen-salty-snacks
+  - en:frozen-fried-potatoes
+cleaning-laundry:
+  - en:laundry-detergents
+  - en:laundry-detergent
+  - en:laundry-supplies
+  - en:fabric-softeners-dryer-sheets
+cleaning-kitchen:
+  - en:detergents
+  - en:dish-detergent-soap
+  - en:dishwasher-tablets
+  - en:liquid-detergent
+cleaning-all-purpose-and-disinfectants:
+  - en:household-cleaning-products
+  - en:household-cleaning-supplies
+  - en:household-disinfectants
+  - en:bleach
+cleaning-cleaning-tools:
+  - en:household-sponges
+  - en:mops
+  - en:brooms
+personal-care-oral-care:
+  - en:toothpastes
+  - en:toothbrushes
+  - en:mouthwash
+  - en:dental-floss
+personal-care-hair-care:
+  - en:shampoos
+  - en:hair-conditioners
+  - en:hair-care
+personal-care-bath:
+  - en:soaps
+  - en:shower-gels
+  - en:bar-soaps
+  - en:liquid-soaps
+  - en:shampoos-shower-gels
+personal-care-deodorants:
+  - en:deodorants
+personal-care-toilet-paper:
+  - en:toilet-papers
+personal-care-feminine-care:
+  - en:sanitary-napkins
+  - en:tampons
+  - en:feminine-sanitary-supplies
+personal-care-shaving:
+  - en:shaving-foam
+  - en:shaving-cream
+  - en:shaving-gel
+  - en:razors
+  - en:razor-blades
+personal-care-skin-care:
+  - en:moisturizing-creams
+  - en:body-creams
+  - en:sunscreen
+  - en:skin-care
+baby-diapers:
+  - en:diapers
+  - en:diapering
+baby-baby-food:
+  - en:baby-foods
+  - en:infant-formulas
+  - en:baby-milks
+baby-baby-care:
+  - en:baby-wipes
+pet-dogs:
+  - en:dog-food
+  - en:dry-dog-food
+pet-cats:
+  - en:cat-food
+  - en:dry-cat-food
+  - en:wet-cat-food
+home-disposables:
+  - en:disposable-tableware
+  - en:foil
+  - en:paper-towels
+home-kitchenware:
+  - en:kitchenware
+home-batteries-and-light-bulbs:
+  - en:batteries
+  - en:light-bulbs
+home-charcoal-and-barbecue:
+  - en:charcoal-briquettes
