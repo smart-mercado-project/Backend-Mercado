@@ -47,4 +47,37 @@ public class CartItemSubstitution {
 
   @Column(name = "reverted_at")
   private Instant revertedAt;
+
+  public static CartItemSubstitution apply(
+      UUID shoppingSessionId,
+      UUID sourceCartItemId,
+      UUID replacementCartItemId,
+      BigDecimal originalTotal,
+      BigDecimal replacementTotal,
+      Instant now) {
+    CartItemSubstitution substitution = new CartItemSubstitution();
+    substitution.id = UUID.randomUUID();
+    substitution.shoppingSessionId = shoppingSessionId;
+    substitution.sourceCartItemId = sourceCartItemId;
+    substitution.replacementCartItemId = replacementCartItemId;
+    substitution.originalTotalAmount = originalTotal;
+    substitution.replacementTotalAmount = replacementTotal;
+    substitution.estimatedSavingsAmount =
+        originalTotal.subtract(replacementTotal).max(BigDecimal.ZERO);
+    substitution.status = SubstitutionStatus.APPLIED;
+    substitution.appliedAt = now;
+    return substitution;
+  }
+
+  public boolean isApplied() {
+    return status == SubstitutionStatus.APPLIED;
+  }
+
+  public void revert(Instant now) {
+    if (!isApplied()) {
+      throw new IllegalStateException("Substitution " + id + " is already reverted");
+    }
+    status = SubstitutionStatus.REVERTED;
+    revertedAt = now;
+  }
 }

@@ -1,0 +1,122 @@
+package com.mercado.backend.shopping.api;
+
+import static com.mercado.backend.shopping.api.ShoppingSessionController.userId;
+
+import com.mercado.backend.common.api.ApiProblemDetail;
+import com.mercado.backend.shopping.application.CartItemService;
+import com.mercado.backend.shopping.application.SubstitutionService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/shopping-sessions/{sessionId}")
+@RequiredArgsConstructor
+@SecurityRequirement(name = "bearerAuth")
+@Tag(
+    name = "Cart",
+    description =
+        "Cart lines of an active session. Every change returns the whole session with recalculated "
+            + "totals. The budget never blocks a change.")
+public class CartItemController {
+  private final CartItemService cartItems;
+  private final SubstitutionService substitutions;
+  private final ShoppingApiMapper mapper;
+
+  @PostMapping("/cart-items")
+  @ResponseStatus(HttpStatus.CREATED)
+  @Operation(summary = "Add a cart item")
+  @ApiResponses({
+    @ApiResponse(
+        responseCode = "201",
+        description = "Item added; the updated session is returned."),
+    @ApiResponse(
+        responseCode = "400",
+        description =
+            "`VALIDATION_FAILED`, `INVALID_CART_ITEM`, `INVALID_GTIN`, `UNKNOWN_UNIT`, "
+                + "`INCOMPATIBLE_UNITS`, or `SHOPPING_LISTS_NOT_SUPPORTED`.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
+    @ApiResponse(
+        responseCode = "404",
+        description = "`SHOPPING_SESSION_NOT_FOUND` or `SKU_NOT_FOUND`.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
+    @ApiResponse(
+        responseCode = "409",
+        description = "`SHOPPING_SESSION_NOT_ACTIVE`.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
+  })
+  public ShoppingDtos.SessionResponse add(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID sessionId,
+      @Valid @RequestBody ShoppingDtos.AddCartItemRequest request) {
+    return mapper.toResponse(cartItems.add(userId(jwt), sessionId, mapper.toCommand(request)));
+  }
+
+  @PatchMapping("/cart-items/{itemId}")
+  @Operation(summary = "Edit a cart item")
+  public ShoppingDtos.SessionResponse update(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID sessionId,
+      @PathVariable UUID itemId,
+      @Valid @RequestBody ShoppingDtos.UpdateCartItemRequest request) {
+    return mapper.toResponse(
+        cartItems.update(userId(jwt), sessionId, itemId, mapper.toCommand(request)));
+  }
+
+  @DeleteMapping("/cart-items/{itemId}")
+  @Operation(
+      summary = "Remove a cart item",
+      description = "Idempotent: removing an already removed item returns the session again.")
+  public ShoppingDtos.SessionResponse remove(
+      @AuthenticationPrincipal Jwt jwt, @PathVariable UUID sessionId, @PathVariable UUID itemId) {
+    return mapper.toResponse(cartItems.remove(userId(jwt), sessionId, itemId));
+  }
+
+  @PostMapping("/cart-items/{itemId}/substitutions")
+  @ResponseStatus(HttpStatus.CREATED)
+  @Operation(
+      summary = "Replace a cart item",
+      description =
+          "Adds the replacement as an active line, marks the original as replaced, and records "
+              + "the decision-time estimate.")
+  public ShoppingDtos.SessionResponse substitute(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID sessionId,
+      @PathVariable UUID itemId,
+      @Valid @RequestBody ShoppingDtos.SubstituteRequest request) {
+    return mapper.toResponse(
+        substitutions.substitute(
+            userId(jwt), sessionId, itemId, mapper.toCommand(request.replacement())));
+  }
+
+  @PostMapping("/substitutions/{substitutionId}/revert")
+  @Operation(
+      summary = "Revert a substitution",
+      description =
+          "Restores the original line while the replacement is still active; otherwise 409 "
+              + "`SUBSTITUTION_NOT_REVERTIBLE`.")
+  public ShoppingDtos.SessionResponse revert(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID sessionId,
+      @PathVariable UUID substitutionId) {
+    return mapper.toResponse(substitutions.revert(userId(jwt), sessionId, substitutionId));
+  }
+}
