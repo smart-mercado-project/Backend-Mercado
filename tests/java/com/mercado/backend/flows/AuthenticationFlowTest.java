@@ -1,18 +1,14 @@
-package com.mercado.backend;
+package com.mercado.backend.flows;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.mercado.backend.support.IntegrationTestSupport;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.resttestclient.TestRestTemplate;
-import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -23,28 +19,8 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
-@Testcontainers
-@SpringBootTest(
-    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-    properties = {
-      "app.security.jwt.secret=VGhpcy10ZXN0LW9ubHktc2VjcmV0LWtleS0zMi1ieXRlcw==",
-      "app.security.jwt.issuer=http://localhost:8080",
-      "app.security.jwt.audience=backend-api",
-      "app.security.jwt.access-token-ttl=900"
-    })
-@AutoConfigureTestRestTemplate
-class ApiIntegrationTest {
-  @Container @ServiceConnection
-  static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18");
-
-  @LocalServerPort int port;
-
-  @Autowired TestRestTemplate http;
-
+class AuthenticationFlowTest extends IntegrationTestSupport {
   @Autowired JwtEncoder jwtEncoder;
 
   @Test
@@ -173,10 +149,6 @@ class ApiIntegrationTest {
     ResponseEntity<String> openApi = http.getForEntity(url("/api"), String.class);
     assertThat(openApi.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(openApi.getBody()).contains("/api/authentication/register");
-  }
-
-  private String url(String path) {
-    return "http://localhost:" + port + path;
   }
 
   private String token(String issuer, String audience, Instant issuedAt) {
