@@ -44,7 +44,7 @@ From the project directory, start the API and database:
 ./api all up
 ```
 
-The helper creates `.env` from `.env.example` if it does not exist. Review `.env` and use local-only credentials for development. If `.env` already exists, the helper preserves it; add or update `DB_ADMIN_USER`, `DB_ADMIN_PASSWORD`, and `DB_PORT` as needed.
+The helper creates `.env` from `.env.example` if it does not exist. Review `.env` and use local-only credentials for development. If `.env` already exists, the helper preserves it; add or update `DB_ADMIN_USER`, `DB_ADMIN_PASSWORD`, `DB_PORT`, and `API_PORT` as needed. If either host port is occupied, the helper retries with the next port and prints the selected ports after startup.
 
 By default, the API is available at:
 
@@ -52,7 +52,7 @@ By default, the API is available at:
 - Scalar API reference: `${API_URL}/docs`
 - OpenAPI document: `${API_URL}/api`
 - Domain model guide: `${API_URL}/docs/domain-model.html`
-- PostgreSQL from the host: `localhost:15432`
+- PostgreSQL from the host: `localhost:15432` by default (the helper prints the selected port)
 
 The Compose setup waits for PostgreSQL to become healthy before starting the API. Flyway applies pending migrations when the application starts.
 
@@ -62,6 +62,8 @@ The Compose setup waits for PostgreSQL to become healthy before starting the API
 ./api db up       # Start only the database
 ./api all up      # Build and start the API and database
 ./api all down    # Stop the services and keep the database volume
+./api rebuild all       # Rebuild the API image and pull the database image
+./api rebuild api up    # Rebuild one service (api or database), then start it
 ./api help        # Show available commands
 ```
 
@@ -136,11 +138,67 @@ Refresh tokens are random opaque values. The database stores only their SHA-256 
 successful refresh invalidates the submitted token and issues a replacement. Reuse of a rotated
 token revokes that device session, which helps contain a stolen token.
 
+### Shopping
+
+All shopping endpoints require a bearer access token. Money and quantities are sent as decimal
+strings (`"13.90"`, `"1.2"`); requests also accept JSON numbers. Units are identified by code
+(`G`, `KG`, `ML`, `L`, `UNIT`, `PACKAGE`, ...). A price applies to one `priceUnit`, which defaults
+to the line's `unit`. The server calculates every total.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/measurement-units` | Units available for quantities and prices |
+| POST | `/api/shopping-sessions` | Start a trip with an optional `budgetAmount` |
+| GET | `/api/shopping-sessions/active` | The trip in progress, or 404 `NO_ACTIVE_SHOPPING_SESSION` |
+| GET, PATCH | `/api/shopping-sessions/{id}` | Read the trip; change or remove (`null`) the budget |
+| POST | `/api/shopping-sessions/{id}/cancel` | End the trip without a purchase |
+| POST | `/api/shopping-sessions/{id}/cart-items` | Add a manual, catalog (`skuId`), or scanned (`barcode`) item |
+| PATCH, DELETE | `/api/shopping-sessions/{id}/cart-items/{itemId}` | Edit or remove a line; DELETE is idempotent |
+| POST | `/api/shopping-sessions/{id}/cart-items/{itemId}/substitutions` | Replace a line with another option |
+| POST | `/api/shopping-sessions/{id}/substitutions/{substitutionId}/revert` | Undo the latest replacement |
+| POST | `/api/shopping-sessions/{id}/complete` | Record the purchase; repeating returns the same purchase |
+| GET | `/api/purchases`, `/api/purchases/{id}` | Purchase history |
+| GET | `/api/me/item-history?q=&sort=recent\|frequent` | Items bought before with their last price |
+| GET | `/api/catalog/lookup?barcode=` | Product identity by barcode; never a price |
+| GET | `/api/catalog/skus?q=` | Local catalog search by name, brand, or barcode prefix |
+
+Every session change returns the whole session with a `summary` (`totalAmount`,
+`remainingAmount`, `budgetUsedPercent`, `overBudget`). The budget is informational: it never
+blocks a change, and the remaining amount may be negative. Starting from a shopping list is not
+available yet and returns 400 `SHOPPING_LISTS_NOT_SUPPORTED`.
+
+### External product catalog
+
+Barcode lookups read the local catalog first, then an external catalog through a replaceable
+adapter selected by `CATALOG_PROVIDER`:
+
+- `none` (default): local catalog only.
+- `open-facts`: Open Food Facts, Open Products Facts, Open Beauty Facts, and Open Pet Food Facts,
+  queried in that order. Set `OPEN_FACTS_USER_AGENT` to `AppName/Version (project contact email)`.
+
+Answers are stored as provisional catalog products, and unknown codes are cached for seven days.
+An external catalog failure returns `found: false`, so the app continues with manual entry. Open
+Facts data is licensed under ODbL (images under CC BY-SA): show the returned `source.displayName`
+with the product data.
+
+To seed the local catalog from an Open Food Facts JSONL dump, keeping only products sold in Brazil:
+
+```bash
+./gradlew bootJar
+java -jar build/libs/*-SNAPSHOT.jar --spring.profiles.active=import \
+  --app.catalog.open-facts.importer.file=/path/to/openfoodfacts-products.jsonl.gz
+```
+
+The import needs the same environment variables as a normal start, stores products exactly as lookups do,
+and stops when it finishes. Running it again updates the same products.
+
 ### Domain model
 
-The database schema includes user profiles, reference dimensions and units, stores and categories, products and sellable SKUs, identifiers, comparison measures, private price observations, reusable shopping lists, one-active-session-per-user enforcement, cart snapshots, substitutions, and immutable purchase snapshots.
+The database schema includes user profiles, reference dimensions and units, stores and categories, products and sellable SKUs, external catalog sources and lookups, identifiers, comparison measures, private price observations, reusable shopping lists, one-active-session-per-user enforcement, cart snapshots, substitutions, and immutable purchase snapshots.
 
-The reference-data seed defines base conversions for mass, volume, length, unit count, package count, washes, and servings. It does not seed products or categories.
+The baseline seeds base conversions for mass, volume, length, unit count, package count, washes, and servings; Mercadô's product category taxonomy (12 roots, 58 subcategories); and the per-kilogram and per-litre comparison groups. It does not seed products.
+
+The catalog core reaches external product data through a provider port. The current adapter uses the Open Facts databases (Open Food Facts, Open Beauty Facts, Open Pet Food Facts, and Open Products Facts); their data is used only for product identity, never for prices, and keeps its ODbL and CC BY-SA attribution requirements.
 
 ### Operations and documentation
 
@@ -186,23 +244,26 @@ src/main/java/com/mercado/backend/
   common/
     api/          HTTP error responses using RFC 9457 Problem Details
     application/  application exceptions
-  config/         Spring Security and OpenAPI configuration
-  catalog/model/     products, SKUs, identifiers, categories, comparisons
-  history/model/     purchases and immutable purchase lines
-  measurement/model/ dimensions and units
-  planning/model/    reusable shopping lists and list items
-  pricing/model/     user-submitted price observations
-  profile/model/     user profile
-  shopping/model/    shopping sessions, checklist, cart, substitutions
-  store/model/       store references
+    repository/   accent-insensitive text search shared by catalog and history
+  config/         Spring Security, OpenAPI, and clock configuration
+  catalog/        products, SKUs, identifiers, lookup, search, and the external-catalog port
+  history/        purchase completion, purchases, and item history
+  measurement/    dimensions, units, and unit conversion
+  shopping/       shopping sessions, cart, pricing, and substitutions
+  planning/model/ reusable shopping lists and list items (no API yet)
+  pricing/        private price observations
+  profile/model/  user profile
+  store/model/    store references
+  integration/    replaceable external-catalog adapters: openfacts/ and none/
 src/main/resources/db/migration/
-src/test/                  integration tests
+src/main/resources/integration/openfacts/categories.yml  Open Facts tags to Mercadô categories
+tests/                     tests grouped by kind (see Build and tests)
 docker/                    local PostgreSQL initialization
 .devcontainer/             development container configuration
 .github/workflows/ci.yml   GitHub Actions workflow
 ```
 
-The code is organized by feature and layer. The `api` packages translate HTTP requests and responses; `application` coordinates use cases; `model` contains the JPA entities; and `repository` handles persistence. Since this is a JSON REST API, response DTOs represent the API view; the project does not include server-rendered HTML views.
+The code is organized by feature and layer. External systems are reached only through ports defined in the core; adapters live in `integration/` and can be replaced by configuration, which ArchUnit rules enforce. The `api` packages translate HTTP requests and responses; `application` coordinates use cases; `model` contains the JPA entities; and `repository` handles persistence. Since this is a JSON REST API, response DTOs represent the API view; the project does not include server-rendered HTML views.
 
 ## Build and tests
 
@@ -212,7 +273,19 @@ Run the full Gradle verification locally:
 ./gradlew check bootJar
 ```
 
-The integration tests start PostgreSQL with Testcontainers and exercise Flyway migrations, Hibernate schema validation, registration and login, refresh-token rotation and replay detection, JWT validation, validation errors, and OpenAPI endpoints. Docker must be available to run these tests.
+Tests live in `tests/`, grouped by kind rather than by production package:
+
+```text
+tests/java/com/mercado/backend/
+  architecture/  ArchUnit dependency rules (layers and the external-catalog boundary)
+  unit/          pure domain logic: GTINs, unit conversion, cart pricing, Open Facts mapping
+  adapters/      the Open Facts adapter over real HTTP against a local server
+  flows/         HTTP flows against PostgreSQL (Testcontainers), one class per user journey
+  support/       shared base class, request helpers, GTIN generator, fake external catalog
+tests/resources/openfacts/  responses recorded from the real Open Facts databases
+```
+
+The flow tests start PostgreSQL with Testcontainers and exercise Flyway migrations, Hibernate schema validation, authentication, the shopping session and cart, catalog lookups through the catalog port, purchase completion, history, and substitutions. `PurchaseJourneyFlowTest` replays the prototype's screens request by request. Docker must be available to run these tests.
 
 Apply the configured Java formatter with:
 
@@ -226,6 +299,13 @@ To exercise the running API over HTTP after `./api all up`, run:
 
 ```bash
 python3 ./scripts/smoke-test.py
+```
+
+To replay the app's purchase flow screen by screen against a running API, with real barcodes, start
+it with `CATALOG_PROVIDER=open-facts` and run:
+
+```bash
+BASE_URL=http://localhost:18080 python3 ./scripts/simulate-front-flow.py
 ```
 
 ## CI and dependency updates
