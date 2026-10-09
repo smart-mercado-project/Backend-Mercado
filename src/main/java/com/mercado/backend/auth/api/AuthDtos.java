@@ -10,7 +10,7 @@ public final class AuthDtos {
 
   @Schema(name = "RegisterRequest", description = "Credentials for creating a user.")
   public record RegisterRequest(
-      @Schema(description = "User email address.", example = "ana@example.com")
+      @Schema(description = "User email address.", example = "developer@example.test")
           @NotBlank
           @Email
           @Size(max = 254)
@@ -22,7 +22,7 @@ public final class AuthDtos {
 
   @Schema(name = "LoginRequest", description = "Credentials for an existing user.")
   public record LoginRequest(
-      @Schema(description = "User email address.", example = "ana@example.com") @NotBlank @Email
+      @Schema(description = "User email address.", example = "developer@example.test") @NotBlank @Email
           String email,
       @Schema(description = "The user's password.") @NotBlank String password) {}
 
