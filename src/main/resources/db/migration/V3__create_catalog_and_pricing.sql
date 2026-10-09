@@ -13,6 +13,18 @@ CREATE TABLE products (
 CREATE INDEX idx_products_category ON products (category_id);
 CREATE INDEX idx_products_name ON products (name);
 
+CREATE TABLE external_catalog_sources (
+    code VARCHAR(40) NOT NULL,
+    display_name VARCHAR(120) NOT NULL,
+    license_name VARCHAR(120) NULL,
+    license_url TEXT NULL,
+    attribution_url TEXT NULL,
+    created_at TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    PRIMARY KEY (code),
+    CONSTRAINT ck_external_catalog_sources_code CHECK (code ~ '^[a-z0-9]+(-[a-z0-9]+)*$')
+);
+
 CREATE TABLE skus (
     id UUID NOT NULL,
     product_id UUID NOT NULL,
@@ -21,9 +33,8 @@ CREATE TABLE skus (
     package_unit_id UUID NULL,
     selling_mode VARCHAR(24) NOT NULL,
     catalog_status VARCHAR(16) NOT NULL,
-    catalog_source VARCHAR(24) NOT NULL,
-    external_source_id VARCHAR(160) NULL,
-    source_synced_at TIMESTAMP(6) WITH TIME ZONE NULL,
+    external_source_code VARCHAR(40) NULL,
+    created_by_user_id UUID NULL,
     image_url TEXT NULL,
     active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMP(6) WITH TIME ZONE NOT NULL,
@@ -31,17 +42,22 @@ CREATE TABLE skus (
     PRIMARY KEY (id),
     CONSTRAINT ck_skus_selling_mode CHECK (selling_mode IN ('FIXED_PACKAGE', 'WEIGHT', 'VOLUME', 'UNIT')),
     CONSTRAINT ck_skus_catalog_status CHECK (catalog_status IN ('CANONICAL', 'PROVISIONAL')),
-    CONSTRAINT ck_skus_catalog_source CHECK (catalog_source IN ('COSMOS', 'USER_ASSISTED')),
     CONSTRAINT ck_skus_package_pair CHECK ((package_quantity IS NULL) = (package_unit_id IS NULL)),
     CONSTRAINT ck_skus_package_quantity_positive CHECK (package_quantity IS NULL OR package_quantity > 0),
     CONSTRAINT ck_skus_fixed_package_has_content CHECK (selling_mode <> 'FIXED_PACKAGE' OR package_quantity IS NOT NULL),
     CONSTRAINT fk_skus_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE RESTRICT,
-    CONSTRAINT fk_skus_package_unit FOREIGN KEY (package_unit_id) REFERENCES measurement_units (id) ON DELETE RESTRICT
+    CONSTRAINT fk_skus_package_unit FOREIGN KEY (package_unit_id) REFERENCES measurement_units (id) ON DELETE RESTRICT,
+    CONSTRAINT fk_skus_external_source
+        FOREIGN KEY (external_source_code) REFERENCES external_catalog_sources (code) ON DELETE RESTRICT,
+    CONSTRAINT fk_skus_created_by_user
+        FOREIGN KEY (created_by_user_id) REFERENCES users (id) ON DELETE SET NULL,
+    CONSTRAINT ck_skus_single_origin
+        CHECK (external_source_code IS NULL OR created_by_user_id IS NULL)
 );
 
 CREATE INDEX idx_skus_product_active ON skus (product_id, active);
-CREATE UNIQUE INDEX uk_skus_source_external_id
-    ON skus (catalog_source, external_source_id) WHERE external_source_id IS NOT NULL;
+CREATE INDEX idx_skus_external_source ON skus (external_source_code) WHERE external_source_code IS NOT NULL;
+CREATE INDEX idx_skus_created_by_user ON skus (created_by_user_id) WHERE created_by_user_id IS NOT NULL;
 
 CREATE TABLE product_identifiers (
     id UUID NOT NULL,
@@ -64,6 +80,30 @@ CREATE TABLE product_identifiers (
 );
 
 CREATE INDEX idx_product_identifiers_sku ON product_identifiers (sku_id);
+
+CREATE TABLE external_catalog_lookups (
+    id UUID NOT NULL,
+    source_code VARCHAR(40) NOT NULL,
+    normalized_gtin VARCHAR(14) NOT NULL,
+    result VARCHAR(16) NOT NULL,
+    payload JSONB NULL,
+    source_modified_at TIMESTAMP(6) WITH TIME ZONE NULL,
+    fetched_at TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    sku_id UUID NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_external_catalog_lookups_source_gtin UNIQUE (source_code, normalized_gtin),
+    CONSTRAINT ck_external_catalog_lookups_gtin CHECK (normalized_gtin ~ '^[0-9]{14}$'),
+    CONSTRAINT ck_external_catalog_lookups_result CHECK (result IN ('FOUND', 'NOT_FOUND', 'ERROR')),
+    CONSTRAINT ck_external_catalog_lookups_found_has_payload
+        CHECK (result <> 'FOUND' OR payload IS NOT NULL),
+    CONSTRAINT fk_external_catalog_lookups_source
+        FOREIGN KEY (source_code) REFERENCES external_catalog_sources (code) ON DELETE RESTRICT,
+    CONSTRAINT fk_external_catalog_lookups_sku
+        FOREIGN KEY (sku_id) REFERENCES skus (id) ON DELETE SET NULL
+);
+
+CREATE INDEX idx_external_catalog_lookups_gtin ON external_catalog_lookups (normalized_gtin);
+CREATE INDEX idx_external_catalog_lookups_sku ON external_catalog_lookups (sku_id) WHERE sku_id IS NOT NULL;
 
 CREATE TABLE comparison_groups (
     id UUID NOT NULL,
@@ -124,3 +164,7 @@ CREATE TABLE price_observations (
 
 CREATE INDEX idx_price_observations_sku_observed ON price_observations (sku_id, observed_at DESC);
 CREATE INDEX idx_price_observations_user_observed ON price_observations (created_by_user_id, observed_at DESC);
+
+INSERT INTO comparison_groups (id, name, comparison_unit_id, created_at, updated_at) VALUES
+    ('30000000-0000-0000-0000-000000000001', 'Price per kilogram', '10000000-0000-0000-0000-000000000002', now(), now()),
+    ('30000000-0000-0000-0000-000000000002', 'Price per litre', '10000000-0000-0000-0000-000000000004', now(), now());
