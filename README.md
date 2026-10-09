@@ -301,13 +301,6 @@ To exercise the running API over HTTP after `./api all up`, run:
 python3 ./scripts/smoke-test.py
 ```
 
-To replay the app's purchase flow screen by screen against a running API, with real barcodes, start
-it with `CATALOG_PROVIDER=open-facts` and run:
-
-```bash
-BASE_URL=http://localhost:18080 python3 ./scripts/simulate-front-flow.py
-```
-
 ## CI and dependency updates
 
 GitHub Actions runs on pushes and pull requests. It:
