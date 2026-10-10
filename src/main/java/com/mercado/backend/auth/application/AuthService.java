@@ -2,9 +2,9 @@ package com.mercado.backend.auth.application;
 
 import com.mercado.backend.auth.config.RefreshTokenProperties;
 import com.mercado.backend.auth.model.AuthSession;
+import com.mercado.backend.auth.model.PasswordResetToken;
 import com.mercado.backend.auth.model.RefreshToken;
 import com.mercado.backend.auth.model.User;
-import com.mercado.backend.auth.model.PasswordResetToken;
 import com.mercado.backend.auth.repository.AuthSessionRepository;
 import com.mercado.backend.auth.repository.PasswordResetTokenRepository;
 import com.mercado.backend.auth.repository.RefreshTokenRepository;
@@ -196,8 +196,7 @@ public class AuthService {
               String rawToken = RefreshTokenSecrets.generate();
               String tokenHash = RefreshTokenSecrets.hash(rawToken);
 
-              passwordResetTokens.save(
-                  new PasswordResetToken(user, tokenHash, now, expiresAt));
+              passwordResetTokens.save(new PasswordResetToken(user, tokenHash, now, expiresAt));
               mailProvider.sendPasswordResetEmail(user.getEmail(), rawToken);
             });
   }

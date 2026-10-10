@@ -3,7 +3,6 @@ package com.mercado.backend.unit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -24,7 +23,6 @@ import com.mercado.backend.auth.repository.UserRepository;
 import com.mercado.backend.common.application.InvalidOperationException;
 import java.time.Instant;
 import java.util.Optional;
-import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -105,7 +103,8 @@ class PasswordRecoveryTest {
     Instant expiresAt = now.plusSeconds(1800);
     PasswordResetToken resetToken = new PasswordResetToken(user, tokenHash, now, expiresAt);
 
-    when(passwordResetTokens.findByTokenHashWithUser(tokenHash)).thenReturn(Optional.of(resetToken));
+    when(passwordResetTokens.findByTokenHashWithUser(tokenHash))
+        .thenReturn(Optional.of(resetToken));
     when(passwordEncoder.encode(newPassword)).thenReturn(newHash);
 
     authService.resetPassword(new ResetPasswordCommand(rawToken, newPassword));
@@ -124,7 +123,8 @@ class PasswordRecoveryTest {
 
     when(passwordResetTokens.findByTokenHashWithUser(tokenHash)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> authService.resetPassword(new ResetPasswordCommand(rawToken, "new-password-123")))
+    assertThatThrownBy(
+            () -> authService.resetPassword(new ResetPasswordCommand(rawToken, "new-password-123")))
         .isInstanceOf(InvalidOperationException.class)
         .hasMessageContaining("The reset token is invalid or has already been used");
   }
@@ -140,9 +140,11 @@ class PasswordRecoveryTest {
     Instant expiredAt = Instant.now().minusSeconds(1800);
     PasswordResetToken resetToken = new PasswordResetToken(user, tokenHash, past, expiredAt);
 
-    when(passwordResetTokens.findByTokenHashWithUser(tokenHash)).thenReturn(Optional.of(resetToken));
+    when(passwordResetTokens.findByTokenHashWithUser(tokenHash))
+        .thenReturn(Optional.of(resetToken));
 
-    assertThatThrownBy(() -> authService.resetPassword(new ResetPasswordCommand(rawToken, "new-password-123")))
+    assertThatThrownBy(
+            () -> authService.resetPassword(new ResetPasswordCommand(rawToken, "new-password-123")))
         .isInstanceOf(InvalidOperationException.class)
         .hasMessageContaining("The reset token has expired or has already been used");
   }
@@ -159,9 +161,11 @@ class PasswordRecoveryTest {
     PasswordResetToken resetToken = new PasswordResetToken(user, tokenHash, now, expiresAt);
     resetToken.markConsumed(now.minusSeconds(60));
 
-    when(passwordResetTokens.findByTokenHashWithUser(tokenHash)).thenReturn(Optional.of(resetToken));
+    when(passwordResetTokens.findByTokenHashWithUser(tokenHash))
+        .thenReturn(Optional.of(resetToken));
 
-    assertThatThrownBy(() -> authService.resetPassword(new ResetPasswordCommand(rawToken, "new-password-123")))
+    assertThatThrownBy(
+            () -> authService.resetPassword(new ResetPasswordCommand(rawToken, "new-password-123")))
         .isInstanceOf(InvalidOperationException.class)
         .hasMessageContaining("The reset token has expired or has already been used");
   }

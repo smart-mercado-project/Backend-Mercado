@@ -48,7 +48,9 @@ public final class AuthDtos {
       @Schema(description = "Opaque token used to renew or revoke this device session.")
           String refreshToken) {}
 
-  @Schema(name = "ForgotPasswordRequest", description = "Email address for requesting password reset.")
+  @Schema(
+      name = "ForgotPasswordRequest",
+      description = "Email address for requesting password reset.")
   public record ForgotPasswordRequest(
       @Schema(description = "User email address.", example = "developer@example.test")
           @NotBlank
@@ -58,10 +60,11 @@ public final class AuthDtos {
 
   @Schema(name = "ResetPasswordRequest", description = "Password reset token and new password.")
   public record ResetPasswordRequest(
-      @Schema(description = "Opaque password reset token received via email.")
-          @NotBlank
+      @Schema(description = "Opaque password reset token received via email.") @NotBlank
           String token,
-      @Schema(description = "New password with at least 12 characters and no more than 72 UTF-8 bytes.")
+      @Schema(
+              description =
+                  "New password with at least 12 characters and no more than 72 UTF-8 bytes.")
           @NotBlank
           @Size(min = 12, max = 72)
           String newPassword) {}

@@ -211,7 +211,8 @@ public class AuthController {
     @ApiResponse(responseCode = "200", description = "Password reset successfully."),
     @ApiResponse(
         responseCode = "400",
-        description = "The token is invalid, expired, already consumed, or the password is invalid.",
+        description =
+            "The token is invalid, expired, already consumed, or the password is invalid.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
   })
   public ResponseEntity<Void> resetPassword(
