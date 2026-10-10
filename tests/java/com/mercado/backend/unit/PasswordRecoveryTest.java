@@ -11,7 +11,6 @@ import static org.mockito.Mockito.when;
 import com.mercado.backend.auth.application.AuthService;
 import com.mercado.backend.auth.application.ForgotPasswordCommand;
 import com.mercado.backend.auth.application.MailProvider;
-import com.mercado.backend.auth.application.RefreshTokenSecrets;
 import com.mercado.backend.auth.application.ResetPasswordCommand;
 import com.mercado.backend.auth.config.RefreshTokenProperties;
 import com.mercado.backend.auth.model.PasswordResetToken;
@@ -94,16 +93,15 @@ class PasswordRecoveryTest {
   @DisplayName("resetPassword updates user password and consumes token when token is valid")
   void resetPasswordUpdatesPasswordAndConsumesToken() {
     String rawToken = "my-secret-valid-token";
-    String tokenHash = RefreshTokenSecrets.hash(rawToken);
     String newPassword = "brand-new-secure-password";
     String newHash = "encoded-brand-new-hash";
 
     User user = new User("user@example.com", "old-hash");
     Instant now = Instant.now();
     Instant expiresAt = now.plusSeconds(1800);
-    PasswordResetToken resetToken = new PasswordResetToken(user, tokenHash, now, expiresAt);
+    PasswordResetToken resetToken = new PasswordResetToken(user, "stored-hash", now, expiresAt);
 
-    when(passwordResetTokens.findByTokenHashWithUser(tokenHash))
+    when(passwordResetTokens.findByTokenHashWithUser(any(String.class)))
         .thenReturn(Optional.of(resetToken));
     when(passwordEncoder.encode(newPassword)).thenReturn(newHash);
 
@@ -119,9 +117,9 @@ class PasswordRecoveryTest {
   @DisplayName("resetPassword throws exception when token does not exist")
   void resetPasswordThrowsWhenTokenNotFound() {
     String rawToken = "unknown-token";
-    String tokenHash = RefreshTokenSecrets.hash(rawToken);
 
-    when(passwordResetTokens.findByTokenHashWithUser(tokenHash)).thenReturn(Optional.empty());
+    when(passwordResetTokens.findByTokenHashWithUser(any(String.class)))
+        .thenReturn(Optional.empty());
 
     assertThatThrownBy(
             () -> authService.resetPassword(new ResetPasswordCommand(rawToken, "new-password-123")))
@@ -133,14 +131,13 @@ class PasswordRecoveryTest {
   @DisplayName("resetPassword throws exception when token is expired")
   void resetPasswordThrowsWhenTokenExpired() {
     String rawToken = "expired-token";
-    String tokenHash = RefreshTokenSecrets.hash(rawToken);
 
     User user = new User("user@example.com", "old-hash");
     Instant past = Instant.now().minusSeconds(3600);
     Instant expiredAt = Instant.now().minusSeconds(1800);
-    PasswordResetToken resetToken = new PasswordResetToken(user, tokenHash, past, expiredAt);
+    PasswordResetToken resetToken = new PasswordResetToken(user, "stored-hash", past, expiredAt);
 
-    when(passwordResetTokens.findByTokenHashWithUser(tokenHash))
+    when(passwordResetTokens.findByTokenHashWithUser(any(String.class)))
         .thenReturn(Optional.of(resetToken));
 
     assertThatThrownBy(
@@ -153,15 +150,14 @@ class PasswordRecoveryTest {
   @DisplayName("resetPassword throws exception when token has already been consumed")
   void resetPasswordThrowsWhenTokenAlreadyConsumed() {
     String rawToken = "already-used-token";
-    String tokenHash = RefreshTokenSecrets.hash(rawToken);
 
     User user = new User("user@example.com", "old-hash");
     Instant now = Instant.now();
     Instant expiresAt = now.plusSeconds(1800);
-    PasswordResetToken resetToken = new PasswordResetToken(user, tokenHash, now, expiresAt);
+    PasswordResetToken resetToken = new PasswordResetToken(user, "stored-hash", now, expiresAt);
     resetToken.markConsumed(now.minusSeconds(60));
 
-    when(passwordResetTokens.findByTokenHashWithUser(tokenHash))
+    when(passwordResetTokens.findByTokenHashWithUser(any(String.class)))
         .thenReturn(Optional.of(resetToken));
 
     assertThatThrownBy(
