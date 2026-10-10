@@ -46,8 +46,7 @@ class PasswordRecoveryTest {
 
   @BeforeEach
   void setUp() {
-    RefreshTokenProperties refreshTokenProperties =
-        new RefreshTokenProperties(7776000L, 2592000L, "0 20 3 * * *");
+    RefreshTokenProperties refreshTokenProperties = new RefreshTokenProperties(7776000L, 2592000L);
     authService =
         new AuthService(
             users,
