@@ -48,6 +48,8 @@ services:
       SEED_ENABLED: ${SEED_ENABLED:-true}
       SEED_USER_EMAIL: ${SEED_USER_EMAIL:-developer@example.test}
       SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-change-this-local-password}
+      CATALOG_PROVIDER: ${CATALOG_PROVIDER:-none}
+      OPEN_FACTS_USER_AGENT: ${OPEN_FACTS_USER_AGENT:-Mercado/0.1 (mercado-dev@example.com)}
     ports:
       - "${API_PORT:-18080}:8080"
     depends_on:

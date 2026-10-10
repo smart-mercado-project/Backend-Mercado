@@ -45,8 +45,16 @@ dependencies {
     testImplementation(platform(libs.testcontainers.bom))
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.junit)
+    testImplementation(libs.archunit.junit5)
     testCompileOnly(libs.lombok)
     testAnnotationProcessor(libs.lombok)
+}
+
+sourceSets {
+    test {
+        java.setSrcDirs(listOf("tests/java"))
+        resources.setSrcDirs(listOf("tests/resources"))
+    }
 }
 
 tasks.withType<Test>().configureEach {
@@ -64,7 +72,7 @@ tasks.register("resolveAllDependencies") {
 spotless {
     java {
         googleJavaFormat()
-        target("src/**/*.java")
+        target("src/**/*.java", "tests/**/*.java")
     }
     kotlinGradle {
         ktlint()

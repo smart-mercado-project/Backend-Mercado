@@ -133,7 +133,7 @@ authentication session.
 
 ### Example: one user, two devices, and a rotated token
 
-Ana registers `ana@example.test`. `users` stores the login identity and password hash.
+Ana registers `developer@example.test`. `users` stores the login identity and password hash.
 `user_profiles` may store a display name and a suggested default budget of BRL 250.00. If Ana
 starts a trip with a BRL 180.00 ceiling, that value belongs to `shopping_sessions`; it does not
 change her profile preference.

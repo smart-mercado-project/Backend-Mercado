@@ -40,8 +40,8 @@ and review completed purchases.
 The app supports the shopper's decision; the shopper remains responsible for the choice. A
 budget is an informational ceiling and may be exceeded. The model does not represent payment,
 commercial orders, reliable store inventory, or a guaranteed current price. A store may be
-unknown. An external catalog can help identify products but does not replace Mercadô's internal
-identity and history.
+unknown. An external catalog, currently the Open Facts databases, can help identify products
+through a replaceable adapter but does not replace Mercadô's internal identity and history.
 
 ## Essential vocabulary
 
@@ -66,8 +66,8 @@ identity and history.
 | Domain | Entities and role | Main connections |
 | --- | --- | --- |
 | Identity and access | User, profile, authentication sessions, and refresh tokens | The user owns lists, shopping sessions, and purchases. Price authorship has its own privacy rule. |
-| Reference data | Dimensions, units, stores, categories, and external mappings | Units give quantities meaning. Categories classify products. Stores contextualize prices and purchases. |
-| Catalog and pricing | Products, SKUs, identifiers, comparison groups and measures, price observations | Products group SKUs; identifiers resolve SKUs; measures and observations support comparison and choice. |
+| Reference data | Dimensions, units, stores, and the seeded category taxonomy | Units give quantities meaning. Categories classify products. Stores contextualize prices and purchases. |
+| Catalog and pricing | Products, SKUs, identifiers, comparison groups and measures, price observations, external catalog sources and lookups | Products group SKUs; identifiers resolve SKUs; measures and observations support comparison and choice; an external catalog adapter can supply new SKUs. |
 | Planning and active shopping | Lists, planned items, sessions, checklist, cart, and substitutions | A list can seed a session; the session receives copies of planned items and contains cart lines. |
 | Purchase history | Purchase and purchase lines | A completed session produces a purchase whose lines preserve the recorded data. |
 
@@ -156,7 +156,6 @@ pages give exact cardinalities, optionality, and rules for their own entities.
 | User | 1 → 0..N | owns | Shopping sessions | Each session has one user owner. |
 | User | 1 → 0..N | owns | Shopping lists | Each list has one user owner. |
 | Category | 1 → 0..N | classifies | Products | A Product has zero or one direct category. |
-| Category | 1 → 0..N | has external mappings | Category mappings | Each mapping points to one internal category. |
 | Product | 1 → 0..N | groups | SKUs | Each SKU belongs to one Product. |
 | SKU | 1 → 0..N | is identified by | Product identifiers | An SKU may have multiple codes or none. |
 | SKU | 1 → 0..N | has | Comparison measures | Measures are defined per SKU and comparison group. |

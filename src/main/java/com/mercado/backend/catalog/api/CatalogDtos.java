@@ -1,0 +1,60 @@
+package com.mercado.backend.catalog.api;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.List;
+import java.util.UUID;
+
+public final class CatalogDtos {
+  private CatalogDtos() {}
+
+  @Schema(
+      name = "CatalogLookupResponse",
+      description =
+          "Barcode lookup result. `found: false` is a normal answer, also used when the external "
+              + "catalog is unavailable: continue with manual entry and send the `barcode` with the "
+              + "cart item. A lookup never returns a price.")
+  public record LookupResponse(
+      boolean found, @Schema(example = "7891000100103") String barcode, SkuResponse sku) {}
+
+  @Schema(name = "CatalogSearchResponse")
+  public record SearchResponse(List<SkuResponse> items) {}
+
+  @Schema(name = "CatalogSku", description = "A catalog product presentation, without any price.")
+  public record SkuResponse(
+      UUID id,
+      @Schema(example = "Leite Condensado Integral Moça") String name,
+      @Schema(example = "Nestlé") String brand,
+      String variant,
+      QuantityResponse packageContent,
+      @Schema(example = "FIXED_PACKAGE") String sellingMode,
+      CategoryResponse category,
+      String imageUrl,
+      @Schema(
+              description =
+                  "PROVISIONAL records come from an external catalog or a shopper and may be "
+                      + "incomplete; ask the shopper to confirm the data.",
+              example = "PROVISIONAL")
+          String catalogStatus,
+      @Schema(description = "External catalog attribution. Show it with the product data.")
+          SourceResponse source,
+      @Schema(description = "True when shoppers created this product for an unknown barcode.")
+          boolean contributedByShoppers) {}
+
+  @Schema(name = "Quantity")
+  public record QuantityResponse(
+      @Schema(example = "395") String quantity, @Schema(example = "G") String unit) {}
+
+  @Schema(name = "CatalogCategory")
+  public record CategoryResponse(
+      @Schema(example = "dairy-and-deli-milk") String slug,
+      @Schema(example = "Milk") String name,
+      @Schema(example = "Dairy & Deli > Milk") String path) {}
+
+  @Schema(name = "ExternalCatalogSource")
+  public record SourceResponse(
+      @Schema(example = "open-food-facts") String code,
+      @Schema(example = "Open Food Facts") String displayName,
+      @Schema(example = "ODbL 1.0") String licenseName,
+      String licenseUrl,
+      String attributionUrl) {}
+}

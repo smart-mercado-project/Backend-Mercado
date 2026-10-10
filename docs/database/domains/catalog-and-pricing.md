@@ -16,6 +16,8 @@ observation, not to Product or SKU as a permanent value.
 | comparison_groups | Common comparison basis | Defines the comparison unit |
 | sku_comparison_measures | Presentation-specific measure | Connects SKU, group, quantities, and units |
 | price_observations | Time-based price evidence | Requires SKU; records optional store and user authorship |
+| external_catalog_sources | External catalog and its attribution terms | Registered by a provider adapter; SKUs may refer to it |
+| external_catalog_lookups | Latest external answer for one GTIN | One row per source and GTIN; may point to the SKU it produced |
 
 ```mermaid
 erDiagram
@@ -30,6 +32,9 @@ erDiagram
     STORES o|--o{ PRICE_OBSERVATIONS : observed_at
     USERS ||--o{ PRICE_OBSERVATIONS : recorded_by
     MEASUREMENT_UNITS ||--o{ PRICE_OBSERVATIONS : price_basis
+    EXTERNAL_CATALOG_SOURCES o|--o{ SKUS : supplied
+    EXTERNAL_CATALOG_SOURCES ||--o{ EXTERNAL_CATALOG_LOOKUPS : answered
+    SKUS o|--o{ EXTERNAL_CATALOG_LOOKUPS : produced
 ```
 
 An end at `o|` means a relationship is optional on that side; `o{` means zero or many. Thus a
@@ -76,10 +81,9 @@ package or loose bananas sold by weight.
 | package_unit_id | UUID<br>optional<br>FK → measurement_units.id / delete RESTRICT | Unit for package contents; paired with package_quantity. |
 | selling_mode | VARCHAR(24)<br>required | FIXED_PACKAGE, WEIGHT, VOLUME, or UNIT. |
 | catalog_status | VARCHAR(16)<br>required | CANONICAL or PROVISIONAL. |
-| catalog_source | VARCHAR(24)<br>required | COSMOS or USER_ASSISTED in the initially defined source set. |
-| external_source_id | VARCHAR(160)<br>optional | Identifier of the SKU in an external provider, when known. |
-| source_synced_at | TIMESTAMP(6) WITH TIME ZONE<br>optional | Time the external source was synchronized, when applicable. |
-| image_url | TEXT<br>optional | Optional image reference, subject to usage rights and data quality. |
+| external_source_code | VARCHAR(40)<br>optional<br>FK → external_catalog_sources.code / delete RESTRICT | External catalog that supplied the presentation; absent when a shopper created it. |
+| created_by_user_id | UUID<br>optional<br>FK → users.id / delete SET NULL | Shopper who registered the presentation for an unknown barcode; absent for external catalog SKUs. |
+| image_url | TEXT<br>optional | Optional image reference, subject to its license, attribution, and data quality. |
 | active | BOOLEAN<br>required<br>default TRUE | Indicates whether the presentation may be selected in new flows. |
 | created_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the presentation was created. |
 | updated_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the presentation was last changed. |
@@ -106,9 +110,58 @@ CANONICAL means accepted by Mercadô's operational catalog; it does not mean off
 by the manufacturer or GS1. PROVISIONAL allows reuse of a record with incomplete evidence, such as
 a valid barcode paired with data entered by a person.
 
-External provider data is evidence and may be wrong. A reviewed correction must not be silently
-overwritten by a later synchronization. Promotion from PROVISIONAL to CANONICAL depends on
-validating the identifier, description, package unit, and conflicts.
+External catalog data is evidence and may be incomplete or wrong. A reviewed correction must not
+be silently overwritten by a later synchronization. Promotion from PROVISIONAL
+to CANONICAL depends on validating the identifier, description, package unit, and conflicts.
+
+### External catalog boundary
+
+The catalog core does not depend on a specific external provider. It defines one port: given a
+validated GTIN, a provider adapter returns either nothing or a provider-neutral product description
+expressed in Mercadô's own vocabulary: name, brand, variant, package contents with a Mercadô unit
+code, a Mercadô category slug, an optional image reference, the source code, and the raw payload.
+Provider-specific identifiers, taxonomies, and transport details stay inside the adapter, so a
+compatible adapter can replace it the way a database driver is replaced.
+
+The core decides when to call the port. A lookup reads the local catalog first, then the cached
+negative answers, and only then the provider. A product returned by the provider becomes a
+PROVISIONAL SKU with `external_source_code` set. Provider failures never fail the lookup: the
+shopper continues with manual entry.
+
+### Shopper-registered SKUs
+
+When no catalog knows a scanned barcode, the shopper's manual entry registers a shared,
+PROVISIONAL SKU with that barcode and `created_by_user_id` set. The next scan of the code, by any
+shopper, finds it. The record carries no price: prices stay on the cart line and in the shopper's
+private price observations. A SKU has one origin: an external source or a shopper, never both. A
+shopper-registered SKU is not overwritten by a later external answer for the same barcode.
+
+| Provider data | Use in Mercadô |
+| --- | --- |
+| Name, brand, and variant | Initial Product name, brand, and SKU variant. |
+| Package contents | Used only when the adapter can express them with a known Mercadô unit. |
+| Barcode | ProductIdentifier after GTIN validation in the core. |
+| Category slug | Product.category_id when the slug exists and is active; otherwise unset. |
+| Image reference | Optional, subject to the source's image license. |
+| Any price | Never used. A catalog record never supplies a shopping price. |
+
+### Current provider: Open Facts
+
+The configured adapter uses the Open Facts family of open databases: Open Food Facts, Open Beauty
+Facts, Open Pet Food Facts, and Open Products Facts. Together they cover the food, personal care,
+pet, and household items found in a supermarket. The adapter registers each database as an external
+catalog source and maps its category tags to Mercadô slugs. Open Prices data is not used.
+
+Open Facts data keeps its license terms after it is stored:
+
+- The databases are licensed under the Open Database License (ODbL), and their individual contents
+  under the Database Contents License. Interfaces that show Open Facts-derived data must attribute
+  the source, and a derivative database built from those records carries ODbL share-alike
+  obligations.
+- Product images are licensed under Creative Commons Attribution-ShareAlike and may contain
+  third-party graphical elements subject to their own rights.
+- Shopper data, such as lists, carts, purchases, and price observations, is not derived from Open
+  Facts. `skus.external_source_code` identifies which catalog rows carry these obligations.
 
 ## product_identifiers — identifiers
 
@@ -155,6 +208,8 @@ SKU has a valid measure for that basis.
 | active | BOOLEAN<br>required<br>default TRUE | Indicates whether the group may be used in new comparisons. |
 | created_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the group was created. |
 | updated_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the group was last changed. |
+
+The baseline seeds two groups: “Price per kilogram” (KG) and “Price per litre” (L).
 
 Category and ComparisonGroup are different. A category organizes and filters; a group allows
 comparison only when reliable equivalence data exists. A Product does not have one unique group:
@@ -259,13 +314,55 @@ Every PriceObservation has a required `created_by_user_id`. An observation is pr
 in the MVP; recording authorship does not publish or share the price. This rule keeps personal
 price history separate from the shared catalog. See [Identity and access](identity-and-access.md).
 
+## external_catalog_sources — external catalogs
+
+An ExternalCatalogSource names one external catalog and the attribution its data requires. The
+active provider adapter registers its sources when the application starts. Rows remain after an
+adapter is replaced, so SKUs created from an earlier provider keep their attribution.
+
+**One row represents:** one external catalog, such as one Open Facts database, identified by a
+stable lowercase code.
+
+| Field | Stored form | Meaning |
+| --- | --- | --- |
+| code | VARCHAR(40)<br>required<br>PK | Stable lowercase code chosen by the adapter, such as `open-food-facts`. |
+| display_name | VARCHAR(120)<br>required | Name shown in attribution, such as “Open Food Facts”. |
+| license_name | VARCHAR(120)<br>optional | License that governs the source's data. |
+| license_url | TEXT<br>optional | Link to the license text. |
+| attribution_url | TEXT<br>optional | Link to the source, shown with the attribution. |
+| created_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the source was first registered. |
+| updated_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the registration was last updated. |
+
+## external_catalog_lookups — external answers
+
+An ExternalCatalogLookup stores the latest answer one external source gave for one GTIN. A FOUND
+answer keeps the raw payload as evidence, so the adapter can map it again without another request.
+NOT_FOUND and ERROR answers let the core avoid repeating requests for a configured period.
+
+**One row represents:** the most recent answer from one source for one normalized GTIN.
+
+| Field | Stored form | Meaning |
+| --- | --- | --- |
+| id | UUID<br>required<br>PK | UUID identifying the stored answer. |
+| source_code | VARCHAR(40)<br>required<br>FK → external_catalog_sources.code / delete RESTRICT | Source that answered. |
+| normalized_gtin | VARCHAR(14)<br>required | 14-digit GTIN that was requested. |
+| result | VARCHAR(16)<br>required | FOUND, NOT_FOUND, or ERROR. |
+| payload | JSONB<br>optional | Raw provider response; required when result is FOUND. Its structure belongs to the adapter. |
+| source_modified_at | TIMESTAMP(6) WITH TIME ZONE<br>optional | Time the source last changed the record, when it reports one. |
+| fetched_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the answer was received. |
+| sku_id | UUID<br>optional<br>FK → skus.id / delete SET NULL | SKU created or updated from this answer. |
+
+The core treats the payload as opaque. Only the adapter that wrote it interprets its structure.
+
 ## What the database guarantees
 
 | Guarantee | Effect |
 | --- | --- |
 | Product-to-SKU reference | A SKU must point to an existing Product. A Product may have no SKU yet. |
 | SKU package contents | Package quantity and unit are both present or both absent; quantity must be positive; FIXED_PACKAGE requires contents. |
-| External source identity | When an external ID is present, a source/ID pair cannot be repeated for another SKU. |
+| External source reference | A SKU can name only a registered external catalog source. |
+| Single SKU origin | A SKU cannot have both an external source and a shopper author. |
+| One lookup per source and GTIN | An external source has at most one stored answer for a normalized GTIN; a FOUND answer keeps its payload. |
 | Identifier format and uniqueness | The database checks allowed GTIN lengths, numeric text, normalized 14-digit form, and global uniqueness of the normalized value. It does not validate the GTIN check digit. |
 | Measure uniqueness and group unit | One measure per SKU/group; quantities must be positive; its comparison unit must match the unit configured on the group. |
 | Price shape | Amount cannot be negative, basis quantity must be positive, source is from the allowed set, and required SKU/unit/user references must exist. |
