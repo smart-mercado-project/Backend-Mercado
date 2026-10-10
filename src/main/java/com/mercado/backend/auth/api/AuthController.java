@@ -181,6 +181,45 @@ public class AuthController {
     return ResponseEntity.noContent().build();
   }
 
+  @PostMapping("/forgot-password")
+  @Operation(
+      summary = "Forgot password",
+      description =
+          "Generates a time-limited password reset token and sends an email to the user if the "
+              + "account exists. Always returns 200 OK to prevent user enumeration.")
+  @ApiResponses({
+    @ApiResponse(
+        responseCode = "200",
+        description = "Reset request accepted. An email is sent if the account exists."),
+    @ApiResponse(
+        responseCode = "400",
+        description = "Request validation failed.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
+  })
+  public ResponseEntity<Void> forgotPassword(
+      @Valid @RequestBody AuthDtos.ForgotPasswordRequest request) {
+    authService.forgotPassword(mapper.toCommand(request));
+    return ResponseEntity.ok().build();
+  }
+
+  @PostMapping("/reset-password")
+  @Operation(
+      summary = "Reset password",
+      description =
+          "Validates a time-limited reset token, updates the user's password, and revokes active sessions.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Password reset successfully."),
+    @ApiResponse(
+        responseCode = "400",
+        description = "The token is invalid, expired, already consumed, or the password is invalid.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
+  })
+  public ResponseEntity<Void> resetPassword(
+      @Valid @RequestBody AuthDtos.ResetPasswordRequest request) {
+    authService.resetPassword(mapper.toCommand(request));
+    return ResponseEntity.ok().build();
+  }
+
   private ResponseEntity<TokenResponse> issueResponse(
       IssuedAuthentication authentication, HttpStatus status) {
     return ResponseEntity.status(status)

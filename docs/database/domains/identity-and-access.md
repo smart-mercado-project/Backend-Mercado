@@ -14,12 +14,14 @@ shopping data; authentication records control access.
 | user_profiles | Basic preferences | Zero or one profile per user |
 | auth_sessions | Access from a device | A user may have independent access sessions |
 | auth_refresh_tokens | Access renewal chain | Each token belongs to an access session |
+| password_reset_tokens | Password recovery token | Belongs to a user; time-limited and single-use |
 
 ```mermaid
 erDiagram
     USERS ||--o| USER_PROFILES : has
     USERS ||--o{ AUTH_SESSIONS : opens
     AUTH_SESSIONS ||--o{ AUTH_REFRESH_TOKENS : issues
+    USERS ||--o{ PASSWORD_RESET_TOKENS : requests
 ```
 
 The diagram counts rows, not devices known to the product. A user can have no profile or one
