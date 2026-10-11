@@ -314,7 +314,8 @@ python3 ./scripts/smoke-test.py
 
 ## CI and dependency updates
 
-GitHub Actions runs four named jobs on pushes and pull requests, so failures identify the stage:
+GitHub Actions runs four named jobs on pushes to `dev` and `main`, and on pull requests targeting
+either branch, so failures identify the stage:
 
 - **Code Quality** checks Java formatting.
 - **Application Tests** runs the test suite, including integration tests against PostgreSQL.
