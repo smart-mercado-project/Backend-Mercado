@@ -32,6 +32,8 @@ def configured_value(name, default):
 
 SEED_USER_EMAIL = configured_value("SEED_USER_EMAIL", "developer@example.test")
 SEED_USER_PASSWORD = configured_value("SEED_USER_PASSWORD", "password123@")
+SEED_USER_FIRST_NAME = configured_value("SEED_USER_FIRST_NAME", "Developer")
+SEED_USER_LAST_NAME = configured_value("SEED_USER_LAST_NAME", "User")
 
 
 def request(path, method="GET", body=None, token=None, expected=200):
