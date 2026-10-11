@@ -52,7 +52,7 @@ class PurchaseJourneyFlowTest extends FakeCatalogTestSupport {
     assertThat(withCoffee.string("items.0.lineTotal")).isEqualTo("55.60");
     assertThat(withCoffee.string("items.0.comparablePrice.amount")).isEqualTo("27.80");
 
-    // Container-5 again: an unknown code returns found=false; manual entry registers it.
+    // Container-5 again: an unknown code returns found=false; manual entry stays private.
     String unknown = TestGtins.next();
     assertThat(get("/api/catalog/lookup?barcode=" + unknown, shopper).at("found")).isEqualTo(false);
     Map<String, Object> melitta =
@@ -75,7 +75,8 @@ class PurchaseJourneyFlowTest extends FakeCatalogTestSupport {
                 55,
                 "overBudget",
                 false));
-    assertThat(withBoth.at("items.1.contributedByShoppers")).isEqualTo(true);
+    assertThat(withBoth.string("items.1.skuId")).isNull();
+    assertThat(withBoth.map("items.1")).doesNotContainKey("contributedByShoppers");
 
     // Container-1 "Editar": 3 packages instead of 4; "Remover" a mistaken extra line.
     String melittaId = withBoth.string("items.1.id");

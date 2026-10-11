@@ -64,6 +64,11 @@ public class PurchaseCompletionService {
     if (active.isEmpty()) {
       throw new EmptyCartException();
     }
+    for (CartItem item : active) {
+      if (item.getSkuId() != null && catalog.findActiveSku(item.getSkuId()).isEmpty()) {
+        throw new UnavailableCatalogItemException(item.getId());
+      }
+    }
 
     Instant now = Instant.now(clock);
     List<BigDecimal> lineTotals =

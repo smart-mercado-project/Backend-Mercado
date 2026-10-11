@@ -65,7 +65,7 @@ public final class ShoppingDtos {
 
   @Schema(name = "PackageContent", description = "Net content of one package, such as 500 G.")
   public record PackageContentRequest(
-      @Schema(type = "string", example = "500")
+      @Schema(type = "string", example = "395")
           @NotNull
           @DecimalMin(value = "0", inclusive = false)
           @Digits(integer = 12, fraction = 6)
@@ -76,11 +76,11 @@ public final class ShoppingDtos {
       name = "AddCartItemRequest",
       description =
           "A catalog SKU (Stock Keeping Unit) identifies one specific, selectable product "
-              + "presentation. Manual entry needs `name`. Send `skuId` for the selected catalog "
-              + "presentation, or `barcode` for a scanned code (an unknown code with a `name` "
-              + "registers a shared provisional catalog presentation). Catalog data fills absent "
-              + "descriptive fields. The price is always required and applies to one `priceUnit` "
-              + "(default: `unit`).")
+              + "presentation. Send `skuId` after catalog lookup, or `barcode` to resolve a local "
+              + "catalog entry. A catalog match supplies read-only identity fields; conflicting "
+              + "descriptions return `CATALOG_IDENTITY_MISMATCH`. An unknown barcode with `name` "
+              + "creates a private manual line, not a shared SKU. The price applies to one "
+              + "`priceUnit` (default: `unit`).")
   public record AddCartItemRequest(
       @Schema(
               description =
@@ -92,17 +92,32 @@ public final class ShoppingDtos {
                   "GTIN (Global Trade Item Number): a standardized trade-item identifier commonly "
                       + "encoded in a retail barcode. Supply 8, 12, 13, or 14 digits with a valid "
                       + "check digit; restricted store-internal and variable-weight codes are not "
-                      + "accepted. An unknown GTIN can create a provisional catalog presentation "
-                      + "when sent with `name`; the code does not provide a price.",
+                      + "accepted. An unknown GTIN with `name` remains a private manual cart line; "
+                      + "the code does not provide a price.",
               example = "7891000100103")
           @Size(max = 14)
           String barcode,
       @Schema(description = "Reserved for checklist links; not supported yet.")
           UUID sessionListItemId,
-      @Schema(example = "Café torrado e moído") @Size(max = 200) String name,
-      @Schema(example = "Pilão") @Size(max = 120) String brand,
-      @Schema(example = "Extraforte") @Size(max = 160) String variant,
-      @Valid PackageContentRequest packageContent,
+      @Schema(
+              description =
+                  "Manual line description; must match the catalog name if a SKU resolves.",
+              example = "Leite Condensado Integral moça")
+          @Size(max = 200)
+          String name,
+      @Schema(
+              description = "Manual line brand; must match the catalog brand if a SKU resolves.",
+              example = "Nestlé")
+          @Size(max = 120)
+          String brand,
+      @Schema(
+              description =
+                  "Manual line variant; must match the catalog variant if a SKU resolves.")
+          @Size(max = 160)
+          String variant,
+      @Schema(description = "Manual line contents; must match catalog contents if a SKU resolves.")
+          @Valid
+          PackageContentRequest packageContent,
       @Schema(type = "string", example = "4")
           @NotNull
           @DecimalMin(value = "0", inclusive = false)
@@ -119,8 +134,9 @@ public final class ShoppingDtos {
   @Schema(
       name = "UpdateCartItemRequest",
       description =
-          "Absent fields stay unchanged. An empty `brand` or `variant` clears it. The catalog "
-              + "product of a line cannot change.")
+          "Absent fields stay unchanged. Name, brand, variant and package contents are editable "
+              + "only for manual lines without a SKU; catalog lines accept quantity and price "
+              + "updates only. An empty `brand` or `variant` clears it on a manual line.")
   public record UpdateCartItemRequest(
       @Size(max = 200) String name,
       @Size(max = 120) String brand,
@@ -168,9 +184,9 @@ public final class ShoppingDtos {
   public record CartItemResponse(
       UUID id,
       UUID skuId,
-      @Schema(example = "Café torrado e moído") String name,
-      @Schema(example = "Pilão") String brand,
-      @Schema(example = "Extraforte") String variant,
+      @Schema(example = "Leite Condensado Integral moça") String name,
+      @Schema(example = "Nestlé") String brand,
+      String variant,
       QuantityResponse packageContent,
       @Schema(example = "4") String quantity,
       @Schema(example = "PACKAGE") String unit,
@@ -188,11 +204,11 @@ public final class ShoppingDtos {
 
   @Schema(name = "CartQuantity")
   public record QuantityResponse(
-      @Schema(example = "500") String quantity, @Schema(example = "G") String unit) {}
+      @Schema(example = "395") String quantity, @Schema(example = "G") String unit) {}
 
   @Schema(name = "ComparablePrice")
   public record PriceResponse(
-      @Schema(example = "27.80") String amount, @Schema(example = "KG") String unit) {}
+      @Schema(example = "35.19") String amount, @Schema(example = "KG") String unit) {}
 
   @Schema(name = "CartItemSource")
   public record SourceResponse(

@@ -142,6 +142,35 @@ class PurchaseFlowTest extends FakeCatalogTestSupport {
   }
 
   @Test
+  void deactivatedCatalogLineCannotCreateAnotherPurchaseOrPriceObservation() {
+    TestUser user = registerUser();
+    String barcode =
+        externalProduct(FakeProductCatalogProvider.FOOD, "Leite", "Marca", "1", "L", null);
+    String skuId = get("/api/catalog/lookup?barcode=" + barcode, user).string("sku.id");
+    String sessionId = startSession(user, null);
+    String items = "/api/shopping-sessions/" + sessionId + "/cart-items";
+    String itemId =
+        post(
+                items,
+                Map.of("skuId", skuId, "quantity", "1", "unit", "PACKAGE", "priceAmount", "5.00"),
+                user)
+            .string("items.0.id");
+    transactions.executeWithoutResult(
+        status -> skus.findById(UUID.fromString(skuId)).orElseThrow().deactivate(Instant.now()));
+
+    assertThat(post("/api/shopping-sessions/" + sessionId + "/complete", null, user).code())
+        .isEqualTo("CATALOG_ITEM_UNAVAILABLE");
+    assertThat(
+            priceObservations.findAll().stream()
+                .noneMatch(o -> o.getSkuId().toString().equals(skuId)))
+        .isTrue();
+    delete(items + "/" + itemId, user);
+    post(items, item("Leite", "1", "UNIT", "5.00"), user);
+    assertThat(post("/api/shopping-sessions/" + sessionId + "/complete", null, user).status())
+        .isEqualTo(HttpStatus.CREATED);
+  }
+
+  @Test
   void purchaseHistoryIsPrivateAndPaged() {
     TestUser user = registerUser();
     for (String price : List.of("10.00", "20.00", "30.00")) {
