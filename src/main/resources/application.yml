@@ -66,6 +66,13 @@ app:
     enabled: ${SEED_ENABLED:false}
     email: ${SEED_USER_EMAIL:}
     password: ${SEED_USER_PASSWORD:}
+  mail:
+    provider: ${MAIL_PROVIDER:none}
+    brevo:
+      api-key: ${BREVO_API_KEY:}
+      sender-email: ${BREVO_SENDER_EMAIL:no-reply@mercadobackend.app}
+      sender-name: ${BREVO_SENDER_NAME:Mercadô}
+      reset-url-prefix: ${BREVO_RESET_URL_PREFIX:https://mercadobackend.app/reset-password?token=}
 
 management:
   endpoints:
