@@ -50,10 +50,12 @@ class ApiIntegrationTest {
   @Test
   void registerLoginAndEmailNormalizationWorkAgainstPostgresql() {
     String email = "api-test-" + System.nanoTime() + "@example.test";
+    String firstName = "Api";
+    String lastName = "Test";
     ResponseEntity<Map> registration =
         http.postForEntity(
             url("/api/authentication/register"),
-            Map.of("email", email, "password", "correct-horse-battery"),
+            Map.of("email", email, "password", "correct-horse-battery", "firstName", firstName, "lastName", lastName),
             Map.class);
 
     assertThat(registration.getStatusCode()).isEqualTo(HttpStatus.CREATED);
@@ -62,7 +64,7 @@ class ApiIntegrationTest {
     ResponseEntity<Map> duplicate =
         http.postForEntity(
             url("/api/authentication/register"),
-            Map.of("email", email, "password", "correct-horse-battery"),
+            Map.of("email", email, "password", "correct-horse-battery", "firstName", firstName, "lastName", lastName),
             Map.class);
     assertThat(duplicate.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
 
@@ -92,10 +94,12 @@ class ApiIntegrationTest {
   @Test
   void refreshTokensRotateAndReplayRevokesTheSession() {
     String email = "refresh-test-" + System.nanoTime() + "@example.test";
+    String firstName = "Api";
+    String lastName = "Test";
     ResponseEntity<Map> registration =
         http.postForEntity(
             url("/api/authentication/register"),
-            Map.of("email", email, "password", "correct-horse-battery"),
+            Map.of("email", email, "password", "correct-horse-battery", "firstName", firstName, "lastName", lastName),
             Map.class);
     assertThat(registration.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     String originalRefreshToken = (String) registration.getBody().get("refreshToken");
