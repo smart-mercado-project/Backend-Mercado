@@ -116,15 +116,24 @@ class AuthenticationFlowTest extends IntegrationTestSupport {
             String.class);
     assertThat(invalidToken.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 
-    assertTokenRejected(token("https://wrong-issuer.example", "backend-api", Instant.now()));
-    assertTokenRejected(token("http://localhost:8080", "wrong-audience", Instant.now()));
     assertTokenRejected(
-        token("http://localhost:8080", "backend-api", Instant.now().minusSeconds(600)));
+        token("https://wrong-issuer.example", "backend-api", Instant.now()), "wrong issuer");
+    assertTokenRejected(
+        token("http://localhost:8080", "wrong-audience", Instant.now()), "wrong audience");
+    assertTokenRejected(
+        token("http://localhost:8080", "backend-api", Instant.now().minusSeconds(600)),
+        "expired timestamp");
 
     String invalidSignature = token("http://localhost:8080", "backend-api", Instant.now());
-    char replacement = invalidSignature.charAt(invalidSignature.length() - 1) == 'a' ? 'b' : 'a';
-    invalidSignature = invalidSignature.substring(0, invalidSignature.length() - 1) + replacement;
-    assertTokenRejected(invalidSignature);
+    int signatureStart = invalidSignature.lastIndexOf('.') + 1;
+    // Change a significant Base64URL character; trailing characters can contain unused padding
+    // bits.
+    char replacement = invalidSignature.charAt(signatureStart) == 'a' ? 'b' : 'a';
+    invalidSignature =
+        invalidSignature.substring(0, signatureStart)
+            + replacement
+            + invalidSignature.substring(signatureStart + 1);
+    assertTokenRejected(invalidSignature, "invalid signature");
 
     ResponseEntity<Map> invalid =
         http.postForEntity(
@@ -166,12 +175,14 @@ class AuthenticationFlowTest extends IntegrationTestSupport {
         .getTokenValue();
   }
 
-  private void assertTokenRejected(String token) {
+  private void assertTokenRejected(String token, String reason) {
     HttpHeaders headers = new HttpHeaders();
     headers.setBearerAuth(token);
     ResponseEntity<String> response =
         http.exchange(
             url("/actuator/prometheus"), HttpMethod.GET, new HttpEntity<>(headers), String.class);
-    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    assertThat(response.getStatusCode())
+        .as("token with %s should be rejected", reason)
+        .isEqualTo(HttpStatus.UNAUTHORIZED);
   }
 }
