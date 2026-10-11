@@ -227,7 +227,7 @@ The local PostgreSQL setup uses separate roles for application queries and Flywa
 
 A development-only seeder can create a demo user. It is enabled by the local Compose configuration, does not overwrite an existing user, and is disabled in the Render service configuration. Configure it with `SEED_ENABLED`, `SEED_USER_EMAIL`, and `SEED_USER_PASSWORD`; the values in `.env.example` create `developer@example.test` with the password `password123@`.
 
-Flyway migrations live in `src/main/resources/db/migration`. The current V1–V5 files form a clean initial baseline and replace the earlier template migrations. They require a fresh or deliberately reset database; an existing database with the old Flyway history must be reset before this baseline is deployed. Back up any data that must be retained before resetting it. After this baseline is applied, add a new versioned migration for each schema change and do not edit migrations already applied to shared environments. Hibernate validates the schema and does not manage schema changes at runtime.
+Flyway migrations live in `src/main/resources/db/migration`. V1–V5 form the initial baseline and replace the earlier template migrations; subsequent changes use new versioned migrations. The baseline requires a fresh or deliberately reset database; an existing database with the old Flyway history must be reset before it is deployed. Back up any data that must be retained before resetting it. Do not edit migrations already applied to shared environments. Hibernate validates the schema and does not manage schema changes at runtime.
 
 ## Authentication configuration
 

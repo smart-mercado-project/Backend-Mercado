@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1170" height="1150"
  viewBox="0 0 1170 1150" role="img" aria-labelledby="title desc">
 <title id="title">Catalog lookup and cart entry</title>
-<desc id="desc">Optional catalog lookup followed by explicit cart-line creation through SKU, barcode, or manual entry.</desc>
+<desc id="desc">Barcode lookup, followed by catalog-backed cart entry with read-only identity or private manual entry.</desc>
 <defs>
   <marker id="arrow" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5"
     orient="auto" markerUnits="strokeWidth"><path d="M0 0 L9 4.5 L0 9 Z" fill="#91a4ba"/></marker>
@@ -33,7 +33,7 @@
 <rect x="128" y="455" width="962" height="92" rx="16" fill="#1b2735" stroke="#72dfca" stroke-width="2"/>
 <path d="M144 455 H1074 Q1090 455 1090 471 V507 H128 V471 Q128 455 144 455 Z" fill="#173c3a"/>
 <text x="144" y="485" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#f3f5f8">The client chooses the cart payload</text>
-<text x="146" y="512" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">Match found → send skuId. Otherwise, send barcode + name or a manual item.</text>
+<text x="146" y="512" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">Match found → send skuId and price. Otherwise, enter a private manual line.</text>
 <rect x="55" y="565" width="1060" height="55" rx="20" fill="#172332" stroke="#71869d" stroke-width="1.5"/>
 <text x="77" y="602" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" font-weight="650" fill="#f3f5f8">Persist the item · POST /api/shopping-sessions/{sessionId}/cart-items</text>
 <path d="M585 547 L585 555" fill="none" stroke="#bac7d6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
@@ -43,14 +43,14 @@
 <rect x="128" y="635" width="962" height="110" rx="16" fill="#1b2735" stroke="#8cc3ff" stroke-width="2"/>
 <path d="M144 635 H1074 Q1090 635 1090 651 V687 H128 V651 Q128 635 144 635 Z" fill="#1d3552"/>
 <text x="144" y="665" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#f3f5f8">Resolve one of three inputs</text>
-<text x="146" y="712" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">skuId: validate an active SKU · barcode: resolve locally or create a provisional SKU with name · manual: require name.</text>
+<text x="146" y="712" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">skuId or known barcode: catalog identity · unknown barcode: private manual line with name.</text>
 <path d="M585 745 L585 758" fill="none" stroke="#bac7d6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
 <circle cx="102" cy="785" r="17" fill="#ffd17a"/>
 <text x="102" y="791" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="750" fill="#101720">5</text>
 <rect x="128" y="758" width="962" height="110" rx="16" fill="#1b2735" stroke="#ffd17a" stroke-width="2"/>
 <path d="M144 758 H1074 Q1090 758 1090 774 V810 H128 V774 Q128 758 144 758 Z" fill="#4a3517"/>
 <text x="144" y="788" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#f3f5f8">Complete and validate line data</text>
-<text x="146" y="835" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">Description and package contents may come from the request or the SKU.</text>
+<text x="146" y="835" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">Catalog line: copy SKU identity and reject conflicts · manual line: use entered description.</text>
 <text x="146" y="858" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">Quantity and price units must have the same dimension.</text>
 <path d="M585 868 L585 896" fill="none" stroke="#bac7d6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
 <circle cx="102" cy="923" r="17" fill="#72dfca"/>
@@ -61,5 +61,5 @@
 <text x="146" y="973" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">The line stores snapshots of the choice; the response includes the recalculated session.</text>
 <rect x="80" y="1035" width="1010" height="76" rx="14" fill="#4a2528" stroke="#ffadb2" stroke-width="1.3"/>
 <text x="96" y="1062" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#ffadb2">Important boundary</text>
-<text x="96" y="1087" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">Barcode POST does not call the external provider. The client must call GET /api/catalog/lookup first for external lookup.</text>
+<text x="96" y="1087" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">Barcode POST checks only local SKUs. Call GET /api/catalog/lookup first to fetch external identity.</text>
 </svg>

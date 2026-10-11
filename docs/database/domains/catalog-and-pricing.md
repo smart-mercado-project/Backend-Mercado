@@ -17,10 +17,11 @@ normalization.
 1. `GET /api/catalog/lookup?barcode=...` checks local identifiers first. On a miss, the provider
    adapter may return an external match and ingest a provisional Product, SKU, and identifier. The
    response supplies `sku.id`; it does not supply a price.
-2. `POST /api/shopping-sessions/{sessionId}/cart-items` accepts one identity: an active `skuId`, a
-   barcode, or a manual name. Barcode entry resolves locally or creates a provisional SKU; this
-   POST does not call the external provider. Manual lines have no `sku_id`. Request values and any
-   catalog-derived values are copied into the cart-line snapshots; price is supplied by the client.
+2. `POST /api/shopping-sessions/{sessionId}/cart-items` accepts `skuId`, a barcode, or a manual
+   name. A catalog match supplies the line's name, brand, variant, and package contents; conflicting
+   request values are rejected. This POST resolves barcodes locally and does not call the external
+   provider. An unknown barcode with a name creates a private manual line with no `sku_id` or
+   shared identifier. Quantity and price are supplied by the shopper.
 3. When the session is assembled, `CartPricing` may calculate `comparablePrice` for each active
    line. It normalizes a mass/volume price unit to KG/L, or uses known package contents as the
    denominator. Invalid or unavailable measurements produce `null`.
@@ -109,8 +110,8 @@ package contents, selling mode, and catalog state.
 | package_unit_id | UUID<br>optional<br>FK → measurement_units.id / delete RESTRICT | Unit for package contents; paired with package_quantity. |
 | selling_mode | VARCHAR(24)<br>required | FIXED_PACKAGE, WEIGHT, VOLUME, or UNIT. |
 | catalog_status | VARCHAR(16)<br>required | CANONICAL or PROVISIONAL. |
-| external_source_code | VARCHAR(40)<br>optional<br>FK → external_catalog_sources.code / delete RESTRICT | External catalog that supplied the presentation; absent when a shopper created it. |
-| created_by_user_id | UUID<br>optional<br>FK → users.id / delete SET NULL | Shopper who registered the presentation for an unknown barcode; absent for external catalog SKUs. |
+| external_source_code | VARCHAR(40)<br>optional<br>FK → external_catalog_sources.code / delete RESTRICT | External catalog that supplied the presentation; absent for historical shopper-created or locally curated entries. |
+| created_by_user_id | UUID<br>optional<br>FK → users.id / delete SET NULL | Provenance of a historical shopper-created presentation. Such provisional SKUs are inactive for new catalog selection. |
 | image_url | TEXT<br>optional | Optional image reference, subject to its license, attribution, and data quality. |
 | active | BOOLEAN<br>required<br>default TRUE | Indicates whether the presentation may be selected in new flows. |
 | created_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the presentation was created. |
@@ -135,8 +136,8 @@ package contents, selling mode, and catalog state.
 ### Catalog state
 
 CANONICAL means accepted by Mercadô's operational catalog; it does not mean officially certified
-by the manufacturer or GS1. PROVISIONAL allows reuse of a record with incomplete evidence, such as
-a valid barcode paired with data entered by a person.
+by the manufacturer or GS1. PROVISIONAL denotes incomplete catalog evidence. An externally sourced
+PROVISIONAL SKU may be selected, but its identity remains read-only in a catalog-linked cart line.
 
 External catalog data is evidence and may be incomplete or wrong. A reviewed correction must not
 be silently overwritten by a later synchronization. Promotion from PROVISIONAL
@@ -156,13 +157,17 @@ negative answers, and only then the provider. A product returned by the provider
 PROVISIONAL SKU with `external_source_code` set. Provider failures never fail the lookup: the
 shopper continues with manual entry.
 
-### Shopper-registered SKUs
+### Unknown barcodes and catalog corrections
 
-When no catalog knows a scanned barcode, the shopper's manual entry registers a shared,
-PROVISIONAL SKU with that barcode and `created_by_user_id` set. The next scan of the code, by any
-shopper, finds it. The record carries no price: prices stay on the cart line and in the shopper's
-private price observations. A SKU has one origin: an external source or a shopper, never both. A
-shopper-registered SKU is not overwritten by a later external answer for the same barcode.
+A shopper-entered description for an unknown barcode stays on a private manual cart line. The
+barcode is validated but not stored on that line or registered as a ProductIdentifier; the request
+does not create a Product or SKU. If a catalog match has the wrong identity, the shopper
+can enter the item manually without associating that SKU; the cart request cannot edit the shared
+catalog record. Source synchronization or a reviewed catalog correction changes that record.
+
+Historical shopper-created PROVISIONAL SKUs remain stored for existing references but are inactive
+for new selection. If an external source later resolves their GTIN, its own Product and SKU receive
+the identifier; existing purchase and cart snapshots are not rewritten.
 
 | Provider data | Use in Mercadô |
 | --- | --- |

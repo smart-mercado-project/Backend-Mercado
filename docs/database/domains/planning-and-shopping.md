@@ -164,6 +164,11 @@ consistent.
 CartItem records an item chosen during the trip. An SKU is optional so manual entry remains
 possible even when catalog search or barcode lookup fails.
 
+For a catalog-linked line, the server copies name, brand, variant, and package contents from the
+resolved SKU; the shopper can change quantity and price, but not those identity snapshots. A manual
+line keeps shopper-entered descriptions and has no shared catalog identifier. Completing a line
+linked to an unavailable SKU requires replacing that line first.
+
 **One row represents:** one selected cart line in one shopping session. It stores the chosen
 quantity and price basis along with display snapshots, whether the line has a catalog SKU or not.
 
