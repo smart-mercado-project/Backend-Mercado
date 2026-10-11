@@ -51,7 +51,9 @@ public class CartItemController {
     @ApiResponse(
         responseCode = "400",
         description =
-            "`VALIDATION_FAILED`, `INVALID_CART_ITEM`, `INVALID_GTIN`, `UNKNOWN_UNIT`, "
+            "`INVALID_GTIN` means the barcode is not an accepted GTIN (8, 12, 13, or 14 digits "
+                + "with a valid check digit; restricted store-internal and variable-weight codes "
+                + "are rejected). Other codes: `VALIDATION_FAILED`, `INVALID_CART_ITEM`, `UNKNOWN_UNIT`, "
                 + "`INCOMPATIBLE_UNITS`, or `SHOPPING_LISTS_NOT_SUPPORTED`.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
     @ApiResponse(

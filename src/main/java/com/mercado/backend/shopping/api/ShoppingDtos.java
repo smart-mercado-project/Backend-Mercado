@@ -75,13 +75,28 @@ public final class ShoppingDtos {
   @Schema(
       name = "AddCartItemRequest",
       description =
-          "Manual entry needs `name`. Send `skuId` for a catalog product, or `barcode` for a scanned "
-              + "code (an unknown code with a `name` registers a shared product). Catalog data "
-              + "fills absent descriptive fields. The price is always required and applies to one "
-              + "`priceUnit` (default: `unit`).")
+          "A catalog SKU (Stock Keeping Unit) identifies one specific, selectable product "
+              + "presentation. Manual entry needs `name`. Send `skuId` for the selected catalog "
+              + "presentation, or `barcode` for a scanned code (an unknown code with a `name` "
+              + "registers a shared provisional catalog presentation). Catalog data fills absent "
+              + "descriptive fields. The price is always required and applies to one `priceUnit` "
+              + "(default: `unit`).")
   public record AddCartItemRequest(
-      UUID skuId,
-      @Schema(example = "7891000100103") @Size(max = 14) String barcode,
+      @Schema(
+              description =
+                  "ID of one specific catalog presentation (SKU). Use it for a catalog choice; "
+                      + "do not send it with barcode.")
+          UUID skuId,
+      @Schema(
+              description =
+                  "GTIN (Global Trade Item Number): a standardized trade-item identifier commonly "
+                      + "encoded in a retail barcode. Supply 8, 12, 13, or 14 digits with a valid "
+                      + "check digit; restricted store-internal and variable-weight codes are not "
+                      + "accepted. An unknown GTIN can create a provisional catalog presentation "
+                      + "when sent with `name`; the code does not provide a price.",
+              example = "7891000100103")
+          @Size(max = 14)
+          String barcode,
       @Schema(description = "Reserved for checklist links; not supported yet.")
           UUID sessionListItemId,
       @Schema(example = "Café torrado e moído") @Size(max = 200) String name,

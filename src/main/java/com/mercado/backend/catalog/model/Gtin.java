@@ -3,7 +3,7 @@ package com.mercado.backend.catalog.model;
 import java.util.Objects;
 
 /**
- * A validated global trade item number. The original digits are kept as supplied; {@link
+ * A validated GTIN (Global Trade Item Number). The original digits are kept as supplied; {@link
  * #normalized()} is the 14-digit form used for lookup and deduplication.
  *
  * <p>Restricted-circulation numbers are rejected because they are not globally unique: GS1 prefixes
