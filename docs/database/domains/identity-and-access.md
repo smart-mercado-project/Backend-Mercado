@@ -146,6 +146,30 @@ consumed and points it to its successor. Logging in on a tablet creates another 
 session and another token chain. Revoking the phone session does not cancel a shopping trip or
 revoke the tablet session.
 
+## password_reset_tokens — password recovery token
+
+This table stores single-use, time-limited tokens issued when a user requests password recovery.
+The raw token sent to the user's email is never stored in readable form.
+
+**One row represents:** one issued password reset credential, stored by its SHA-256 hash, for a user.
+
+| Field | Stored form | Meaning |
+| --- | --- | --- |
+| id | UUID<br>required<br>PK | Identifier of the reset token record. |
+| user_id | UUID<br>required<br>FK → users.id / delete CASCADE | User requesting password recovery. |
+| token_hash | VARCHAR(64)<br>required | Unique SHA-256 hash of the opaque reset token sent via email. |
+| created_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the token was requested and generated. |
+| expires_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Expiration time (15-30 minute TTL). |
+| consumed_at | TIMESTAMP(6) WITH TIME ZONE<br>optional | Time the token was consumed to set a new password. |
+
+### Relationships and rules
+
+- Each password reset token belongs to one user.
+- A token is single-use only: setting `consumed_at` invalidates further reset attempts.
+- Tokens older than `expires_at` are rejected with HTTP 400 Bad Request.
+- When a password reset succeeds, all existing active authentication sessions for that user are revoked.
+
+
 ## What the database guarantees
 
 | Guarantee | Effect |
