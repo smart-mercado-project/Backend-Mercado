@@ -1,15 +1,15 @@
-package com.example.backend.user.api;
+package com.mercado.backend.user.api;
 
+import com.mercado.backend.user.application.UpdateUserCommand;
 import org.springframework.stereotype.Component;
 
 @Component
 public class UserApiMapper {
-  public RegisterCommand toCommand(UserDtos.RegisterRequest request) {
-    return new RegisterCommand(
+  public UpdateUserCommand toCommand(UserDtos.UpdateRequest request) {
+    return new UpdateUserCommand(
         request.firstName(),
         request.lastName(),
-        request.username(),
-        request.email(),
-        request.password());
+        request.email()
+    );
   }
 }

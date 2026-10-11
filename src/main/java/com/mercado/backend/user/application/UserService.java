@@ -1,54 +1,52 @@
-package com.example.backend.user.application;
+package com.mercado.backend.user.application;
 
-import com.example.backend.user.model.User;
-import com.example.backend.user.repository.UserRepository;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import com.mercado.backend.auth.repository.UserRepository;
+import com.mercado.backend.user.api.UserDtos.UserResponse;
+import com.mercado.backend.user.api.UserDtos.UpdateRequest;
+import com.mercado.backend.auth.model.User;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Objects;
 
 @Service
 public class UserService {
-  private static final Logger log = LoggerFactory.getLogger(UserService.class);
-  private final UserRepository userRepository;
-  private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+  private final UserRepository users;
 
-  public UserService(UserRepository userRepository) {
-    this.userRepository = userRepository;
+  public UserService(UserRepository users, PasswordEncoder passwordEncoder) {
+    this.users = users;
   }
 
-  public com.example.backend.user.api.UserDtos.RegisterResponse register(RegisterCommand command) {
-    // Check for existing email
-    if (userRepository.existsByEmail(command.email())) {
-      log.warn("Attempt to register with existing email: {}", command.email());
-      throw new com.example.backend.user.application.EmailAlreadyExistsException(command.email());
-    }
-    // Check for existing username
-    if (userRepository.existsByUsername(command.username())) {
-      log.warn("Attempt to register with existing username: {}", command.username());
-      throw new com.example.backend.user.application.UsernameAlreadyExistsException(
-          command.username());
-    }
+  @Transactional(readOnly = true)
+  public UserResponse getCurrentUser(String email) {
+    User user = users.findByEmail(email)
+        .orElseThrow(() -> new ResourceNotFoundException("User not found for email: " + email));
+    return new UserResponse(
+        user.getId(),
+        user.getFirstName(),
+        user.getLastName(),
+        user.getEmail());
+  }
 
-    // Enode password
-    String encodedPassword = passwordEncoder.encode(command.password());
-
-    // Create and save user
-    User user =
-        new User(
-            command.firstName(),
-            command.lastName(),
-            command.username(),
-            command.email(),
-            encodedPassword);
-    User saved = userRepository.save(user);
-
-    // Map to response DTO
-    return new com.example.backend.user.api.UserDtos.RegisterResponse(
+  @Transactional
+  public UserResponse updateCurrentUser(String email, UpdateRequest request) {
+    User user = users.findByEmail(email)
+        .orElseThrow(() -> new ResourceNotFoundException("User not found for email: " + email));
+    
+        
+    String firstName = Objects.requireNonNullElse(request.firstName(), user.getFirstName());
+    String lastName = Objects.requireNonNullElse(request.lastName(), user.getLastName());
+    
+    user.setFirstName(firstName);
+    user.setLastName(lastName);
+    
+    User saved = users.save(user);
+    
+    return new UserResponse(
         saved.getId(),
         saved.getFirstName(),
         saved.getLastName(),
-        saved.getUsername(),
         saved.getEmail());
   }
 }

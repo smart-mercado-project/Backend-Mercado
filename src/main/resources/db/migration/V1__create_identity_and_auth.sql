@@ -2,6 +2,8 @@ CREATE TABLE users (
     id UUID NOT NULL,
     email VARCHAR(254) NOT NULL,
     password_hash VARCHAR(100) NOT NULL,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
     created_at TIMESTAMP(6) WITH TIME ZONE NOT NULL,
     PRIMARY KEY (id),
     CONSTRAINT uk_users_email UNIQUE (email)
