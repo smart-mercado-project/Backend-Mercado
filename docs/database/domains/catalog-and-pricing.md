@@ -3,8 +3,33 @@
 [Back to the database overview](../mercado-database.md)
 
 This domain gives identity to sellable presentations and records price evidence. Product represents
-the commercial concept; SKU represents a specific presentation. Price belongs to a contextual
-observation, not to Product or SKU as a permanent value.
+the commercial concept; an SKU (Stock Keeping Unit) is the catalog identity for one specific
+presentation a shopper can choose, distinguished by its form or selling mode. Price belongs to a
+contextual observation, not to Product or SKU as a permanent value.
+
+GTIN (Global Trade Item Number) is a standardized trade-item identifier commonly encoded in a
+retail barcode. Here it is a text lookup key for a catalog presentation (SKU), not a product
+description or price. The `product_identifiers` section below documents accepted forms and
+normalization.
+
+## Runtime flow
+
+1. `GET /api/catalog/lookup?barcode=...` checks local identifiers first. On a miss, the provider
+   adapter may return an external match and ingest a provisional Product, SKU, and identifier. The
+   response supplies `sku.id`; it does not supply a price.
+2. `POST /api/shopping-sessions/{sessionId}/cart-items` accepts one identity: an active `skuId`, a
+   barcode, or a manual name. Barcode entry resolves locally or creates a provisional SKU; this
+   POST does not call the external provider. Manual lines have no `sku_id`. Request values and any
+   catalog-derived values are copied into the cart-line snapshots; price is supplied by the client.
+3. When the session is assembled, `CartPricing` may calculate `comparablePrice` for each active
+   line. It normalizes a mass/volume price unit to KG/L, or uses known package contents as the
+   denominator. Invalid or unavailable measurements produce `null`.
+
+`comparablePrice` reports a normalized unit price for a cart line. Cross-SKU comparison requires a
+shared group and compatible SKU measures, as described below. The catalog-to-cart path is shown
+below; price normalization is diagrammed under its runtime calculation.
+
+![Catalog lookup and cart-entry flow](../../diagrams/catalog-cart-flow.svg)
 
 ## Domain map
 
@@ -19,34 +44,36 @@ observation, not to Product or SKU as a permanent value.
 | external_catalog_sources | External catalog and its attribution terms | Registered by a provider adapter; SKUs may refer to it |
 | external_catalog_lookups | Latest external answer for one GTIN | One row per source and GTIN; may point to the SKU it produced |
 
-```mermaid
-erDiagram
-    CATEGORIES o|--o{ PRODUCTS : classifies
-    PRODUCTS ||--o{ SKUS : groups
-    SKUS ||--o{ PRODUCT_IDENTIFIERS : identified_by
-    MEASUREMENT_UNITS o|--o{ SKUS : package_contents
-    MEASUREMENT_UNITS ||--o{ COMPARISON_GROUPS : denominator
-    SKUS ||--o{ SKU_COMPARISON_MEASURES : measured_in
-    COMPARISON_GROUPS ||--o{ SKU_COMPARISON_MEASURES : defines_basis
-    SKUS ||--o{ PRICE_OBSERVATIONS : receives
-    STORES o|--o{ PRICE_OBSERVATIONS : observed_at
-    USERS ||--o{ PRICE_OBSERVATIONS : recorded_by
-    MEASUREMENT_UNITS ||--o{ PRICE_OBSERVATIONS : price_basis
-    EXTERNAL_CATALOG_SOURCES o|--o{ SKUS : supplied
-    EXTERNAL_CATALOG_SOURCES ||--o{ EXTERNAL_CATALOG_LOOKUPS : answered
-    SKUS o|--o{ EXTERNAL_CATALOG_LOOKUPS : produced
-```
+### Catalog identity
 
-An end at `o|` means a relationship is optional on that side; `o{` means zero or many. Thus a
-Product can be uncategorized, a SKU may have no identifier, and an observation may have no known
-store. Each price observation still requires exactly one SKU, unit basis, and user author in
-the current stored model.
+![Catalog identity from category to product presentation and identifiers](../../diagrams/catalog-model.svg)
+
+### Recorded prices
+
+![Required and optional relationships of a price observation](../../diagrams/price-observations.svg)
+
+### Comparison data
+
+![Comparison groups, denominator units, and SKU-specific measures](../../diagrams/comparison-model.svg)
+
+### Per-line price normalization
+
+![Per-line price normalization to a mass or volume unit](../../diagrams/comparable-price-flow.svg)
+
+### External catalog lookup
+
+![External catalog sources, lookup answers, and resulting SKUs](../../diagrams/external-catalog.svg)
+
+A Product may be uncategorized, and an SKU may have no identifier. A price observation may omit
+its store, but it requires exactly one SKU, unit basis, and user author. The diagrams label
+cardinality directly and use separate views for catalog identity,
+recorded prices, comparison metadata, and external lookup.
 
 ## products — commercial concept
 
-Product groups presentations that belong to the same commercial concept. One coffee product may
-group SKUs of 250 g, 500 g, and 1 kg. Instant coffee and roasted ground coffee may be different
-Products even when their names or brands are similar.
+Product groups presentations that belong to the same commercial concept. Two presentations belong
+to one Product only when they represent the same commercial concept; similar names or brands alone
+do not establish identity.
 
 **One row represents:** one commercial concept. Its name and optional category describe the
 concept shared by its presentations; package size belongs to each SKU.
@@ -55,22 +82,23 @@ concept shared by its presentations; package size belongs to each SKU.
 | --- | --- | --- |
 | id | UUID<br>required<br>PK | UUID identifying the commercial concept. |
 | name | VARCHAR(200)<br>required | Canonical product name. |
-| brand | VARCHAR(120)<br>optional | Optional brand as text; a separate brand entity is outside the current core. |
+| brand | VARCHAR(120)<br>optional | Optional brand as text; Brand is not a separate entity in this model. |
 | category_id | UUID<br>optional<br>FK → categories.id / delete RESTRICT | Optional direct category for the product. |
 | created_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the concept was created. |
 | updated_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the concept was last changed. |
 
-Product is the commercial concept; SKU is its sellable presentation. The current core does not
-create separate Brand, Manufacturer, or Package tables. The direct category may be absent while
-the record is being enriched.
+Product is the commercial concept; SKU is its sellable presentation. Brand, Manufacturer, and
+Package are not separate entities in this model. The direct category may be absent while the record
+is being enriched.
 
 ## skus — sellable presentation
 
-SKU represents the presentation a person can select: variant, contents, selling mode, and catalog
-state. A Product may have multiple presentations. Each SKU belongs to one Product.
+An SKU represents the presentation a person can select: variant, contents, selling mode, and catalog
+state. Different selectable presentations receive different SKUs; each SKU belongs to exactly one
+Product, and a Product may group multiple SKUs.
 
-**One row represents:** one sellable presentation of exactly one Product, such as a fixed 500 g
-package or loose bananas sold by weight.
+**One row represents:** one sellable presentation of exactly one Product, with its own variant,
+package contents, selling mode, and catalog state.
 
 | Field | Stored form | Meaning |
 | --- | --- | --- |
@@ -90,19 +118,19 @@ package or loose bananas sold by weight.
 
 ### Selling mode and contents
 
-| Mode | Example | Quantity recorded in a purchase |
+| Mode | Meaning | Quantity recorded in a purchase |
 | --- | --- | --- |
-| FIXED_PACKAGE | Coffee in a 500 g package | Number of packages; contents come from the SKU |
-| WEIGHT | Loose bananas | Actual mass, such as 0.738 kg |
-| VOLUME | Liquid sold by volume | Actual selected volume |
-| UNIT | Individual item | Count of units |
+| FIXED_PACKAGE | Package with declared contents | Number of packages; contents come from the SKU |
+| WEIGHT | Product sold by mass | Actual selected mass |
+| VOLUME | Product sold by volume | Actual selected volume |
+| UNIT | Individually counted presentation | Count of units |
 
 - package_quantity and package_unit_id form a pair: both are present or both are absent.
 - FIXED_PACKAGE requires known contents for content-based comparison.
 - PACKAGE is not synonymous with UNIT; the relationship depends on the SKU.
 - Fractional quantity is appropriate only for modes and units that allow it.
-- Basic package contents belong to SKU. Nested multipacks and logistics detail remain outside the
-  current model until a demonstrated need exists.
+- Basic package contents belong to SKU. Nested multipacks and logistics detail are outside this
+  model.
 
 ### Catalog state
 
@@ -145,7 +173,7 @@ shopper-registered SKU is not overwritten by a later external answer for the sam
 | Image reference | Optional, subject to the source's image license. |
 | Any price | Never used. A catalog record never supplies a shopping price. |
 
-### Current provider: Open Facts
+### Open Facts provider
 
 The configured adapter uses the Open Facts family of open databases: Open Food Facts, Open Beauty
 Facts, Open Pet Food Facts, and Open Products Facts. Together they cover the food, personal care,
@@ -164,6 +192,8 @@ Open Facts data keeps its license terms after it is stored:
   Facts. `skus.external_source_code` identifies which catalog rows carry these obligations.
 
 ## product_identifiers — identifiers
+
+This API accepts GTIN-8, GTIN-12, GTIN-13, and GTIN-14 values as digits with a valid check digit. Restricted store-internal and variable-weight codes are rejected. The GTIN identifies a catalog presentation; it does not supply a description or price.
 
 An identifier is a text key associated with a presentation. It helps look up an SKU; it is not a
 source of product description, contents, price, or inventory.
@@ -184,6 +214,7 @@ leading zeroes remain data.
 
 - Keep GTIN as text, never as a number, so leading zeroes are preserved.
 - Validate length, numeric form, and check digit in the flow that accepts the identifier.
+- Normalize accepted GTINs to 14 digits for lookup and deduplication; retain the original text value.
 - The same normalized global GTIN must not point to competing SKUs.
 - An SKU may have multiple identifiers and does not require a barcode.
 - Scale, bakery, or checkout codes are not automatically GTINs. If a code depends on a store, its
@@ -194,8 +225,8 @@ deduplication while the original code remains available.
 
 ## comparison_groups — comparison bases
 
-ComparisonGroup answers: “By which common unit can these presentations be compared?” Conceptual
-examples include price per kg, litre, wash, or metre.
+ComparisonGroup defines the common denominator unit for a comparison. The baseline data seeds KG
+and L groups; other dimensions require an explicit, reliable measure before they can be compared.
 
 **One row represents:** one comparison basis and its denominator unit. It does not state that every
 SKU has a valid measure for that basis.
@@ -234,9 +265,8 @@ between a reference quantity of the SKU and a quantity in the group's unit.
 Reference and comparison quantities must be positive. At most one measure is defined for each
 SKU and group.
 
-**One row represents:** the declared equivalence for one SKU in one comparison group. For
-example, the measure could state that one reference package of 500 g corresponds to 0.5 kg in a
-per-kilogram group.
+**One row represents:** the declared equivalence for one SKU in one comparison group: a reference
+quantity/unit for that presentation mapped to a comparison quantity in the group's unit.
 
 This explicit reference basis is the comparison contract. A stored measure states exactly how a
 known quantity of one SKU corresponds to a quantity in a ComparisonGroup; it does not authorize
@@ -249,10 +279,21 @@ the SKU measure. G and KG can be converted; KG and litres have no universal conv
 SERVING require a specific, reliable measure. If it is missing, comparison on that basis must be
 rejected or shown as unavailable.
 
-Normalized price and outlay answer different questions. A more efficient package per kg may
-require more sealed units and create a larger outlay for the desired quantity. A comparison result
-can be calculated without permanent storage; choosing an option changes the cart only after
-confirmation.
+### Comparison flow
+
+1. Select price observations for the SKUs being compared and retain each observation's time, amount,
+   and quantity/unit basis.
+2. Convert the observation basis into the measure's `reference_unit_id`. The measure states that
+   `reference_quantity` in that unit is equivalent to `comparison_quantity` in the group's unit.
+3. Normalize each price to the group denominator:
+   `price per comparison unit = amount ÷ converted basis quantity ÷ (comparison_quantity ÷ reference_quantity)`.
+   Compare only results with the same group and denominator unit.
+
+A comparison group alone does not make every SKU comparable. Each presentation needs its own
+reliable measure, and an incompatible or missing conversion leaves the result unavailable.
+
+Normalized price and outlay remain distinct: `comparablePrice` is an informational per-line unit
+price; `lineTotal` is the selected outlay.
 
 ## price_observations — price observations
 
@@ -278,40 +319,23 @@ author.
 
 ### Price semantics
 
-| Example | Interpretation |
-| --- | --- |
-| amount 13.90; basis_quantity 1; unit PACKAGE | 13.90 per package |
-| amount 6.99; basis_quantity 1; unit KG | 6.99 per kilogram |
+`amount` applies to exactly `basis_quantity` of `basis_unit_id`. In cart completion, the service
+copies the selected line price and its base of one unit into the observation.
 
 - A manual item without an SKU does not create a canonical price observation; its price remains on
   the CartItem and later on the PurchaseLine snapshot.
-- Reopening an old purchase does not create a new observation. Confirming a current price creates
-  a new event.
-- OCR provides a candidate. Human confirmation is required before it becomes operationally
-  trusted.
-- An old price may be shown as the last observed value with its date, never as a guaranteed
-  current price without confirmation.
-- The basis must be compatible with the SKU unit before it can support a comparison.
+- Purchase completion records a dated observation for each SKU-linked cart line. Reading history
+  does not create a new observation.
+- `OCR_CONFIRMED` records that an observation was confirmed through an OCR-based source.
+- Any comparison using an observation must validate dimensional compatibility; foreign keys alone
+  do not establish mathematical equivalence.
 - Mercadô must not invent a price from an external average or promise current savings from stale or
   context-free data.
 
-### Example: identify and compare two package sizes
-
-Consider a commercial Product called “Ground coffee”. It has two SKUs: one fixed package with
-500 g of contents and another fixed package with 1 kg. Each SKU may have its own identifier. A
-price observation for the 500 g SKU records BRL 8.00 per PACKAGE; an observation for the 1 kg SKU
-records BRL 14.00 per PACKAGE. The observation date and, if known, store belong to each separate
-event.
-
-The arithmetic yields BRL 16.00/kg for the 500 g package and BRL 14.00/kg for the 1 kg package,
-provided package contents and the price basis can be converted reliably to the same comparison
-unit. The lower normalized price does not mean the shopper spends less at checkout: buying one
-1 kg package costs BRL 14.00, while one 500 g package costs BRL 8.00.
-
 ### Authorship and privacy
 
-Every PriceObservation has a required `created_by_user_id`. An observation is private to that user
-in the MVP; recording authorship does not publish or share the price. This rule keeps personal
+Every PriceObservation has a required `created_by_user_id`. An observation is private to that user;
+recording authorship does not publish or share the price. This rule keeps personal
 price history separate from the shared catalog. See [Identity and access](identity-and-access.md).
 
 ## external_catalog_sources — external catalogs
@@ -370,8 +394,8 @@ The core treats the payload as opaque. Only the adapter that wrote it interprets
 
 The service must validate identifier check digits, unit dimensions, selling-mode compatibility,
 and whether evidence is strong enough for a comparison. These are not all guaranteed by the
-foreign keys. It must also filter price-observation reads by `created_by_user_id`; the foreign key
-records authorship but does not implement read authorization.
+foreign keys. Price-observation reads must be scoped by `created_by_user_id`; authorship does not
+by itself grant access.
 
 ## Relationships to other domains
 
@@ -382,7 +406,7 @@ records authorship but does not implement read authorization.
 | MeasurementUnit → ComparisonGroup | Defines that group's common denominator. |
 | SKU → PriceObservation | One presentation may have many observations at different times or contexts. |
 | Store → PriceObservation | Optional event context; it does not imply store inventory. |
-| User → PriceObservation | Each observation has one author and remains private to that user in the MVP. |
+| User → PriceObservation | Each observation has one author and remains private to that user. |
 | SKU → CartItem/PurchaseLine | The reference may be absent so manual items can be entered and retained in history. |
 
 ## See also

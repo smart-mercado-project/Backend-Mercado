@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1330" height="680"
+ viewBox="0 0 1330 680" role="img" aria-labelledby="title desc">
+<title id="title">Catalog identity</title>
+<desc id="desc">Categories classify products; products group sellable SKUs, which may have identifiers and package-content units.</desc>
+<defs>
+  <marker id="arrow" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5"
+    orient="auto" markerUnits="strokeWidth"><path d="M0 0 L9 4.5 L0 9 Z" fill="#91a4ba"/></marker>
+  <marker id="arrow-teal" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5"
+    orient="auto" markerUnits="strokeWidth"><path d="M0 0 L9 4.5 L0 9 Z" fill="#72dfca"/></marker>
+</defs>
+<rect width="1330" height="680" fill="#101720"/>
+<text x="44" y="48" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="27" font-weight="750" fill="#f3f5f8">Catalog identity</text>
+<text x="44" y="78" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Catalog structure · each SKU identifies one selectable product presentation</text>
+<rect x="50" y="185" width="255" height="145" rx="16" fill="#1b2735" stroke="#ffd17a" stroke-width="2"/>
+<path d="M66 185 H289 Q305 185 305 201 V237 H50 V201 Q50 185 66 185 Z" fill="#4a3517"/>
+<text x="66" y="215" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#f3f5f8">categories</text>
+<text x="68" y="262" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Optional classification</text>
+<text x="68" y="285" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">of a product</text>
+<rect x="375" y="185" width="255" height="145" rx="16" fill="#1b2735" stroke="#8cc3ff" stroke-width="2"/>
+<path d="M391 185 H614 Q630 185 630 201 V237 H375 V201 Q375 185 391 185 Z" fill="#1d3552"/>
+<text x="391" y="215" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#f3f5f8">products</text>
+<text x="393" y="262" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Commercial concept</text>
+<text x="393" y="285" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Groups presentations</text>
+<rect x="700" y="185" width="255" height="145" rx="16" fill="#1b2735" stroke="#8cc3ff" stroke-width="2"/>
+<path d="M716 185 H939 Q955 185 955 201 V237 H700 V201 Q700 185 716 185 Z" fill="#1d3552"/>
+<text x="716" y="215" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#f3f5f8">skus</text>
+<text x="718" y="262" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">One selectable product</text>
+<text x="718" y="285" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">presentation</text>
+<rect x="1025" y="185" width="255" height="145" rx="16" fill="#1b2735" stroke="#8cc3ff" stroke-width="2"/>
+<path d="M1041 185 H1264 Q1280 185 1280 201 V237 H1025 V201 Q1025 185 1041 185 Z" fill="#1d3552"/>
+<text x="1041" y="215" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#f3f5f8">product_identifiers</text>
+<text x="1043" y="262" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Codes used to look up</text>
+<text x="1043" y="285" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">one presentation</text>
+<path d="M305 255 L375 255" fill="none" stroke="#91a4ba" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="299.2" y="217" width="81.6" height="30" rx="15" fill="#101720" stroke="#71869d" stroke-width="1.2"/><text x="340" y="237" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="650" fill="#ffd17a">optional</text>
+<path d="M630 255 L700 255" fill="none" stroke="#91a4ba" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="627.0" y="217" width="76.0" height="30" rx="15" fill="#101720" stroke="#71869d" stroke-width="1.2"/><text x="665" y="237" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="650" fill="#8cc3ff">1:N</text>
+<path d="M955 255 L1025 255" fill="none" stroke="#91a4ba" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="952.0" y="217" width="76.0" height="30" rx="15" fill="#101720" stroke="#71869d" stroke-width="1.2"/><text x="990" y="237" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="650" fill="#8cc3ff">0..N</text>
+<rect x="700" y="405" width="255" height="120" rx="16" fill="#1b2735" stroke="#72dfca" stroke-width="2"/>
+<path d="M716 405 H939 Q955 405 955 421 V457 H700 V421 Q700 405 716 405 Z" fill="#173c3a"/>
+<text x="716" y="435" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#f3f5f8">measurement_units</text>
+<text x="718" y="482" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Optional unit for</text>
+<text x="718" y="505" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">package contents</text>
+<path d="M827 330 L827 405" fill="none" stroke="#72dfca" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="848.0" y="352" width="168.0" height="30" rx="15" fill="#101720" stroke="#71869d" stroke-width="1.2"/><text x="932" y="372" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="650" fill="#72dfca">package-content unit</text>
+<rect x="50" y="570" width="1230" height="76" rx="14" fill="#263443" stroke="#bac7d6" stroke-width="1.3"/>
+<text x="66" y="597" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#bac7d6">Identity boundary</text>
+<text x="66" y="622" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">An identifier resolves a SKU; it does not provide a price, inventory, or proof of product equivalence.</text>
+</svg>

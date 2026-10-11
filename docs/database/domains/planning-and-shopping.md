@@ -2,9 +2,9 @@
 
 [Back to the database overview](../mercado-database.md)
 
-This domain separates reusable intent from actions taken during a specific shopping trip. A list
-can be changed for future use; a shopping session preserves its own checklist and cart. The cart
-records selected items and prices, including manual items that have no catalog SKU.
+This domain traces reusable shopping intent into a trip-specific checklist and then into the cart
+lines selected during a shopping trip. A cart line may be manual and unlinked to a catalog SKU (one
+specific, selectable product presentation).
 
 ## Domain map
 
@@ -12,40 +12,43 @@ records selected items and prices, including manual items that have no catalog S
 | --- | --- | --- |
 | shopping_lists | Reusable plan | Owned by a user |
 | shopping_list_items | Planned intent | Belongs to a list; SKU is optional |
-| shopping_sessions | Shopping trip in progress | Owned by a user; may start from a list and store |
+| shopping_sessions | Shopping trip in progress | Owned by a user; may reference a source list and store |
 | session_list_items | Checklist for one trip | Belongs to a session; may reference its source list item |
 | cart_items | Items actually selected | Belongs to a session; SKU and checklist links are optional |
 | cart_item_substitutions | Decision to replace one cart line with another | Connects two lines in the same session |
 
-```mermaid
-erDiagram
-    USERS ||--o{ SHOPPING_LISTS : owns
-    SHOPPING_LISTS ||--o{ SHOPPING_LIST_ITEMS : contains
-    SKUS o|--o{ SHOPPING_LIST_ITEMS : optionally_selects
-    USERS ||--o{ SHOPPING_SESSIONS : owns
-    SHOPPING_LISTS o|--o{ SHOPPING_SESSIONS : may_start
-    STORES o|--o{ SHOPPING_SESSIONS : context_for
-    SHOPPING_SESSIONS ||--o{ SESSION_LIST_ITEMS : has_checklist
-    SHOPPING_LIST_ITEMS o|--o{ SESSION_LIST_ITEMS : may_be_origin
-    SHOPPING_SESSIONS ||--o{ CART_ITEMS : contains
-    SESSION_LIST_ITEMS o|--o{ CART_ITEMS : may_be_fulfilled_by
-    SKUS o|--o{ CART_ITEMS : identifies
-    PRICE_OBSERVATIONS o|--o{ CART_ITEMS : may_support_price
-    SHOPPING_SESSIONS ||--o{ CART_ITEM_SUBSTITUTIONS : records
-    CART_ITEMS ||--o{ CART_ITEM_SUBSTITUTIONS : source_line
-    CART_ITEMS ||--o{ CART_ITEM_SUBSTITUTIONS : replacement_line
-```
+### Reusable plan and trip checklist
 
-The diagram separates the reusable list from the trip-specific checklist and cart. A list item,
-SKU, store, checklist link, or price observation may be absent where shown. The database also
-enforces that a session's list has the same user owner and that a cart line's checklist item
-belongs to that same session; other workflow checks are listed below.
+![Reusable shopping lists and trip-specific checklist snapshots](../../diagrams/planning-model.svg)
+
+### Active session and cart
+
+![Shopping session, cart lines, and substitution records](../../diagrams/active-shopping.svg)
+
+The list is reusable intent; creating a trip from it snapshots planned entries into a checklist.
+Cart lines represent choices made during that trip and may link back to the checklist entries they
+address. A session may have no budget or known store; a cart line may be manual and have no SKU.
+
+## Runtime flow
+
+1. `POST /api/shopping-sessions` creates the authenticated user's active session.
+2. Cart-item requests write the selected line and its descriptive, quantity, and price snapshots.
+   On a successful write, the response contains the reassembled session.
+3. Session reads load `ACTIVE` cart items, enrich SKU attribution from the catalog, and calculate
+   line totals, per-line `comparablePrice`, and session summary fields. The comparable price
+   expresses unit price; summary fields aggregate the active cart.
+4. A substitution writes the replacement line, marks the original `REPLACED`, and records both
+   line totals in `cart_item_substitutions`. Its estimate is `max(originalTotal - replacementTotal,
+   0)`; reversal is allowed only while the event is `APPLIED` and the replacement is `ACTIVE`.
+
+![Shopping session read flow](../../diagrams/session-read-flow.svg)
+
+![Cart substitution and reversal flow](../../diagrams/substitution-flow.svg)
 
 ## shopping_lists — reusable list
 
 A ShoppingList is a reusable plan. It has no budget of its own; the shopping session owns the
-budget. A list can contain a generic item such as “tomatoes, 1 kg” or an item linked to a specific
-SKU.
+budget. An item can remain generic or link to a specific SKU.
 
 **One row represents:** one saved list owned by one user. Reusing it starts a new shopping
 context; it is not itself a shopping trip.
@@ -59,8 +62,8 @@ context; it is not itself a shopping trip.
 | updated_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the list was last changed. |
 | last_used_at | TIMESTAMP(6) WITH TIME ZONE<br>optional | Optional time the list last seeded a shopping session. |
 
-The pair id/user_id is unique so a session can refer to a list only when the list belongs to
-the same user.
+The pair id/user_id is unique so a session can reference only a list owned by the same user.
+`last_used_at` records the most recent time the list seeded a shopping session.
 
 ## shopping_list_items — planned items
 
@@ -83,17 +86,17 @@ generic name until the shopper chooses a presentation.
 | created_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the item was added. |
 | updated_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the item was last changed. |
 
-A generic item can be resolved to an SKU later without changing the meaning of the reusable list.
-Planned quantity is not actual purchased quantity. A positive planned quantity requires a unit and
-cannot be zero or negative.
+A generic item can be represented separately from an SKU in this model. Planned quantity is not
+actual purchased quantity. A positive planned quantity requires a unit and cannot be zero or
+negative. Editing planned intent does not rewrite snapshots already created for a trip.
 
 ShoppingList and ShoppingListItem are reusable planning records. The budget belongs to the
 shopping session, not to the reusable list.
 
 ## shopping_sessions — active shopping trip
 
-A ShoppingSession exists when the shopping trip has actually started, not while an unconfirmed
-preparation form is open. REVIEW is a user-interface step, not a persisted session status.
+A ShoppingSession represents a trip that has started, not an unconfirmed preparation form. REVIEW
+is a user-interface step, not a persisted session status.
 
 **One row represents:** one trip in progress or one trip that ended as completed or cancelled. Its
 budget, optional list, and optional store describe this trip, not a recurring preference.
@@ -114,8 +117,9 @@ budget, optional list, and optional store describe this trip, not a recurring pr
 
 ### Relationships and rules
 
-- A session belongs to one user and may refer to one of that user's lists.
-- A session may start without a list, budget, or known store.
+- A session may refer to one of the user's lists and an optional store.
+- The session budget is its own trip value; it may be initialized from the profile preference or
+  supplied for this trip.
 - ACTIVE, COMPLETED, and CANCELLED are domain states. REVIEW is not a fourth state.
 - The budget is informational. It may be exceeded; remaining budget may be negative.
 - Cart total, remaining budget, and budget-used percentage are derived from active cart lines.
@@ -127,9 +131,9 @@ requests attempt to start a session concurrently.
 
 ## session_list_items — checklist for one trip
 
-When a session starts from a list, the backend copies each planned item into a SessionListItem.
-That row freezes the item name and optional planned quantity and unit for this trip. Editing the
-reusable list later affects future sessions only.
+SessionListItem is a per-trip copy of a planned item, with a frozen name and optional planned
+quantity/unit. It preserves what the shopper intended at the start of the trip even if the reusable
+list changes later.
 
 **One row represents:** one checklist entry for one shopping session. The session snapshot is the
 source used to display the plan; the optional source-list reference exists only for traceability.
@@ -147,16 +151,13 @@ source used to display the plan; the optional source-list reference exists only 
 
 ### Checklist status is not fulfillment
 
-`checklist_status` records the user's manual action (`PENDING`, `CHECKED`, or `SKIPPED`). It does
-not record fulfillment and changing it never adds a CartItem. Fulfillment (`PENDING`, `PARTIAL`, or
-`FULFILLED`) is derived by comparing the planned quantity with linked ACTIVE cart quantities after
-converting them to compatible units. For example, two 1 kg cart lines can fulfill a 2 kg plan. If
-the units cannot be converted reliably, the system cannot claim full fulfillment.
+`checklist_status` records a user's manual action (`PENDING`, `CHECKED`, or `SKIPPED`); it is
+distinct from quantitative fulfillment. Fulfillment is derived from linked active cart quantities
+and compatible units, rather than stored as checklist state.
 
-Setting an item to SKIPPED is blocked while it has any linked ACTIVE CartItem. An ACTIVE CartItem
-also cannot be added or linked to a checklist item already marked SKIPPED. The database serializes
-these checks against the checklist row so concurrent writes cannot violate the rule. The shopper
-must first remove or replace the active cart line before skipping that checklist item.
+Database triggers reject SKIPPED while an item has a linked ACTIVE CartItem and reject an ACTIVE
+cart line linked to a SKIPPED item. These stored-state guards keep checklist and cart state
+consistent.
 
 ## cart_items — selected cart lines
 
@@ -171,8 +172,8 @@ quantity and price basis along with display snapshots, whether the line has a ca
 | id | UUID<br>required<br>PK | UUID identifying the cart line. |
 | shopping_session_id | UUID<br>required<br>FK → shopping_sessions.id / delete RESTRICT; session_list_items.shopping_session_id / delete RESTRICT | Session containing the line. |
 | sku_id | UUID<br>optional<br>FK → skus.id / delete RESTRICT; price_observations.sku_id / delete RESTRICT | Optional catalog presentation. |
-| session_list_item_id | UUID<br>optional<br>FK → session_list_items.id / delete RESTRICT | Optional checklist item the line fulfills; if present, it belongs to the same session. |
-| price_observation_id | UUID<br>optional<br>FK → price_observations.id / delete RESTRICT | Optional observation supporting the selected price. |
+| session_list_item_id | UUID<br>optional<br>FK → session_list_items.id / delete RESTRICT | Optional checklist entry this cart line addresses; it must belong to the same session. |
+| price_observation_id | UUID<br>optional<br>FK → price_observations.id / delete RESTRICT | Optional observation that provides context for the line's price; its SKU must match the cart line. Completion can create a separate dated observation. |
 | name_snapshot | VARCHAR(200)<br>required | Required name used in this session. |
 | brand_snapshot | VARCHAR(120)<br>optional | Optional brand used in this session. |
 | variant_snapshot | VARCHAR(160)<br>optional | Optional variant used in this session. |
@@ -244,25 +245,6 @@ invalidate the estimate. Remaining under budget is not savings attributable to a
 The system records each decision-time estimate but does not report an aggregate realized saving
 unless a reconciliation calculation can account for the final purchased lines, quantity changes,
 later substitutions, removals, and reversals. Remaining under budget is never substitution savings.
-
-### Example: one reusable plan, one trip, and two cart choices
-
-Ana's reusable list contains “tomatoes”, quantity 2 KG, with no SKU. When she starts a trip from
-that list, `shopping_sessions` records the user, optional source list, budget, and status. The
-session receives a checklist row with the name and quantity snapshot. The original list can then
-be edited for next week without changing this trip's snapshot.
-
-In the market, Ana chooses loose tomatoes and adds 1.2 KG at BRL 7.50 per KG. The cart line may
-link to the checklist row, but it does not need a SKU. If Ana later adds another 0.8 KG line, the
-two lines together represent the planned 2 KG when the units are compatible. Marking the checklist
-CHECKED remains a separate action from quantitative fulfillment. If Ana later skips this checklist
-item, she must first remove or replace its linked ACTIVE lines; skipping does not silently delete
-or detach cart data.
-
-If Ana replaces one line with a catalog alternative, the substitution event links the source and
-replacement cart lines in the same session and stores its decision-time estimate. It does not by
-itself prove realized savings in the final purchase. Only the latest independent substitution
-can be reversed without first resolving any later action that depends on it.
 
 ## What the database guarantees
 
