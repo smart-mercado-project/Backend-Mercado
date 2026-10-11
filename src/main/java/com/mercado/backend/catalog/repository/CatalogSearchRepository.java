@@ -27,7 +27,8 @@ public class CatalogSearchRepository {
     }
     StringBuilder sql =
         new StringBuilder(
-            "SELECT s.id FROM skus s JOIN products p ON p.id = s.product_id WHERE s.active");
+            "SELECT s.id FROM skus s JOIN products p ON p.id = s.product_id WHERE s.active"
+                + " AND NOT (s.catalog_status = 'PROVISIONAL' AND s.external_source_code IS NULL)");
     Map<String, Object> params = new LinkedHashMap<>();
     String trimmed = query.strip();
     if (trimmed.matches("\\d{4,14}")) {

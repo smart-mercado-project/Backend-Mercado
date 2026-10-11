@@ -4,6 +4,7 @@ import com.mercado.backend.catalog.application.CatalogLookupService;
 import com.mercado.backend.catalog.application.CatalogQueryService;
 import com.mercado.backend.common.api.ApiProblemDetail;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -41,10 +42,22 @@ public class CatalogController {
     @ApiResponse(responseCode = "200", description = "Lookup completed (found or not found)."),
     @ApiResponse(
         responseCode = "400",
-        description = "`INVALID_GTIN`: wrong length, non-digits, bad check digit, or store code.",
+        description =
+            "`INVALID_GTIN`: barcode must contain an accepted GTIN (8, 12, 13, or 14 digits) "
+                + "with a valid check digit; restricted store-internal and variable-weight codes "
+                + "are rejected.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
   })
-  public CatalogDtos.LookupResponse lookup(@RequestParam String barcode) {
+  public CatalogDtos.LookupResponse lookup(
+      @Parameter(
+              description =
+                  "GTIN (Global Trade Item Number): a standardized trade-item identifier, commonly "
+                      + "encoded in a retail barcode. Supply 8, 12, 13, or 14 digits with a valid "
+                      + "check digit. Restricted store-internal and variable-weight codes are not "
+                      + "accepted. The code is used for product identity lookup, never for price.",
+              example = "7891000100103")
+          @RequestParam
+          String barcode) {
     CatalogLookupService.CatalogLookupResult result = lookup.lookup(barcode);
     return new CatalogDtos.LookupResponse(
         result.found(), result.barcode(), mapper.toResponse(result.sku()));

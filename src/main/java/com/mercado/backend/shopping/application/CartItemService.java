@@ -2,8 +2,6 @@ package com.mercado.backend.shopping.application;
 
 import com.mercado.backend.catalog.application.CatalogQueryService;
 import com.mercado.backend.catalog.application.InvalidGtinException;
-import com.mercado.backend.catalog.application.ShopperProductDraft;
-import com.mercado.backend.catalog.application.ShopperSkuService;
 import com.mercado.backend.catalog.application.SkuNotFoundException;
 import com.mercado.backend.catalog.application.SkuView;
 import com.mercado.backend.catalog.model.Gtin;
@@ -19,6 +17,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,7 +30,6 @@ public class CartItemService {
   private final ShoppingSessionViews views;
   private final CartItemRepository items;
   private final CatalogQueryService catalog;
-  private final ShopperSkuService shopperSkus;
   private final MeasurementUnitCatalog units;
   private final Clock clock;
 
@@ -39,7 +37,7 @@ public class CartItemService {
   public ShoppingSessionView add(
       UUID userId, UUID sessionId, ShoppingCommands.AddCartItem command) {
     ShoppingSession session = sessions.lockActive(userId, sessionId);
-    items.save(CartItem.create(session.getId(), resolve(userId, command), Instant.now(clock)));
+    items.save(CartItem.create(session.getId(), resolve(command), Instant.now(clock)));
     return views.assemble(session);
   }
 
@@ -78,7 +76,7 @@ public class CartItemService {
   }
 
   /** Builds the details of a new line; shared with substitutions. */
-  CartItemDetails resolve(UUID userId, ShoppingCommands.AddCartItem command) {
+  CartItemDetails resolve(ShoppingCommands.AddCartItem command) {
     if (command.sessionListItemId() != null) {
       throw new ShoppingListsNotSupportedException();
     }
@@ -91,28 +89,29 @@ public class CartItemService {
     } else if (command.barcode() != null) {
       Gtin gtin = InvalidGtinException.parse(command.barcode());
       sku = catalog.findActiveSkuByGtin(gtin).orElse(null);
-      if (sku == null) {
-        sku = createShopperSku(userId, gtin, command);
-      }
-    } else if (isBlank(command.name())) {
-      throw new InvalidCartItemException("A manual item needs a name.");
     }
 
+    if (sku == null && isBlank(command.name())) {
+      throw new InvalidCartItemException("A manual item needs a name.");
+    }
+    if (sku != null) {
+      requireMatchingCatalogIdentity(command, sku);
+    }
     PackageSpec content =
-        command.packageContent() != null
-            ? packageSpec(command.packageContent())
-            : sku == null || sku.packageQuantity() == null
+        sku != null
+            ? catalogPackage(sku)
+            : command.packageContent() == null
                 ? PackageSpec.NONE
-                : new PackageSpec(sku.packageQuantity(), units.require(sku.packageUnitCode()).id());
+                : packageSpec(command.packageContent());
     Unit quantityUnit = units.require(command.unit());
     Unit priceUnit =
         command.priceUnit() == null ? quantityUnit : units.require(command.priceUnit());
     requireSameDimension(quantityUnit, priceUnit);
     return new CartItemDetails(
         sku == null ? null : sku.id(),
-        firstPresent(command.name(), sku == null ? null : sku.name()),
-        firstPresent(command.brand(), sku == null ? null : sku.brand()),
-        firstPresent(command.variant(), sku == null ? null : sku.variant()),
+        sku == null ? command.name().strip() : sku.name(),
+        sku == null ? blankToNull(command.brand()) : sku.brand(),
+        sku == null ? blankToNull(command.variant()) : sku.variant(),
         content.quantity(),
         content.unitId(),
         command.quantity(),
@@ -121,27 +120,41 @@ public class CartItemService {
         priceUnit.id());
   }
 
-  private SkuView createShopperSku(UUID userId, Gtin gtin, ShoppingCommands.AddCartItem command) {
-    if (isBlank(command.name())) {
-      throw new InvalidCartItemException(
-          "The barcode is not in the catalog; send the product name to register it.");
+  private void requireMatchingCatalogIdentity(ShoppingCommands.AddCartItem command, SkuView sku) {
+    if (conflicts(command.name(), sku.name())
+        || conflicts(command.brand(), sku.brand())
+        || conflicts(command.variant(), sku.variant())) {
+      throw CatalogIdentityException.mismatch();
     }
-    PackageSpec content =
-        command.packageContent() == null ? PackageSpec.NONE : packageSpec(command.packageContent());
-    UUID skuId =
-        shopperSkus.findOrCreate(
-            userId,
-            gtin,
-            new ShopperProductDraft(
-                command.name().strip(),
-                blankToNull(command.brand()),
-                blankToNull(command.variant()),
-                content.quantity(),
-                content.unitId()));
-    return catalog.findActiveSku(skuId).orElseThrow(SkuNotFoundException::new);
+    if (command.packageContent() != null) {
+      PackageSpec requested = packageSpec(command.packageContent());
+      PackageSpec expected = catalogPackage(sku);
+      if (expected.quantity() == null
+          || requested.quantity().compareTo(expected.quantity()) != 0
+          || !requested.unitId().equals(expected.unitId())) {
+        throw CatalogIdentityException.mismatch();
+      }
+    }
+  }
+
+  private PackageSpec catalogPackage(SkuView sku) {
+    return sku.packageQuantity() == null
+        ? PackageSpec.NONE
+        : new PackageSpec(sku.packageQuantity(), units.require(sku.packageUnitCode()).id());
+  }
+
+  private static boolean conflicts(String requested, String catalogValue) {
+    return requested != null && !Objects.equals(blankToNull(requested), catalogValue);
   }
 
   private CartItemDetails merge(CartItemDetails current, ShoppingCommands.UpdateCartItem command) {
+    if (current.skuId() != null
+        && (command.name() != null
+            || command.brand() != null
+            || command.variant() != null
+            || command.packageContent() != null)) {
+      throw CatalogIdentityException.readOnly();
+    }
     if (command.name() != null && command.name().isBlank()) {
       throw new InvalidCartItemException("The item name cannot be empty.");
     }
@@ -189,10 +202,6 @@ public class CartItemService {
     if (!quantityUnit.sameDimensionAs(priceUnit)) {
       throw new IncompatibleUnitsException(quantityUnit, priceUnit);
     }
-  }
-
-  private static String firstPresent(String requested, String fallback) {
-    return isBlank(requested) ? blankToNull(fallback) : requested.strip();
   }
 
   private static String blankToNull(String value) {

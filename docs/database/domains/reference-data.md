@@ -11,15 +11,11 @@ context when known. These roles must not be conflated.
 | Table | Concept | Main consumers |
 | --- | --- | --- |
 | measurement_dimensions | Measurable or semantic count | Units, product quantities, and comparison measures |
-| measurement_units | Unit within a dimension | SKUs, lists, prices, cart, and history |
+| measurement_units | Unit within a dimension | Specific catalog presentations (SKUs), lists, prices, cart, and history |
 | stores | Opaque store reference | Price observations, sessions, and purchases |
 | categories | Mercadô's own taxonomy | Products and categorized history |
 
-```mermaid
-erDiagram
-    MEASUREMENT_DIMENSIONS ||--o{ MEASUREMENT_UNITS : defines
-    CATEGORIES o|--o{ CATEGORIES : parent_of
-```
+![Reference data relationships](../../diagrams/reference-data.svg)
 
 External consumers are listed after the table descriptions. This diagram focuses on the shared
 reference records: units belong to one dimension and categories can form a hierarchy.
@@ -71,9 +67,9 @@ rule is `quantity in base units = quantity × factor_to_base`.
 | WASH | WASH | — | Functional count per wash |
 | SERVING | SERVING | — | Functional count per serving |
 
-For example, `0.75 KG × 1000 = 750 G`. The same arithmetic cannot convert `0.75 L` into a mass:
-that would require product-specific density or yield evidence, which the unit conversion table
-does not contain.
+The conversion factor performs arithmetic only inside one dimension. Converting a volume into a
+mass requires product-specific density or yield evidence, which the unit conversion table does
+not contain.
 
 ### Conversion rules and limits
 
@@ -107,8 +103,8 @@ The same retail chain does not make two physical stores the same entity. Store m
 a PriceObservation, ShoppingSession, or Purchase. When the store was not provided, the model
 preserves that absence instead of fabricating one.
 
-Store is an opaque, minimal reference. The current core does not model a retailer hierarchy, tax
-ID, address, or geolocation.
+Store is an opaque, minimal reference. The model has no retailer hierarchy, tax ID, address, or
+geolocation.
 
 ## categories — internal taxonomy
 
@@ -184,17 +180,12 @@ its category snapshot.
 | categories → Product | Category is optional and classifies the concept, not each individual price. |
 | stores → price/session/purchase | Optional context; absence of a store is valid. |
 
-### Example: classify first, compare only with evidence
+### Classification, conversion, and comparison are separate
 
-Suppose a catalog item is categorized as `Food > Dairy`. That path helps a person browse products.
-A comparison group such as “price per litre” answers a different question: whether two milk
-presentations have measurements that support comparison on a common denominator. Belonging to the
-same category does not prove that their contents can be compared.
-
-If a package contains 750 g, the MASS units allow conversion to 0.75 kg. A 750 ml liquid package
-can be converted within VOLUME. Turning either quantity into the other dimension requires a
-reliable product-specific measure. A known store can be attached to a price, trip, or purchase;
-leaving `store_id` absent is valid and does not mean “all stores.”
+Categories support navigation and classification; they do not establish comparability. Unit
+conversion is valid only within one dimension. Comparison groups define shared price denominators;
+SKU-specific measures express reliable equivalences to those denominators. A store reference is
+optional context and does not imply a chain, location, or inventory query.
 
 ## What the database guarantees
 

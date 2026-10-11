@@ -7,6 +7,7 @@ import com.mercado.backend.shopping.application.CartItemService;
 import com.mercado.backend.shopping.application.SubstitutionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -43,7 +44,24 @@ public class CartItemController {
 
   @PostMapping("/cart-items")
   @ResponseStatus(HttpStatus.CREATED)
-  @Operation(summary = "Add a cart item")
+  @Operation(
+      summary = "Add a cart item",
+      requestBody =
+          @io.swagger.v3.oas.annotations.parameters.RequestBody(
+              description =
+                  "For a catalog barcode, send only the barcode and shopper-entered quantity and price. "
+                      + "The catalog supplies product identity.",
+              content =
+                  @Content(
+                      mediaType = "application/json",
+                      examples =
+                          @ExampleObject(
+                              name = "Add by barcode",
+                              summary = "Resolve identity from the catalog",
+                              value =
+                                  "{\"barcode\":\"7891000100103\",\"quantity\":\"4\","
+                                      + "\"unit\":\"PACKAGE\",\"priceAmount\":\"13.90\","
+                                      + "\"priceUnit\":\"PACKAGE\"}"))))
   @ApiResponses({
     @ApiResponse(
         responseCode = "201",
@@ -51,7 +69,9 @@ public class CartItemController {
     @ApiResponse(
         responseCode = "400",
         description =
-            "`VALIDATION_FAILED`, `INVALID_CART_ITEM`, `INVALID_GTIN`, `UNKNOWN_UNIT`, "
+            "`INVALID_GTIN` means the barcode is not an accepted GTIN (8, 12, 13, or 14 digits "
+                + "with a valid check digit; restricted store-internal and variable-weight codes "
+                + "are rejected). Other codes: `VALIDATION_FAILED`, `INVALID_CART_ITEM`, `UNKNOWN_UNIT`, "
                 + "`INCOMPATIBLE_UNITS`, or `SHOPPING_LISTS_NOT_SUPPORTED`.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
     @ApiResponse(
@@ -60,7 +80,7 @@ public class CartItemController {
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
     @ApiResponse(
         responseCode = "409",
-        description = "`SHOPPING_SESSION_NOT_ACTIVE`.",
+        description = "`SHOPPING_SESSION_NOT_ACTIVE` or `CATALOG_IDENTITY_MISMATCH`.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
   })
   public ShoppingDtos.SessionResponse add(
@@ -71,7 +91,10 @@ public class CartItemController {
   }
 
   @PatchMapping("/cart-items/{itemId}")
-  @Operation(summary = "Edit a cart item")
+  @Operation(
+      summary = "Edit a cart item",
+      description =
+          "Catalog-linked lines accept quantity and price changes; descriptive fields return 409 `CATALOG_IDENTITY_READ_ONLY`.")
   public ShoppingDtos.SessionResponse update(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID sessionId,
@@ -96,7 +119,7 @@ public class CartItemController {
       summary = "Replace a cart item",
       description =
           "Adds the replacement as an active line, marks the original as replaced, and records "
-              + "the decision-time estimate.")
+              + "the decision-time estimate. The replacement follows the same catalog identity rules as adding an item.")
   public ShoppingDtos.SessionResponse substitute(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID sessionId,

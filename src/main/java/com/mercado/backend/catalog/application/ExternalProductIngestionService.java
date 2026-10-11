@@ -17,6 +17,7 @@ import com.mercado.backend.catalog.repository.ProductRepository;
 import com.mercado.backend.catalog.repository.SkuRepository;
 import com.mercado.backend.measurement.application.MeasurementUnitCatalog;
 import com.mercado.backend.measurement.application.Unit;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -86,10 +87,25 @@ public class ExternalProductIngestionService {
 
     UUID skuId =
         identifiers
-            .findByNormalizedValue(gtin.normalized())
+            .findByNormalizedValueForUpdate(gtin.normalized())
             .map(
                 identifier -> {
                   Sku sku = skus.findById(identifier.getSkuId()).orElseThrow();
+                  if (sku.isUnverifiedProvisional()) {
+                    sku.deactivate(now);
+                    UUID sourceSkuId =
+                        createSourceSku(
+                            name,
+                            brand,
+                            categoryId,
+                            variant,
+                            packageQuantity,
+                            packageUnitId,
+                            product,
+                            now);
+                    identifier.reassignTo(sourceSkuId);
+                    return sourceSkuId;
+                  }
                   if (sku.acceptsUpdatesFrom(product.sourceCode())) {
                     sku.refreshFromSource(
                         variant, packageQuantity, packageUnitId, product.imageUrl(), now);
@@ -102,19 +118,18 @@ public class ExternalProductIngestionService {
                 })
             .orElseGet(
                 () -> {
-                  Product created = products.save(Product.create(name, brand, categoryId, now));
-                  Sku sku =
-                      skus.save(
-                          Sku.fromExternalSource(
-                              created.getId(),
-                              variant,
-                              packageQuantity,
-                              packageUnitId,
-                              product.sourceCode(),
-                              product.imageUrl(),
-                              now));
-                  identifiers.saveAndFlush(ProductIdentifier.of(sku.getId(), gtin, now));
-                  return sku.getId();
+                  UUID createdId =
+                      createSourceSku(
+                          name,
+                          brand,
+                          categoryId,
+                          variant,
+                          packageQuantity,
+                          packageUnitId,
+                          product,
+                          now);
+                  identifiers.saveAndFlush(ProductIdentifier.of(createdId, gtin, now));
+                  return createdId;
                 });
 
     upsertLookup(
@@ -126,6 +141,28 @@ public class ExternalProductIngestionService {
         skuId,
         now);
     return skuId;
+  }
+
+  private UUID createSourceSku(
+      String name,
+      String brand,
+      UUID categoryId,
+      String variant,
+      BigDecimal packageQuantity,
+      UUID packageUnitId,
+      ExternalProduct source,
+      Instant now) {
+    Product created = products.save(Product.create(name, brand, categoryId, now));
+    return skus.save(
+            Sku.fromExternalSource(
+                created.getId(),
+                variant,
+                packageQuantity,
+                packageUnitId,
+                source.sourceCode(),
+                source.imageUrl(),
+                now))
+        .getId();
   }
 
   private void upsertLookup(

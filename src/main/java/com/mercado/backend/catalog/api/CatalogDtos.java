@@ -11,17 +11,34 @@ public final class CatalogDtos {
       name = "CatalogLookupResponse",
       description =
           "Barcode lookup result. `found: false` is a normal answer, also used when the external "
-              + "catalog is unavailable: continue with manual entry and send the `barcode` with the "
-              + "cart item. A lookup never returns a price.")
+              + "catalog is unavailable: continue with a private manual cart line. A lookup never "
+              + "returns a price.")
   public record LookupResponse(
-      boolean found, @Schema(example = "7891000100103") String barcode, SkuResponse sku) {}
+      boolean found,
+      @Schema(
+              description =
+                  "The GTIN (Global Trade Item Number) submitted for lookup, returned as digits "
+                      + "with leading zeroes preserved.",
+              example = "7891000100103")
+          String barcode,
+      @Schema(
+              description =
+                  "Found catalog presentation; send sku.id as skuId when adding it to the cart.")
+          SkuResponse sku) {}
 
   @Schema(name = "CatalogSearchResponse")
   public record SearchResponse(List<SkuResponse> items) {}
 
-  @Schema(name = "CatalogSku", description = "A catalog product presentation, without any price.")
+  @Schema(
+      name = "CatalogSku",
+      description =
+          "A SKU (Stock Keeping Unit) is one specific, selectable product presentation in the "
+              + "catalog; it does not include a price.")
   public record SkuResponse(
-      UUID id,
+      @Schema(
+              description =
+                  "ID of this catalog presentation; send it as skuId when adding this choice to a cart.")
+          UUID id,
       @Schema(example = "Leite Condensado Integral Moça") String name,
       @Schema(example = "Nestlé") String brand,
       String variant,
@@ -31,13 +48,15 @@ public final class CatalogDtos {
       String imageUrl,
       @Schema(
               description =
-                  "PROVISIONAL records come from an external catalog or a shopper and may be "
-                      + "incomplete; ask the shopper to confirm the data.",
+                  "PROVISIONAL records from external catalogs may be incomplete. Their identity "
+                      + "is read-only in catalog-linked cart lines.",
               example = "PROVISIONAL")
           String catalogStatus,
       @Schema(description = "External catalog attribution. Show it with the product data.")
           SourceResponse source,
-      @Schema(description = "True when shoppers created this product for an unknown barcode.")
+      @Schema(
+              description =
+                  "Legacy provenance flag for historical shopper-created SKUs; these are not selectable.")
           boolean contributedByShoppers) {}
 
   @Schema(name = "Quantity")

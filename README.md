@@ -62,6 +62,7 @@ The Compose setup waits for PostgreSQL to become healthy before starting the API
 
 ```bash
 ./api db up             # Start only the database
+./api db reset          # Delete local database data after confirmation, then start a fresh database
 ./api all up            # Build and start the API and database
 ./api all down          # Stop the services and keep the database volume
 ./api rebuild all       # Rebuild the API image and pull the database image
@@ -69,7 +70,7 @@ The Compose setup waits for PostgreSQL to become healthy before starting the API
 ./api help              # Show available commands
 ```
 
-The PostgreSQL cluster uses its own `postgres_data` volume. Existing database data is not copied automatically when changing database engines; export and import it separately if it must be preserved. To remove the PostgreSQL database and its data, run `docker compose down --volumes` from the project directory.
+The PostgreSQL cluster uses its own `postgres_data` volume. `./api db reset` stops the local Compose services, asks you to type `RESET`, deletes only this project's PostgreSQL volume, and starts a fresh database. This permanently removes all local database data, including users and development records. The API stays stopped; run `./api all up` to start it and apply Flyway migrations. `./api db up` and `./api all down` preserve the database volume. Existing data is not copied automatically when changing database engines; export and import it separately if it must be preserved.
 
 ## Dev Container
 
@@ -147,6 +148,16 @@ strings (`"13.90"`, `"1.2"`); requests also accept JSON numbers. Units are ident
 (`G`, `KG`, `ML`, `L`, `UNIT`, `PACKAGE`, ...). A price applies to one `priceUnit`, which defaults
 to the line's `unit`. The server calculates every total.
 
+A catalog SKU (Stock Keeping Unit) identifies one specific product presentation that a shopper
+can select, such as a particular size or selling mode. The `skuId` field points to that catalog
+record; catalog lookup returns it as `sku.id`, which the client sends as `skuId` when adding that
+choice to the cart. A manual cart item may have no SKU.
+
+**GTIN** (Global Trade Item Number) is a standardized trade-item identifier commonly encoded in a
+retail barcode. This API accepts 8, 12, 13, or 14 digits with a valid check digit and rejects
+restricted store-internal or variable-weight codes. The identifier helps resolve a catalog
+presentation; it does not contain the product description or price. Leading zeroes are preserved.
+
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/measurement-units` | Units available for quantities and prices |
@@ -154,14 +165,14 @@ to the line's `unit`. The server calculates every total.
 | GET | `/api/shopping-sessions/active` | The trip in progress, or 404 `NO_ACTIVE_SHOPPING_SESSION` |
 | GET, PATCH | `/api/shopping-sessions/{id}` | Read the trip; change or remove (`null`) the budget |
 | POST | `/api/shopping-sessions/{id}/cancel` | End the trip without a purchase |
-| POST | `/api/shopping-sessions/{id}/cart-items` | Add a manual, catalog (`skuId`), or scanned (`barcode`) item |
+| POST | `/api/shopping-sessions/{id}/cart-items` | Add a manual, catalog (`skuId`), or scanned (`barcode` with a GTIN) item |
 | PATCH, DELETE | `/api/shopping-sessions/{id}/cart-items/{itemId}` | Edit or remove a line; DELETE is idempotent |
 | POST | `/api/shopping-sessions/{id}/cart-items/{itemId}/substitutions` | Replace a line with another option |
 | POST | `/api/shopping-sessions/{id}/substitutions/{substitutionId}/revert` | Undo the latest replacement |
 | POST | `/api/shopping-sessions/{id}/complete` | Record the purchase; repeating returns the same purchase |
 | GET | `/api/purchases`, `/api/purchases/{id}` | Purchase history |
 | GET | `/api/me/item-history?q=&sort=recent\|frequent` | Items bought before with their last price |
-| GET | `/api/catalog/lookup?barcode=` | Product identity by barcode; never a price |
+| GET | `/api/catalog/lookup?barcode=` | Product identity by barcode/GTIN; never a price |
 | GET | `/api/catalog/skus?q=` | Local catalog search by name, brand, or barcode prefix |
 
 Every session change returns the whole session with a `summary` (`totalAmount`,
@@ -216,7 +227,7 @@ The local PostgreSQL setup uses separate roles for application queries and Flywa
 
 A development-only seeder can create a demo user. It is enabled by the local Compose configuration, does not overwrite an existing user, and is disabled in the Render service configuration. Configure it with `SEED_ENABLED`, `SEED_USER_EMAIL`, and `SEED_USER_PASSWORD`; the values in `.env.example` create `developer@example.test` with the password `password123@`.
 
-Flyway migrations live in `src/main/resources/db/migration`. The current V1–V5 files form a clean initial baseline and replace the earlier template migrations. They require a fresh or deliberately reset database; an existing database with the old Flyway history must be reset before this baseline is deployed. Back up any data that must be retained before resetting it. After this baseline is applied, add a new versioned migration for each schema change and do not edit migrations already applied to shared environments. Hibernate validates the schema and does not manage schema changes at runtime.
+Flyway migrations live in `src/main/resources/db/migration`. V1–V5 form the initial baseline and replace the earlier template migrations; subsequent changes use new versioned migrations. The baseline requires a fresh or deliberately reset database; an existing database with the old Flyway history must be reset before it is deployed. Back up any data that must be retained before resetting it. Do not edit migrations already applied to shared environments. Hibernate validates the schema and does not manage schema changes at runtime.
 
 ## Authentication configuration
 
@@ -250,7 +261,7 @@ src/main/java/com/mercado/backend/
   history/        purchase completion, purchases, and item history
   measurement/    dimensions, units, and unit conversion
   shopping/       shopping sessions, cart, pricing, and substitutions
-  planning/model/ reusable shopping lists and list items (no API yet)
+  planning/model/ reusable shopping lists and list items
   pricing/        private price observations
   profile/model/  user profile
   store/model/    store references
@@ -303,13 +314,14 @@ python3 ./scripts/smoke-test.py
 
 ## CI and dependency updates
 
-GitHub Actions runs on pushes and pull requests. It:
+GitHub Actions runs four named jobs on pushes to `dev` and `main`, and on pull requests targeting
+either branch, so failures identify the stage:
 
-1. Builds and verifies the application, including integration tests against PostgreSQL.
-2. Validates the Compose configuration.
-3. Builds and starts the complete local stack.
-4. Runs an HTTP smoke test against the live API.
-5. Collects service logs on failure and removes the CI containers and volumes afterward.
+- **Code Quality** checks Java formatting.
+- **Application Tests** runs the test suite, including integration tests against PostgreSQL.
+- **Build Application** builds the executable JAR.
+- **API Smoke Test** validates Compose, starts the complete stack, and exercises the live API over
+  HTTP. It collects service logs on failure and removes the CI containers and volumes afterward.
 
 Renovate proposes updates for Gradle dependencies, the Gradle Wrapper, and GitHub Actions. Updates are reviewed through their proposed changes.
 

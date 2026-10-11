@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1290" height="680"
+ viewBox="0 0 1290 680" role="img" aria-labelledby="title desc">
+<title id="title">Comparison data model</title>
+<desc id="desc">A comparison group defines a shared denominator unit; a per-presentation measure records that catalog entry against the basis.</desc>
+<defs>
+  <marker id="arrow" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5"
+    orient="auto" markerUnits="strokeWidth"><path d="M0 0 L9 4.5 L0 9 Z" fill="#91a4ba"/></marker>
+  <marker id="arrow-teal" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5"
+    orient="auto" markerUnits="strokeWidth"><path d="M0 0 L9 4.5 L0 9 Z" fill="#72dfca"/></marker>
+</defs>
+<rect width="1290" height="680" fill="#101720"/>
+<text x="44" y="48" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="27" font-weight="750" fill="#f3f5f8">Comparison data model</text>
+<text x="44" y="78" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Comparison records describe evidence for a common basis</text>
+<rect x="55" y="145" width="505" height="390" rx="20" fill="#172332" stroke="#71869d" stroke-width="1.5"/>
+<text x="77" y="175" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#c5d0dc">COMPARISON METADATA</text>
+<text x="77" y="207" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" font-weight="650" fill="#f3f5f8">Define a common basis</text>
+<rect x="100" y="235" width="250" height="125" rx="16" fill="#1b2735" stroke="#ffd17a" stroke-width="2"/>
+<path d="M116 235 H334 Q350 235 350 251 V287 H100 V251 Q100 235 116 235 Z" fill="#4a3517"/>
+<text x="116" y="265" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#f3f5f8">comparison_groups</text>
+<text x="118" y="312" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Names a shared basis</text>
+<text x="118" y="335" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">such as price per kg</text>
+<rect x="100" y="395" width="250" height="100" rx="16" fill="#1b2735" stroke="#72dfca" stroke-width="2"/>
+<path d="M116 395 H334 Q350 395 350 411 V447 H100 V411 Q100 395 116 395 Z" fill="#173c3a"/>
+<text x="116" y="425" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#f3f5f8">measurement_units</text>
+<text x="118" y="472" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Required denominator unit</text>
+<path d="M225 395 L225 360" fill="none" stroke="#72dfca" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="329.6" y="364" width="160.8" height="30" rx="15" fill="#101720" stroke="#71869d" stroke-width="1.2"/><text x="410" y="384" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="650" fill="#72dfca">group uses one unit</text>
+<rect x="605" y="145" width="635" height="390" rx="20" fill="#172332" stroke="#71869d" stroke-width="1.5"/>
+<text x="627" y="175" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#c5d0dc">PER-PRESENTATION EVIDENCE</text>
+<text x="627" y="207" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" font-weight="650" fill="#f3f5f8">Record one presentation&#x27;s measure</text>
+<rect x="650" y="235" width="235" height="125" rx="16" fill="#1b2735" stroke="#8cc3ff" stroke-width="2"/>
+<path d="M666 235 H869 Q885 235 885 251 V287 H650 V251 Q650 235 666 235 Z" fill="#1d3552"/>
+<text x="666" y="265" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#f3f5f8">skus</text>
+<text x="668" y="312" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">The presentation being</text>
+<text x="668" y="335" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">measured</text>
+<rect x="650" y="395" width="235" height="100" rx="16" fill="#1b2735" stroke="#ffd17a" stroke-width="2"/>
+<path d="M666 395 H869 Q885 395 885 411 V447 H650 V411 Q650 395 666 395 Z" fill="#4a3517"/>
+<text x="666" y="425" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#f3f5f8">comparison_groups</text>
+<text x="668" y="472" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">The shared basis</text>
+<rect x="965" y="300" width="235" height="145" rx="16" fill="#1b2735" stroke="#8cc3ff" stroke-width="2"/>
+<path d="M981 300 H1184 Q1200 300 1200 316 V352 H965 V316 Q965 300 981 300 Z" fill="#1d3552"/>
+<text x="981" y="330" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#f3f5f8">sku_comparison_measures</text>
+<text x="983" y="377" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">One presentation&#x27;s measure</text>
+<text x="983" y="400" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">against a shared basis</text>
+<path d="M885 297 L925 297 L925 340 L965 340" fill="none" stroke="#91a4ba" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M885 445 L925 445 L925 405 L965 405" fill="none" stroke="#91a4ba" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="55" y="580" width="1185" height="76" rx="14" fill="#263443" stroke="#bac7d6" stroke-width="1.3"/>
+<text x="71" y="607" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#bac7d6">Measure meaning</text>
+<text x="71" y="632" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">A reference quantity of one SKU maps to an equivalent quantity in the group&#x27;s denominator unit.</text>
+</svg>

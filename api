@@ -7,6 +7,7 @@ usage() {
   cat <<'USAGE'
 Usage:
   ./api db up       Start only the database and wait until it is healthy.
+  ./api db reset    Delete the local PostgreSQL volume after confirmation and start a fresh database.
   ./api all up      Build and start the API and database.
   ./api all down    Stop all services without deleting database data.
   ./api rebuild all [up]
@@ -113,6 +114,53 @@ print_endpoints() {
   printf 'API is available from the host at http://localhost:%s\n' "$(published_port api 8080)"
 }
 
+reset_database() {
+  local compose_config compose_project postgres_volume volume_project volume_key confirmation
+
+  compose_config="$(docker compose config --format json)"
+  compose_project="$(printf '%s\n' "$compose_config" | sed -nE '1,/^  "services": \{/s/^  "name": "([^"]+)"[,]?$/\1/p')"
+  postgres_volume="$(printf '%s\n' "$compose_config" | sed -nE '/^  "volumes": \{/,${ /"postgres_data": \{/ { n; s/^[[:space:]]*"name": "([^"]+)"[,]?$/\1/p; q; } }')"
+
+  if [[ -z "$compose_project" || -z "$postgres_volume" ]]; then
+    printf 'Error: could not resolve this Compose project and its postgres_data volume. No data was changed.\n' >&2
+    return 1
+  fi
+
+  if docker volume inspect "$postgres_volume" >/dev/null 2>&1; then
+    volume_project="$(docker volume inspect --format '{{ index .Labels "com.docker.compose.project" }}' "$postgres_volume")"
+    volume_key="$(docker volume inspect --format '{{ index .Labels "com.docker.compose.volume" }}' "$postgres_volume")"
+    if [[ "$volume_project" != "$compose_project" || "$volume_key" != "postgres_data" ]]; then
+      printf 'Error: refusing to remove volume %s because it is not labeled as postgres_data for Compose project %s. No data was changed.\n' \
+        "$postgres_volume" "$compose_project" >&2
+      return 1
+    fi
+  fi
+
+  if [[ ! -t 0 ]]; then
+    printf 'Error: db reset requires an interactive terminal. No data was changed.\n' >&2
+    return 1
+  fi
+
+  printf 'WARNING: this permanently deletes all data in local PostgreSQL volume %s.\n' "$postgres_volume" >&2
+  read -r -p "Type RESET to continue: " confirmation
+  if [[ "$confirmation" != "RESET" ]]; then
+    printf 'Database reset cancelled.\n'
+    return 1
+  fi
+
+  docker compose down --remove-orphans
+  if docker volume inspect "$postgres_volume" >/dev/null 2>&1; then
+    docker volume rm "$postgres_volume"
+  else
+    printf 'No existing PostgreSQL volume found; a fresh one will be created.\n'
+  fi
+
+  compose_up_with_port_retry up --detach --wait --wait-timeout 180 database
+  printf 'Fresh PostgreSQL database is available from the host at localhost:%s\n' \
+    "$(published_port database 5432)"
+  printf 'Run ./api all up to start the API and apply Flyway migrations.\n'
+}
+
 # Builds the services built from this project and pulls the ones that use a published image; each
 # command skips the services it does not apply to. "up" then recreates only containers whose image
 # changed, and starts dependencies such as the database when the API is rebuilt.
@@ -159,7 +207,7 @@ if [[ $# -ne 2 ]]; then
 fi
 
 case "$1:$2" in
-  db:up|all:up|all:down)
+  db:up|db:reset|all:up|all:down)
     ;;
   *)
     printf 'Unknown command: %s %s\n\n' "$1" "$2" >&2
@@ -177,6 +225,9 @@ case "$1:$2" in
     compose_up_with_port_retry up --detach --wait --wait-timeout 180 database
     printf 'PostgreSQL is available from the host at localhost:%s\n' \
       "$(published_port database 5432)"
+    ;;
+  db:reset)
+    reset_database
     ;;
   all:up)
     compose_up_with_port_retry up --build --detach --wait --wait-timeout 180

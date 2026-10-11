@@ -11,18 +11,30 @@ describes what was recorded at completion, not the current state of the catalog.
 | Table | Concept | Relationship |
 | --- | --- | --- |
 | purchases | Completed shopping record | Belongs to one user and originates from one shopping session |
-| purchase_lines | Historical item lines | Belong to a purchase; SKU and source cart line are optional |
+| purchase_lines | Historical item lines | Belong to a purchase; the link to a catalog presentation (SKU) and source cart line are optional |
 
-```mermaid
-erDiagram
-    USERS ||--o{ PURCHASES : owns
-    SHOPPING_SESSIONS ||--o| PURCHASES : completes_as
-    STORES o|--o{ PURCHASES : context_for
-    PURCHASES ||--o{ PURCHASE_LINES : contains
-    CART_ITEMS o|--o{ PURCHASE_LINES : may_be_source
-    SKUS o|--o{ PURCHASE_LINES : identifies
-    MEASUREMENT_UNITS ||--o{ PURCHASE_LINES : gives_quantity_meaning
-```
+![Shopping session completion and purchase-line snapshots](../../diagrams/purchase-history.svg)
+
+The diagram is the relation map; the runtime flow below shows how the service writes and reads
+these records.
+
+## Runtime flow
+
+1. `POST /api/shopping-sessions/{sessionId}/complete` locks the session, checks ownership and
+   state, and requires at least one active cart line. A completed session returns its existing
+   purchase on retry.
+2. In one transaction, the service calculates rounded line totals, writes `purchases` and
+   snapshot `purchase_lines`, creates a private `price_observations` row for each SKU-linked line,
+   and marks the session `COMPLETED`. Manual lines have no SKU and create no observation. Any
+   failure rolls the transaction back. The first completion returns `201`; a retry returns the
+   existing purchase with `200`.
+3. `GET /api/purchases` returns paged summaries and line counts. `GET /api/purchases/{purchaseId}`
+   returns purchase-line snapshots and resolves their unit codes from reference data; it does not
+   reload historical descriptions from the current catalog.
+
+![Purchase completion and write flow](../../diagrams/purchase-completion-flow.svg)
+
+![Purchase history read flow](../../diagrams/purchase-history-read-flow.svg)
 
 The unique source-session rule allows zero or one Purchase per ShoppingSession. The schema permits
 zero PurchaseLines structurally; the completion operation is responsible for requiring at least
@@ -124,24 +136,13 @@ The purchase total equals the sum of its already-rounded line totals. Monetary c
 ## Analytics boundaries
 
 - Purchase lines represent actual recorded outlay, not a comparison estimate.
-- A price comparison may use an observation from another time; purchase history must preserve the
-  price actually selected for the purchase.
+- Price observations are time-bound evidence. Any comparison using an older observation must
+  preserve its observation time and must not present it as a guaranteed current price.
 - Manual items remain usable in history even when no SKU exists.
-- Category and SKU analysis can be derived from snapshots and references; future catalog changes
-  must not silently rewrite old purchases.
+- Category and SKU analysis can be derived from snapshots and references; catalog changes must not
+  silently rewrite old purchases.
 - Remaining under budget must not be reported as substitution savings.
-- Historical prices can inform a later suggestion but are not proof of a current price.
-
-### Example: the historical line survives a catalog edit
-
-During a trip, Ana adds one 500 g coffee package at BRL 8.00 per PACKAGE. The cart line stores the
-selected name, package contents, quantity, price basis, and total. At completion, the purchase
-line keeps those values and may keep the SKU reference as an additional link to the catalog.
-
-If the catalog later changes the displayed name or package metadata, the historical snapshot
-still says what Ana recorded at completion. A manual “tomatoes, 2 KG” line follows the same
-history path with no SKU. In both cases, the purchase records the shopper's recorded outlay; it
-does not claim that a payment settled or that the store issued a receipt.
+- A historical price observation is not proof of a current price.
 
 ## What the database guarantees
 
