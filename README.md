@@ -314,13 +314,13 @@ python3 ./scripts/smoke-test.py
 
 ## CI and dependency updates
 
-GitHub Actions runs on pushes and pull requests. It:
+GitHub Actions runs four named jobs on pushes and pull requests, so failures identify the stage:
 
-1. Builds and verifies the application, including integration tests against PostgreSQL.
-2. Validates the Compose configuration.
-3. Builds and starts the complete local stack.
-4. Runs an HTTP smoke test against the live API.
-5. Collects service logs on failure and removes the CI containers and volumes afterward.
+- **Code Quality** checks Java formatting.
+- **Application Tests** runs the test suite, including integration tests against PostgreSQL.
+- **Build Application** builds the executable JAR.
+- **API Smoke Test** validates Compose, starts the complete stack, and exercises the live API over
+  HTTP. It collects service logs on failure and removes the CI containers and volumes afterward.
 
 Renovate proposes updates for Gradle dependencies, the Gradle Wrapper, and GitHub Actions. Updates are reviewed through their proposed changes.
 
