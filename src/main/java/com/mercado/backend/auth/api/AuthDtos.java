@@ -10,6 +10,14 @@ public final class AuthDtos {
 
   @Schema(name = "RegisterRequest", description = "Credentials for creating a user.")
   public record RegisterRequest(
+      @Schema(description = "User's first name.", example = "Ana")
+          @NotBlank
+          @Size(min = 1, max = 50)
+          String firstName,
+      @Schema(description = "User's last name.", example = "García")
+          @NotBlank
+          @Size(min = 1, max = 50)
+          String lastName,      
       @Schema(description = "User email address.", example = "ana@example.com")
           @NotBlank
           @Email

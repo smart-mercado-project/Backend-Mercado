@@ -7,34 +7,44 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.UUID;
-import lombok.AccessLevel;
 import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "users")
 @Getter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Setter
+@NoArgsConstructor
 public class User {
-  @Id private UUID id;
+    @Id
+    private UUID id;
 
-  @Column(nullable = false, unique = true, length = 254)
-  private String email;
+    @Column(nullable = false, unique = true, length = 254)
+    private String email;
 
-  @Column(name = "password_hash", nullable = false, length = 100)
-  private String passwordHash;
+    @Column(name = "password_hash", nullable = false, length = 100)
+    private String passwordHash;
 
-  @Column(name = "created_at", nullable = false, updatable = false)
-  private Instant createdAt;
+    @Column(nullable = false)
+    private String firstName = "";
 
-  public User(String email, String passwordHash) {
-    this.id = UUID.randomUUID();
-    this.email = normalizeEmail(email);
-    this.passwordHash = passwordHash;
-    this.createdAt = Instant.now();
-  }
+    @Column(nullable = false)
+    private String lastName = "";
 
-  public static String normalizeEmail(String email) {
-    return email.trim().toLowerCase(Locale.ROOT);
-  }
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    public User(String firstName, String lastName, String email, String passwordHash) {
+        this.id = UUID.randomUUID();
+        this.email = normalizeEmail(email);
+        this.passwordHash = passwordHash;
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.createdAt = Instant.now();
+    }
+
+    public static String normalizeEmail(String email) {
+        return email.trim().toLowerCase(Locale.ROOT);
+    }
 }
