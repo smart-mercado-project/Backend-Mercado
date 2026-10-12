@@ -1,4 +1,4 @@
-package com.example.backend.user.application;
+package com.mercado.backend.user.application;
 
 import com.mercado.backend.common.application.ResourceConflictException;
 
