@@ -18,7 +18,12 @@ public class HistoryApiMapper {
         Decimals.money(purchase.totalAmount()),
         Decimals.money(purchase.remainingAmount()),
         purchase.lineCount(),
-        purchase.lines() == null ? null : purchase.lines().stream().map(this::toResponse).toList());
+        purchase.lines() == null ? null : purchase.lines().stream().map(this::toResponse).toList(),
+        purchase.shoppingListId(),
+        purchase.shoppingListName(),
+        purchase.checklist() == null
+            ? null
+            : purchase.checklist().stream().map(this::toResponse).toList());
   }
 
   public HistoryDtos.HistoryItemResponse toResponse(ItemHistoryService.HistoryItem item) {
@@ -38,6 +43,8 @@ public class HistoryApiMapper {
 
   private HistoryDtos.LineResponse toResponse(PurchaseView.Line line) {
     return new HistoryDtos.LineResponse(
+        line.id(),
+        line.sessionListItemId(),
         line.skuId(),
         line.name(),
         line.brand(),
@@ -50,6 +57,22 @@ public class HistoryApiMapper {
         Decimals.money(line.lineTotal()),
         line.categoryName(),
         line.categoryPath());
+  }
+
+  private HistoryDtos.ChecklistItemResponse toResponse(PurchaseView.ChecklistItem item) {
+    return new HistoryDtos.ChecklistItemResponse(
+        item.id(),
+        item.sourceListItemId(),
+        item.skuId(),
+        item.name(),
+        item.brand(),
+        item.variant(),
+        quantity(item.packageQuantity(), item.packageUnitCode()),
+        Decimals.quantity(item.plannedQuantity()),
+        item.plannedUnitCode(),
+        item.position(),
+        item.status(),
+        item.purchasedLineIds());
   }
 
   private static HistoryDtos.QuantityResponse quantity(BigDecimal quantity, String unit) {
