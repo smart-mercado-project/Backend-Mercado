@@ -169,6 +169,41 @@ scalar:
       color: #f8d36a;
       background: #3a142c;
     }
+    /* Keep the method beside the operation path and wrap only the path text. */
+    .request-card.dark-mode :has(> .request-method) {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: baseline;
+      min-width: 0;
+    }
+    .request-card.dark-mode .request-method {
+      flex: 0 0 auto;
+    }
+    .request-card.dark-mode .request-method + span {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .request-card.dark-mode .endpoint-label {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .request-card.dark-mode .endpoint-label-path {
+      display: block;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .request-card.dark-mode .request-method + span,
+    .request-card.dark-mode .request-method + span *,
+    .request-card.dark-mode .request-header,
+    .request-card.dark-mode .endpoint-label,
+    .request-card.dark-mode .endpoint-label-path {
+      min-width: 0;
+      max-width: 100%;
+      overflow: visible !important;
+      overflow-wrap: anywhere !important;
+      text-overflow: clip !important;
+      white-space: normal !important;
+    }
 
 info:
   app:
