@@ -17,7 +17,7 @@ public final class AuthDtos {
       @Schema(description = "User's last name.", example = "García")
           @NotBlank
           @Size(min = 1, max = 50)
-          String lastName,      
+          String lastName,
       @Schema(description = "User email address.", example = "ana@example.com")
           @NotBlank
           @Email

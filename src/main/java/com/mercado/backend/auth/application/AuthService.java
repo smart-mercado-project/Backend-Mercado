@@ -73,7 +73,13 @@ public class AuthService {
           "Email already registered",
           "A user already exists for this email.");
     }
-    User user = users.save(new User(command.firstName(), command.lastName(), email, passwordEncoder.encode(command.password())));
+    User user =
+        users.save(
+            new User(
+                command.firstName(),
+                command.lastName(),
+                email,
+                passwordEncoder.encode(command.password())));
     return issueSession(user);
   }
 

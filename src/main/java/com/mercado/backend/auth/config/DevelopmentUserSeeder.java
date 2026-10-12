@@ -29,7 +29,12 @@ public class DevelopmentUserSeeder {
   void createDemoUser() {
     String email = User.normalizeEmail(seedProperties.email());
     if (!users.existsByEmail(email)) {
-      users.save(new User(seedProperties.firstName(), seedProperties.lastName(), email, passwordEncoder.encode(seedProperties.password())));
+      users.save(
+          new User(
+              seedProperties.firstName(),
+              seedProperties.lastName(),
+              email,
+              passwordEncoder.encode(seedProperties.password())));
     }
   }
 }
