@@ -1,8 +1,8 @@
 package com.mercado.backend.user.api;
 
 import com.mercado.backend.common.api.ApiProblemDetail;
-import com.mercado.backend.user.api.UserDtos.UserResponse;
 import com.mercado.backend.user.api.UserDtos.UpdateRequest;
+import com.mercado.backend.user.api.UserDtos.UserResponse;
 import com.mercado.backend.user.application.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -25,13 +25,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
 @Tag(name = "User", description = "User management endpoints")
 public class UserController {
   private final UserService userService;
+  private final UserApiMapper mapper;
 
   @GetMapping("/me")
   @Operation(
@@ -63,7 +63,8 @@ public class UserController {
   @PutMapping("/me")
   @Operation(
       summary = "Update current user profile",
-      description = "Updates the profile data (first name and last name) of the currently authenticated user.",
+      description =
+          "Updates the profile data (first name and last name) of the currently authenticated user.",
       security = @SecurityRequirement(name = "bearerAuth"))
   @ApiResponses({
     @ApiResponse(
@@ -90,15 +91,14 @@ public class UserController {
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
   })
   public ResponseEntity<UserResponse> updateCurrentUser(
-      Authentication authentication,
-      @Valid @RequestBody UpdateRequest request) {
+      Authentication authentication, @Valid @RequestBody UpdateRequest request) {
     Jwt jwt = (Jwt) authentication.getPrincipal();
     String email = jwt.getClaim("email");
-    return issueResponse(userService.updateCurrentUser(email, request), HttpStatus.OK);
+    return issueResponse(
+        userService.updateCurrentUser(email, mapper.toCommand(request)), HttpStatus.OK);
   }
 
-  private ResponseEntity<UserResponse> issueResponse(
-      UserResponse response, HttpStatus status) {
+  private ResponseEntity<UserResponse> issueResponse(UserResponse response, HttpStatus status) {
     return ResponseEntity.status(status)
         .header(HttpHeaders.CACHE_CONTROL, "no-store")
         .header(HttpHeaders.PRAGMA, "no-cache")
