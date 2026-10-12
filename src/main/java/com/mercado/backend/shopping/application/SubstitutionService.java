@@ -1,5 +1,6 @@
 package com.mercado.backend.shopping.application;
 
+import com.mercado.backend.common.application.ResourceConflictException;
 import com.mercado.backend.shopping.model.CartItem;
 import com.mercado.backend.shopping.model.CartItemSubstitution;
 import com.mercado.backend.shopping.model.ShoppingSession;
@@ -22,6 +23,7 @@ public class SubstitutionService {
   private final ShoppingSessionService sessions;
   private final ShoppingSessionViews views;
   private final CartItemService cartItems;
+  private final ChecklistService checklist;
   private final CartItemRepository items;
   private final CartItemSubstitutionRepository substitutions;
   private final CartPricing pricing;
@@ -36,9 +38,21 @@ public class SubstitutionService {
             .findByIdAndShoppingSessionId(sourceItemId, session.getId())
             .filter(CartItem::isActive)
             .orElseThrow(CartItemNotFoundException::new);
+    if (replacement.sessionListItemId() != null
+        && !replacement.sessionListItemId().equals(source.getSessionListItemId())) {
+      throw new ResourceConflictException(
+          "SUBSTITUTION_CHECKLIST_LINK_MISMATCH",
+          "Checklist link mismatch",
+          "A replacement keeps the source cart line's checklist link.");
+    }
     Instant now = Instant.now(clock);
     CartItem replacementItem =
-        items.save(CartItem.create(session.getId(), cartItems.resolve(replacement), now));
+        items.save(
+            CartItem.create(
+                session.getId(),
+                source.getSessionListItemId(),
+                cartItems.resolve(replacement),
+                now));
     source.replace(now);
     substitutions.save(
         CartItemSubstitution.apply(
@@ -66,9 +80,13 @@ public class SubstitutionService {
     if (!substitution.isApplied() || !replacement.isActive()) {
       throw new SubstitutionNotRevertibleException();
     }
+    CartItem source = items.findById(substitution.getSourceCartItemId()).orElseThrow();
+    if (source.getSessionListItemId() != null) {
+      checklist.requireLinkable(sessionId, source.getSessionListItemId());
+    }
     Instant now = Instant.now(clock);
     replacement.remove(now);
-    items.findById(substitution.getSourceCartItemId()).orElseThrow().restore(now);
+    source.restore(now);
     substitution.revert(now);
     return views.assemble(session);
   }

@@ -82,6 +82,10 @@ public abstract class IntegrationTestSupport {
     return Json.of(request(HttpMethod.PATCH, path, body, user, Map.class));
   }
 
+  protected Json put(String path, Object body, TestUser user) {
+    return Json.of(request(HttpMethod.PUT, path, body, user, Map.class));
+  }
+
   /** Sends a raw JSON body, for cases such as explicit nulls that a Map would lose. */
   protected Json patchJson(String path, String json, TestUser user) {
     HttpHeaders headers = new HttpHeaders();

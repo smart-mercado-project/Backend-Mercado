@@ -99,7 +99,7 @@ class CartFlowTest extends IntegrationTestSupport {
 
     Map<String, Object> checklist = item("Leite", "1", "UNIT", "5.00");
     checklist.put("sessionListItemId", UUID.randomUUID().toString());
-    assertThat(post(items, checklist, user).code()).isEqualTo("SHOPPING_LISTS_NOT_SUPPORTED");
+    assertThat(post(items, checklist, user).code()).isEqualTo("CHECKLIST_ITEM_NOT_FOUND");
 
     Map<String, Object> unknownSku = item(null, "1", "UNIT", "5.00");
     unknownSku.put("skuId", UUID.randomUUID().toString());

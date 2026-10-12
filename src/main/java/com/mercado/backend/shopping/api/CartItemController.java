@@ -3,6 +3,7 @@ package com.mercado.backend.shopping.api;
 import static com.mercado.backend.shopping.api.ShoppingSessionController.userId;
 
 import com.mercado.backend.common.api.ApiProblemDetail;
+import com.mercado.backend.common.application.InvalidOperationException;
 import com.mercado.backend.shopping.application.CartItemService;
 import com.mercado.backend.shopping.application.SubstitutionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -72,15 +73,17 @@ public class CartItemController {
             "`INVALID_GTIN` means the barcode is not an accepted GTIN (8, 12, 13, or 14 digits "
                 + "with a valid check digit; restricted store-internal and variable-weight codes "
                 + "are rejected). Other codes: `VALIDATION_FAILED`, `INVALID_CART_ITEM`, `UNKNOWN_UNIT`, "
-                + "`INCOMPATIBLE_UNITS`, or `SHOPPING_LISTS_NOT_SUPPORTED`.",
+                + "`INCOMPATIBLE_UNITS`.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
     @ApiResponse(
         responseCode = "404",
-        description = "`SHOPPING_SESSION_NOT_FOUND` or `SKU_NOT_FOUND`.",
+        description =
+            "`SHOPPING_SESSION_NOT_FOUND`, `CHECKLIST_ITEM_NOT_FOUND`, or `SKU_NOT_FOUND`.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
     @ApiResponse(
         responseCode = "409",
-        description = "`SHOPPING_SESSION_NOT_ACTIVE` or `CATALOG_IDENTITY_MISMATCH`.",
+        description =
+            "`SHOPPING_SESSION_NOT_ACTIVE`, `CHECKLIST_ITEM_SKIPPED`, or `CATALOG_IDENTITY_MISMATCH`.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
   })
   public ShoppingDtos.SessionResponse add(
@@ -102,6 +105,26 @@ public class CartItemController {
       @Valid @RequestBody ShoppingDtos.UpdateCartItemRequest request) {
     return mapper.toResponse(
         cartItems.update(userId(jwt), sessionId, itemId, mapper.toCommand(request)));
+  }
+
+  @PatchMapping("/cart-items/{itemId}/checklist-link")
+  @Operation(
+      summary = "Update a cart item's checklist link",
+      description =
+          "Set `sessionListItemId` to an entry in this session's checklist, or send `null` to unlink it. Linking does not change the checklist's manually managed status.")
+  public ShoppingDtos.SessionResponse link(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID sessionId,
+      @PathVariable UUID itemId,
+      @RequestBody ShoppingDtos.ChecklistLinkRequest request) {
+    if (!request.isPresent()) {
+      throw new InvalidOperationException(
+          "INVALID_CHECKLIST_LINK",
+          "Invalid checklist link",
+          "Send sessionListItemId, using null to unlink.");
+    }
+    return mapper.toResponse(
+        cartItems.link(userId(jwt), sessionId, itemId, request.getSessionListItemId()));
   }
 
   @DeleteMapping("/cart-items/{itemId}")

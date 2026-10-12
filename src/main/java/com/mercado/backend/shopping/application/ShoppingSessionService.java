@@ -1,7 +1,11 @@
 package com.mercado.backend.shopping.application;
 
+import com.mercado.backend.planning.application.ShoppingListService;
+import com.mercado.backend.planning.model.ShoppingList;
+import com.mercado.backend.shopping.model.SessionListItem;
 import com.mercado.backend.shopping.model.ShoppingSession;
 import com.mercado.backend.shopping.model.ShoppingSessionStatus;
+import com.mercado.backend.shopping.repository.SessionListItemRepository;
 import com.mercado.backend.shopping.repository.ShoppingSessionRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -16,23 +20,37 @@ import org.springframework.transaction.annotation.Transactional;
 public class ShoppingSessionService {
   private final ShoppingSessionRepository sessions;
   private final ShoppingSessionViews views;
+  private final ShoppingListService lists;
+  private final SessionListItemRepository checklist;
   private final Clock clock;
 
   @Transactional
   public ShoppingSessionView start(UUID userId, ShoppingCommands.StartShoppingSession command) {
-    if (command.shoppingListId() != null) {
-      throw new ShoppingListsNotSupportedException();
-    }
     if (sessions.findFirstByUserIdAndStatus(userId, ShoppingSessionStatus.ACTIVE).isPresent()) {
       throw new ActiveShoppingSessionExistsException();
     }
+    ShoppingList list =
+        command.shoppingListId() == null ? null : lists.lock(userId, command.shoppingListId());
+    Instant now = Instant.now(clock);
     ShoppingSession session =
-        ShoppingSession.start(userId, command.budgetAmount(), Instant.now(clock));
+        ShoppingSession.start(
+            userId,
+            command.budgetAmount(),
+            list == null ? null : list.getId(),
+            list == null ? null : list.getName(),
+            now);
     try {
       sessions.saveAndFlush(session);
     } catch (DataIntegrityViolationException concurrentStart) {
       // The partial unique index allows one ACTIVE session per user.
       throw new ActiveShoppingSessionExistsException();
+    }
+    if (list != null) {
+      checklist.saveAll(
+          lists.sourceItems(list.getId()).stream()
+              .map(item -> SessionListItem.copy(session.getId(), item, now))
+              .toList());
+      list.used(now);
     }
     return views.assemble(session);
   }

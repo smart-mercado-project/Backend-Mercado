@@ -30,7 +30,7 @@ public final class ShoppingDtos {
           @DecimalMin("0.00")
           @Digits(integer = 12, fraction = 2)
           BigDecimal budgetAmount,
-      @Schema(description = "Reserved. Starting from a shopping list is not supported yet.")
+      @Schema(description = "Optional private list copied into the session checklist.")
           UUID shoppingListId) {}
 
   /** Tracks whether {@code budgetAmount} was sent, so null can mean "remove the budget". */
@@ -97,7 +97,7 @@ public final class ShoppingDtos {
               example = "7891000100103")
           @Size(max = 14)
           String barcode,
-      @Schema(description = "Reserved for checklist links; not supported yet.")
+      @Schema(description = "Optional entry of this session's checklist, selected manually.")
           UUID sessionListItemId,
       @Schema(
               description =
@@ -156,15 +156,41 @@ public final class ShoppingDtos {
   @Schema(name = "SubstituteCartItemRequest")
   public record SubstituteRequest(@NotNull @Valid AddCartItemRequest replacement) {}
 
+  public record ChecklistStatusRequest(@NotNull String status) {}
+
+  @Schema(description = "Send sessionListItemId explicitly; null removes the link.")
+  public static final class ChecklistLinkRequest {
+    private UUID sessionListItemId;
+    private boolean present;
+
+    public UUID getSessionListItemId() {
+      return sessionListItemId;
+    }
+
+    @JsonSetter("sessionListItemId")
+    public void setSessionListItemId(UUID sessionListItemId) {
+      this.sessionListItemId = sessionListItemId;
+      this.present = true;
+    }
+
+    @JsonIgnore
+    public boolean isPresent() {
+      return present;
+    }
+  }
+
   @Schema(name = "ShoppingSession")
   public record SessionResponse(
       UUID id,
       @Schema(example = "ACTIVE") String status,
       @Schema(example = "BRL") String currency,
       @Schema(example = "200.50") String budgetAmount,
+      UUID shoppingListId,
+      String shoppingListName,
       Instant startedAt,
       Instant completedAt,
       List<CartItemResponse> items,
+      List<ChecklistItemResponse> checklist,
       List<SubstitutionResponse> substitutions,
       SummaryResponse summary) {}
 
@@ -184,6 +210,7 @@ public final class ShoppingDtos {
   public record CartItemResponse(
       UUID id,
       UUID skuId,
+      UUID sessionListItemId,
       @Schema(example = "Leite Condensado Integral moça") String name,
       @Schema(example = "Nestlé") String brand,
       String variant,
@@ -201,6 +228,20 @@ public final class ShoppingDtos {
           Boolean contributedByShoppers,
       Instant addedAt,
       Instant updatedAt) {}
+
+  public record ChecklistItemResponse(
+      UUID id,
+      UUID sourceListItemId,
+      UUID skuId,
+      String name,
+      String brand,
+      String variant,
+      QuantityResponse packageContent,
+      String plannedQuantity,
+      String plannedUnit,
+      int position,
+      String status,
+      List<UUID> activeCartItemIds) {}
 
   @Schema(name = "CartQuantity")
   public record QuantityResponse(

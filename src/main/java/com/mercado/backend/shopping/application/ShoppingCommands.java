@@ -7,7 +7,7 @@ import java.util.UUID;
 public final class ShoppingCommands {
   private ShoppingCommands() {}
 
-  /** {@code shoppingListId} is reserved for starting from a list, which is not supported yet. */
+  /** Optionally starts from a private saved list; its contents are copied into the trip. */
   public record StartShoppingSession(BigDecimal budgetAmount, UUID shoppingListId) {}
 
   /** {@code budgetPresent} distinguishes "remove the budget" (null) from "leave it unchanged". */
