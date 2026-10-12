@@ -61,6 +61,7 @@ context; it is not itself a shopping trip.
 | created_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the list was created. |
 | updated_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the list was last changed. |
 | last_used_at | TIMESTAMP(6) WITH TIME ZONE<br>optional | Optional time the list last seeded a shopping session. |
+| deleted_at | TIMESTAMP(6) WITH TIME ZONE<br>optional | Soft deletion marker; deleted lists are hidden and cannot seed new sessions. |
 
 The pair id/user_id is unique so a session can reference only a list owned by the same user.
 `last_used_at` records the most recent time the list seeded a shopping session.
@@ -80,6 +81,7 @@ generic name until the shopper chooses a presentation.
 | name_snapshot | VARCHAR(200)<br>required | Required name retained even when an SKU is linked. |
 | brand_snapshot | VARCHAR(120)<br>optional | Optional brand as understood when planned. |
 | variant_snapshot | VARCHAR(160)<br>optional | Optional variant as understood when planned. |
+| package_quantity_snapshot / package_unit_id_snapshot | NUMERIC(18, 6) / UUID<br>optional pair | Package presentation copied from an associated SKU. |
 | planned_quantity | NUMERIC(18, 6)<br>optional | Optional desired quantity. |
 | planned_unit_id | UUID<br>optional<br>FK → measurement_units.id / delete RESTRICT | Unit for planned_quantity; both are present or both absent. |
 | position_index | INTEGER<br>required<br>default 0 | User-visible order within the list. |
@@ -109,6 +111,7 @@ budget, optional list, and optional store describe this trip, not a recurring pr
 | budget_amount | NUMERIC(14, 2)<br>optional | Optional ceiling for this trip; it may be exceeded. |
 | currency | VARCHAR(3)<br>required<br>default 'BRL' | Currency for the budget, initially BRL. |
 | shopping_list_id | UUID<br>optional<br>FK → shopping_lists.id / delete RESTRICT | Optional source list; it must belong to the same user. |
+| shopping_list_name_snapshot | VARCHAR(160)<br>optional | Source list name when the trip began; unaffected by later renames. |
 | store_id | UUID<br>optional<br>FK → stores.id / delete RESTRICT | Optional store context. |
 | started_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the trip began. |
 | completed_at | TIMESTAMP(6) WITH TIME ZONE<br>optional | Time of completion when status is COMPLETED. |
@@ -144,6 +147,9 @@ source used to display the plan; the optional source-list reference exists only 
 | shopping_session_id | UUID<br>required<br>FK → shopping_sessions.id / delete RESTRICT | Session to which the checklist item belongs. |
 | shopping_list_item_id | UUID<br>optional<br>FK → shopping_list_items.id / delete SET NULL | Optional source item from the reusable list. |
 | name_snapshot | VARCHAR(200)<br>required | Name as it appeared when the session was created. |
+| sku_id_snapshot / brand_snapshot / variant_snapshot | UUID / VARCHAR(120) / VARCHAR(160)<br>optional | Catalog and descriptive identity copied at trip start. |
+| package_quantity_snapshot / package_unit_id_snapshot | NUMERIC(18, 6) / UUID<br>optional pair | Package presentation copied at trip start. |
+| position_index_snapshot | INTEGER<br>required | Display order at trip start. |
 | planned_quantity_snapshot | NUMERIC(18, 6)<br>optional | Optional planned quantity copied into the session. |
 | planned_unit_id_snapshot | UUID<br>optional<br>FK → measurement_units.id / delete RESTRICT | Unit for the copied quantity; paired with it. |
 | checklist_status | VARCHAR(16)<br>required<br>default 'PENDING' | PENDING, CHECKED, or SKIPPED. |
@@ -152,8 +158,8 @@ source used to display the plan; the optional source-list reference exists only 
 ### Checklist status is not fulfillment
 
 `checklist_status` records a user's manual action (`PENDING`, `CHECKED`, or `SKIPPED`); it is
-distinct from quantitative fulfillment. Fulfillment is derived from linked active cart quantities
-and compatible units, rather than stored as checklist state.
+distinct from quantitative fulfillment. The API exposes linked active cart lines separately;
+quantitative fulfillment is a comparison concern and is not stored as checklist state.
 
 Database triggers reject SKIPPED while an item has a linked ACTIVE CartItem and reject an ACTIVE
 cart line linked to a SKIPPED item. These stored-state guards keep checklist and cart state

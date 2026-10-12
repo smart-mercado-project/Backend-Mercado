@@ -88,6 +88,7 @@ cart line, but both its source cart link and its catalog SKU are optional to pre
 | id | UUID<br>required<br>PK | UUID identifying the purchase line. |
 | purchase_id | UUID<br>required<br>FK → purchases.id / delete RESTRICT | Purchase that contains the line. |
 | source_cart_item_id | UUID<br>optional<br>FK → cart_items.id / delete RESTRICT | Optional cart line from which the history was copied. |
+| session_list_item_id | UUID<br>optional<br>FK → session_list_items.id / delete RESTRICT | Optional planned checklist entry linked to the source cart line at completion. |
 | sku_id | UUID<br>optional<br>FK → skus.id / delete RESTRICT | Optional recognized catalog presentation. |
 | name_snapshot | VARCHAR(200)<br>required | Required name as recorded at purchase time. |
 | brand_snapshot | VARCHAR(120)<br>optional | Optional brand as recorded at purchase time. |
@@ -114,6 +115,9 @@ cart line, but both its source cart link and its catalog SKU are optional to pre
 - source_cart_item_id is optional because not every historical line must originate from a
   catalog-resolved cart row.
 - A source cart line may appear at most once in a given purchase.
+- The final checklist remains on the completed source session. The purchase detail joins its
+  immutable checklist snapshot to purchase lines by `session_list_item_id`; the user's later
+  edits or soft deletion of the reusable list do not change this purchase view.
 - Quantity, price basis, and package content must obey their quantity/unit pairing and positivity
   rules.
 - A historical correction must be explicit and auditable; do not silently edit a confirmed line.
