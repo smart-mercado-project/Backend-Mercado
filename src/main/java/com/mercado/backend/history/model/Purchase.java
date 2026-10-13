@@ -41,4 +41,29 @@ public class Purchase {
 
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
+
+  /** Records a completed trip. The totals are historical values, not live aggregates. */
+  public static Purchase complete(
+      UUID userId,
+      UUID sourceSessionId,
+      UUID storeId,
+      String currency,
+      BigDecimal budgetAmount,
+      BigDecimal totalAmount,
+      Instant completedAt) {
+    if (totalAmount.signum() < 0) {
+      throw new IllegalArgumentException("total cannot be negative");
+    }
+    Purchase purchase = new Purchase();
+    purchase.id = UUID.randomUUID();
+    purchase.userId = userId;
+    purchase.sourceSessionId = sourceSessionId;
+    purchase.storeId = storeId;
+    purchase.currency = currency;
+    purchase.budgetAmount = budgetAmount;
+    purchase.totalAmount = totalAmount;
+    purchase.completedAt = completedAt;
+    purchase.createdAt = completedAt;
+    return purchase;
+  }
 }

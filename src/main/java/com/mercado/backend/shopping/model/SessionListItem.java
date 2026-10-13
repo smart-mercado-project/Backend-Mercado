@@ -29,6 +29,24 @@ public class SessionListItem {
   @Column(name = "name_snapshot", nullable = false, length = 200)
   private String nameSnapshot;
 
+  @Column(name = "sku_id_snapshot")
+  private UUID skuIdSnapshot;
+
+  @Column(name = "brand_snapshot", length = 120)
+  private String brandSnapshot;
+
+  @Column(name = "variant_snapshot", length = 160)
+  private String variantSnapshot;
+
+  @Column(name = "package_quantity_snapshot", precision = 18, scale = 6)
+  private BigDecimal packageQuantitySnapshot;
+
+  @Column(name = "package_unit_id_snapshot")
+  private UUID packageUnitIdSnapshot;
+
+  @Column(name = "position_index_snapshot", nullable = false)
+  private int positionIndexSnapshot;
+
   @Column(name = "planned_quantity_snapshot", precision = 18, scale = 6)
   private BigDecimal plannedQuantitySnapshot;
 
@@ -41,4 +59,28 @@ public class SessionListItem {
 
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
+
+  public static SessionListItem copy(
+      UUID sessionId, com.mercado.backend.planning.model.ShoppingListItem source, Instant now) {
+    SessionListItem item = new SessionListItem();
+    item.id = UUID.randomUUID();
+    item.shoppingSessionId = sessionId;
+    item.shoppingListItemId = source.getId();
+    item.skuIdSnapshot = source.getSkuId();
+    item.nameSnapshot = source.getNameSnapshot();
+    item.brandSnapshot = source.getBrandSnapshot();
+    item.variantSnapshot = source.getVariantSnapshot();
+    item.packageQuantitySnapshot = source.getPackageQuantitySnapshot();
+    item.packageUnitIdSnapshot = source.getPackageUnitIdSnapshot();
+    item.plannedQuantitySnapshot = source.getPlannedQuantity();
+    item.plannedUnitIdSnapshot = source.getPlannedUnitId();
+    item.positionIndexSnapshot = source.getPositionIndex();
+    item.checklistStatus = ChecklistStatus.PENDING;
+    item.createdAt = now;
+    return item;
+  }
+
+  public void status(ChecklistStatus status) {
+    this.checklistStatus = status;
+  }
 }

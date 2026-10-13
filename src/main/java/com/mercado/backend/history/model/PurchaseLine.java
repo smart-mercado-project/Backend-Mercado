@@ -1,5 +1,6 @@
 package com.mercado.backend.history.model;
 
+import com.mercado.backend.shopping.model.CartItem;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -22,6 +23,9 @@ public class PurchaseLine {
 
   @Column(name = "source_cart_item_id")
   private UUID sourceCartItemId;
+
+  @Column(name = "session_list_item_id")
+  private UUID sessionListItemId;
 
   @Column(name = "sku_id")
   private UUID skuId;
@@ -67,4 +71,35 @@ public class PurchaseLine {
 
   @Column(name = "line_total_amount", nullable = false, precision = 14, scale = 2)
   private BigDecimal lineTotalAmount;
+
+  /** Snapshots one active cart line, with the category it had at completion. */
+  public static PurchaseLine fromCartItem(
+      UUID purchaseId,
+      CartItem item,
+      BigDecimal lineTotal,
+      UUID categoryId,
+      String categoryName,
+      String categoryPath) {
+    PurchaseLine line = new PurchaseLine();
+    line.id = UUID.randomUUID();
+    line.purchaseId = purchaseId;
+    line.sourceCartItemId = item.getId();
+    line.sessionListItemId = item.getSessionListItemId();
+    line.skuId = item.getSkuId();
+    line.nameSnapshot = item.getNameSnapshot();
+    line.brandSnapshot = item.getBrandSnapshot();
+    line.variantSnapshot = item.getVariantSnapshot();
+    line.categoryIdSnapshot = categoryId;
+    line.categoryNameSnapshot = categoryName;
+    line.categoryPathSnapshot = categoryPath;
+    line.packageQuantitySnapshot = item.getPackageQuantitySnapshot();
+    line.packageUnitIdSnapshot = item.getPackageUnitIdSnapshot();
+    line.quantity = item.getQuantity();
+    line.quantityUnitId = item.getQuantityUnitId();
+    line.priceAmount = item.getPriceAmount();
+    line.priceBasisQuantity = item.getPriceBasisQuantity();
+    line.priceBasisUnitId = item.getPriceBasisUnitId();
+    line.lineTotalAmount = lineTotal;
+    return line;
+  }
 }

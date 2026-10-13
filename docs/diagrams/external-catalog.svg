@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="780"
+ viewBox="0 0 1360 780" role="img" aria-labelledby="title desc">
+<title id="title">External catalog sources and lookups</title>
+<desc id="desc">A GTIN (Global Trade Item Number) is a trade-item identifier commonly encoded in a retail barcode. Provider sources may supply catalog presentations (SKUs) and keep the latest lookup result per source and GTIN.</desc>
+<defs>
+  <marker id="arrow" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5"
+    orient="auto" markerUnits="strokeWidth"><path d="M0 0 L9 4.5 L0 9 Z" fill="#91a4ba"/></marker>
+  <marker id="arrow-teal" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5"
+    orient="auto" markerUnits="strokeWidth"><path d="M0 0 L9 4.5 L0 9 Z" fill="#72dfca"/></marker>
+</defs>
+<rect width="1360" height="780" fill="#101720"/>
+<text x="44" y="48" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="27" font-weight="750" fill="#f3f5f8">External catalog sources and lookups</text>
+<text x="44" y="78" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">External catalog data supports identification · Mercadô keeps its own product and catalog identity</text>
+<rect x="50" y="145" width="1250" height="220" rx="20" fill="#172332" stroke="#71869d" stroke-width="1.5"/>
+<text x="72" y="175" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#c5d0dc">CATALOG REGISTRATION</text>
+<text x="72" y="207" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" font-weight="650" fill="#f3f5f8">Provider attribution</text>
+<rect x="100" y="220" width="330" height="110" rx="16" fill="#1b2735" stroke="#bac7d6" stroke-width="2"/>
+<path d="M116 220 H414 Q430 220 430 236 V272 H100 V236 Q100 220 116 220 Z" fill="#263443"/>
+<text x="116" y="250" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#f3f5f8">external_catalog_sources</text>
+<text x="118" y="297" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Provider identity and attribution terms</text>
+<rect x="835" y="220" width="360" height="110" rx="16" fill="#1b2735" stroke="#8cc3ff" stroke-width="2"/>
+<path d="M851 220 H1179 Q1195 220 1195 236 V272 H835 V236 Q835 220 851 220 Z" fill="#1d3552"/>
+<text x="851" y="250" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#f3f5f8">skus</text>
+<text x="853" y="297" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">A presentation may retain its source</text>
+<path d="M430 275 L835 275" fill="none" stroke="#91a4ba" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="501.4" y="237" width="247.2" height="30" rx="15" fill="#101720" stroke="#71869d" stroke-width="1.2"/><text x="625" y="257" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="650" fill="#bac7d6">one source · many presentations</text>
+<rect x="50" y="405" width="1250" height="235" rx="20" fill="#172332" stroke="#71869d" stroke-width="1.5"/>
+<text x="72" y="435" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#c5d0dc">LOOKUP EVIDENCE</text>
+<text x="72" y="467" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" font-weight="650" fill="#f3f5f8">Latest response for one GTIN (barcode identifier)</text>
+<rect x="100" y="485" width="330" height="110" rx="16" fill="#1b2735" stroke="#bac7d6" stroke-width="2"/>
+<path d="M116 485 H414 Q430 485 430 501 V537 H100 V501 Q100 485 116 485 Z" fill="#263443"/>
+<text x="116" y="515" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#f3f5f8">external_catalog_sources</text>
+<text x="118" y="562" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">One configured provider</text>
+<rect x="500" y="485" width="335" height="110" rx="16" fill="#1b2735" stroke="#ffd17a" stroke-width="2"/>
+<path d="M516 485 H819 Q835 485 835 501 V537 H500 V501 Q500 485 516 485 Z" fill="#4a3517"/>
+<text x="516" y="515" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="700" fill="#f3f5f8">external_catalog_lookups</text>
+<text x="518" y="562" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">One source + GTIN</text>
+<text x="518" y="585" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Stores the latest answer</text>
+<rect x="930" y="485" width="310" height="110" rx="16" fill="#1b2735" stroke="#8cc3ff" stroke-width="2"/>
+<path d="M946 485 H1224 Q1240 485 1240 501 V537 H930 V501 Q930 485 946 485 Z" fill="#1d3552"/>
+<text x="946" y="515" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="700" fill="#f3f5f8">skus</text>
+<text x="948" y="562" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Catalog presentation from a</text>
+<text x="948" y="585" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">FOUND answer (optional)</text>
+<path d="M430 540 L500 540" fill="none" stroke="#91a4ba" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="409.8" y="502" width="110.4" height="30" rx="15" fill="#101720" stroke="#71869d" stroke-width="1.2"/><text x="465" y="522" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="650" fill="#bac7d6">0..N lookups</text>
+<path d="M835 540 L930 540" fill="none" stroke="#91a4ba" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="830.4" y="502" width="103.2" height="30" rx="15" fill="#101720" stroke="#71869d" stroke-width="1.2"/><text x="882" y="522" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="650" fill="#8cc3ff">0..1 result</text>
+<rect x="50" y="680" width="1250" height="76" rx="14" fill="#263443" stroke="#bac7d6" stroke-width="1.3"/>
+<text x="66" y="707" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#bac7d6">Integration boundary</text>
+<text x="66" y="732" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">Provider calls are made through an adapter; lookup evidence can be mapped again without repeating the external request.</text>
+</svg>

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1150" height="970"
+ viewBox="0 0 1150 970" role="img" aria-labelledby="title desc">
+<title id="title">Shopping session read</title>
+<desc id="desc">The response is assembled from active cart-line snapshots, current catalog attribution, references, and calculated values.</desc>
+<defs>
+  <marker id="arrow" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5"
+    orient="auto" markerUnits="strokeWidth"><path d="M0 0 L9 4.5 L0 9 Z" fill="#91a4ba"/></marker>
+  <marker id="arrow-teal" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5"
+    orient="auto" markerUnits="strokeWidth"><path d="M0 0 L9 4.5 L0 9 Z" fill="#72dfca"/></marker>
+</defs>
+<rect width="1150" height="970" fill="#101720"/>
+<text x="44" y="48" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="27" font-weight="750" fill="#f3f5f8">Shopping session read</text>
+<text x="44" y="78" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Read-time response · snapshots and calculated fields have different sources</text>
+<circle cx="102" cy="172" r="17" fill="#c6adff"/>
+<text x="102" y="178" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="750" fill="#101720">1</text>
+<rect x="128" y="145" width="952" height="110" rx="16" fill="#1b2735" stroke="#c6adff" stroke-width="2"/>
+<path d="M144 145 H1064 Q1080 145 1080 161 V197 H128 V161 Q128 145 144 145 Z" fill="#322952"/>
+<text x="144" y="175" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#f3f5f8">Receive an authenticated read</text>
+<text x="146" y="222" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">GET /api/shopping-sessions/active or GET /api/shopping-sessions/{sessionId}.</text>
+<text x="146" y="245" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">The backend identifies the user and verifies session ownership.</text>
+<path d="M580 255 L580 282" fill="none" stroke="#bac7d6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<circle cx="102" cy="309" r="17" fill="#72dfca"/>
+<text x="102" y="315" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="750" fill="#101720">2</text>
+<rect x="128" y="282" width="952" height="110" rx="16" fill="#1b2735" stroke="#72dfca" stroke-width="2"/>
+<path d="M144 282 H1064 Q1080 282 1080 298 V334 H128 V298 Q128 282 144 282 Z" fill="#173c3a"/>
+<text x="144" y="312" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#f3f5f8">Load visible cart lines</text>
+<text x="146" y="359" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">Query ACTIVE cart_items ordered by added_at and id.</text>
+<text x="146" y="382" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">Removed or replaced lines are excluded from active totals.</text>
+<path d="M580 392 L580 419" fill="none" stroke="#bac7d6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<circle cx="102" cy="446" r="17" fill="#8cc3ff"/>
+<text x="102" y="452" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="750" fill="#101720">3</text>
+<rect x="128" y="419" width="952" height="110" rx="16" fill="#1b2735" stroke="#8cc3ff" stroke-width="2"/>
+<path d="M144 419 H1064 Q1080 419 1080 435 V471 H128 V435 Q128 419 144 419 Z" fill="#1d3552"/>
+<text x="144" y="449" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#f3f5f8">Resolve current references</text>
+<text x="146" y="496" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">For a non-null sku_id, read current catalog attribution; resolve unit codes and applied substitutions.</text>
+<path d="M580 529 L580 556" fill="none" stroke="#bac7d6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<circle cx="102" cy="583" r="17" fill="#ffd17a"/>
+<text x="102" y="589" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="750" fill="#101720">4</text>
+<rect x="128" y="556" width="952" height="125" rx="16" fill="#1b2735" stroke="#ffd17a" stroke-width="2"/>
+<path d="M144 556 H1064 Q1080 556 1080 572 V608 H128 V572 Q128 556 144 556 Z" fill="#4a3517"/>
+<text x="144" y="586" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#f3f5f8">Calculate response fields</text>
+<text x="146" y="633" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">Per line: lineTotal and comparablePrice. Per session: total, remaining budget, budget percentage, and over-budget status.</text>
+<text x="146" y="656" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">These values are calculated during the read.</text>
+<path d="M580 681 L580 708" fill="none" stroke="#bac7d6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<circle cx="102" cy="735" r="17" fill="#72dfca"/>
+<text x="102" y="741" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="750" fill="#101720">5</text>
+<rect x="128" y="708" width="952" height="100" rx="16" fill="#1b2735" stroke="#72dfca" stroke-width="2"/>
+<path d="M144 708 H1064 Q1080 708 1080 724 V760 H128 V724 Q128 708 144 708 Z" fill="#173c3a"/>
+<text x="144" y="738" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#f3f5f8">Build the DTO and return 200</text>
+<text x="146" y="785" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">Line snapshots come from the cart; source/contributedByShoppers come from the current catalog.</text>
+<rect x="80" y="850" width="1000" height="76" rx="14" fill="#263443" stroke="#bac7d6" stroke-width="1.3"/>
+<text x="96" y="877" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#bac7d6">Read result</text>
+<text x="96" y="902" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">Line-level calculated values use cart snapshots; the session total aggregates active line outlay.</text>
+</svg>

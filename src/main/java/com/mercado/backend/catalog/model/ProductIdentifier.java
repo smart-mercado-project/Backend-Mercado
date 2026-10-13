@@ -7,6 +7,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -34,4 +35,20 @@ public class ProductIdentifier {
 
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
+
+  public static ProductIdentifier of(UUID skuId, Gtin gtin, Instant now) {
+    ProductIdentifier identifier = new ProductIdentifier();
+    identifier.id = UUID.randomUUID();
+    identifier.skuId = skuId;
+    identifier.type = gtin.type();
+    identifier.value = gtin.value();
+    identifier.normalizedValue = gtin.normalized();
+    identifier.createdAt = now;
+    return identifier;
+  }
+
+  /** Reassigns an unverified legacy code after a catalog source supplies the presentation. */
+  public void reassignTo(UUID skuId) {
+    this.skuId = Objects.requireNonNull(skuId, "skuId is required");
+  }
 }

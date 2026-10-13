@@ -9,6 +9,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -76,4 +77,95 @@ public class CartItem {
   @Version
   @Column(nullable = false)
   private long version;
+
+  public static CartItem create(
+      UUID shoppingSessionId, UUID sessionListItemId, CartItemDetails details, Instant now) {
+    CartItem item = new CartItem();
+    item.id = UUID.randomUUID();
+    item.shoppingSessionId = Objects.requireNonNull(shoppingSessionId, "session is required");
+    item.sessionListItemId = sessionListItemId;
+    item.status = CartItemStatus.ACTIVE;
+    item.addedAt = now;
+    item.apply(details, now);
+    return item;
+  }
+
+  public boolean isActive() {
+    return status == CartItemStatus.ACTIVE;
+  }
+
+  public boolean isRemoved() {
+    return status == CartItemStatus.REMOVED;
+  }
+
+  public CartItemDetails details() {
+    return new CartItemDetails(
+        skuId,
+        nameSnapshot,
+        brandSnapshot,
+        variantSnapshot,
+        packageQuantitySnapshot,
+        packageUnitIdSnapshot,
+        quantity,
+        quantityUnitId,
+        priceAmount,
+        priceBasisUnitId);
+  }
+
+  public void update(CartItemDetails details, Instant now) {
+    requireActive();
+    if (!Objects.equals(details.skuId(), skuId)) {
+      throw new IllegalArgumentException("The catalog SKU of a cart item cannot change");
+    }
+    apply(details, now);
+  }
+
+  public void link(UUID sessionListItemId, Instant now) {
+    requireActive();
+    this.sessionListItemId = sessionListItemId;
+    this.updatedAt = now;
+  }
+
+  public void remove(Instant now) {
+    requireActive();
+    status = CartItemStatus.REMOVED;
+    updatedAt = now;
+  }
+
+  /** Marks this line as replaced by a substitution. */
+  public void replace(Instant now) {
+    requireActive();
+    status = CartItemStatus.REPLACED;
+    updatedAt = now;
+  }
+
+  /** Restores a replaced line when its substitution is reverted. */
+  public void restore(Instant now) {
+    if (status != CartItemStatus.REPLACED) {
+      throw new IllegalStateException("Only a replaced cart item can be restored");
+    }
+    status = CartItemStatus.ACTIVE;
+    updatedAt = now;
+  }
+
+  private void apply(CartItemDetails details, Instant now) {
+    skuId = details.skuId();
+    nameSnapshot = details.name();
+    brandSnapshot = details.brand();
+    variantSnapshot = details.variant();
+    packageQuantitySnapshot = details.packageQuantity();
+    packageUnitIdSnapshot = details.packageUnitId();
+    quantity = details.quantity();
+    quantityUnitId = details.quantityUnitId();
+    priceAmount = details.priceAmount();
+    priceBasisQuantity = BigDecimal.ONE;
+    priceBasisUnitId = details.priceUnitId();
+    updatedAt = now;
+  }
+
+  private void requireActive() {
+    if (!isActive()) {
+      throw new IllegalStateException("Cart item " + id + " is " + status);
+    }
+  }
 }

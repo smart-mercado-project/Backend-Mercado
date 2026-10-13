@@ -31,4 +31,22 @@ public class Product {
 
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt;
+
+  public static Product create(String name, String brand, UUID categoryId, Instant now) {
+    Product product = new Product();
+    product.id = UUID.randomUUID();
+    product.createdAt = now;
+    product.describe(name, brand, categoryId, now);
+    return product;
+  }
+
+  public void describe(String name, String brand, UUID categoryId, Instant now) {
+    if (name == null || name.isBlank() || name.length() > 200) {
+      throw new IllegalArgumentException("product name is required and has at most 200 characters");
+    }
+    this.name = name;
+    this.brand = brand;
+    this.categoryId = categoryId;
+    this.updatedAt = now;
+  }
 }
