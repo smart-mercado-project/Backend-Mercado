@@ -2,15 +2,18 @@ package com.mercado.backend.auth.application;
 
 import com.mercado.backend.auth.config.RefreshTokenProperties;
 import com.mercado.backend.auth.model.AuthSession;
+import com.mercado.backend.auth.model.PasswordResetToken;
 import com.mercado.backend.auth.model.RefreshToken;
 import com.mercado.backend.auth.model.User;
 import com.mercado.backend.auth.repository.AuthSessionRepository;
+import com.mercado.backend.auth.repository.PasswordResetTokenRepository;
 import com.mercado.backend.auth.repository.RefreshTokenRepository;
 import com.mercado.backend.auth.repository.UserRepository;
 import com.mercado.backend.common.application.InvalidCredentialsException;
 import com.mercado.backend.common.application.InvalidOperationException;
 import com.mercado.backend.common.application.ResourceConflictException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,12 +29,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthService {
   private static final int MAX_BCRYPT_PASSWORD_BYTES = 72;
+  private static final Duration RESET_TOKEN_TTL = Duration.ofMinutes(30);
 
   private final UserRepository users;
   private final PasswordEncoder passwordEncoder;
   private final JwtEncoder jwtEncoder;
   private final AuthSessionRepository sessions;
   private final RefreshTokenRepository refreshTokens;
+  private final PasswordResetTokenRepository passwordResetTokens;
+  private final MailProvider mailProvider;
   private final RefreshTokenProperties refreshTokenProperties;
   private final String issuer;
   private final String audience;
@@ -43,6 +49,8 @@ public class AuthService {
       JwtEncoder jwtEncoder,
       AuthSessionRepository sessions,
       RefreshTokenRepository refreshTokens,
+      PasswordResetTokenRepository passwordResetTokens,
+      MailProvider mailProvider,
       RefreshTokenProperties refreshTokenProperties,
       @Value("${app.security.jwt.issuer}") String issuer,
       @Value("${app.security.jwt.audience}") String audience,
@@ -52,6 +60,8 @@ public class AuthService {
     this.jwtEncoder = jwtEncoder;
     this.sessions = sessions;
     this.refreshTokens = refreshTokens;
+    this.passwordResetTokens = passwordResetTokens;
+    this.mailProvider = mailProvider;
     this.refreshTokenProperties = refreshTokenProperties;
     this.issuer = issuer;
     this.audience = audience;
@@ -169,6 +179,63 @@ public class AuthService {
             .encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
             .getTokenValue();
     return token;
+  }
+
+  @Transactional
+  public void forgotPassword(ForgotPasswordCommand command) {
+    if (command.email() == null || command.email().isBlank()) {
+      return;
+    }
+    String email = User.normalizeEmail(command.email());
+    users
+        .findByEmail(email)
+        .ifPresent(
+            user -> {
+              Instant now = Instant.now();
+              Instant expiresAt = now.plus(RESET_TOKEN_TTL);
+              String rawToken = RefreshTokenSecrets.generate();
+              String tokenHash = RefreshTokenSecrets.hash(rawToken);
+
+              passwordResetTokens.save(new PasswordResetToken(user, tokenHash, now, expiresAt));
+              mailProvider.sendPasswordResetEmail(user.getEmail(), rawToken);
+            });
+  }
+
+  @Transactional
+  public void resetPassword(ResetPasswordCommand command) {
+    if (passwordBytes(command.newPassword()) > MAX_BCRYPT_PASSWORD_BYTES) {
+      throw new InvalidOperationException(
+          "PASSWORD_TOO_LONG",
+          "Invalid password",
+          "Password must be at most 72 bytes when encoded as UTF-8.");
+    }
+
+    String tokenHash = RefreshTokenSecrets.hash(command.token());
+    PasswordResetToken resetToken =
+        passwordResetTokens
+            .findByTokenHashWithUser(tokenHash)
+            .orElseThrow(
+                () ->
+                    new InvalidOperationException(
+                        "INVALID_RESET_TOKEN",
+                        "Invalid reset token",
+                        "The reset token is invalid or has already been used."));
+
+    Instant now = Instant.now();
+    if (!resetToken.isValid(now)) {
+      throw new InvalidOperationException(
+          "EXPIRED_RESET_TOKEN",
+          "Reset token expired or consumed",
+          "The reset token has expired or has already been used.");
+    }
+
+    resetToken.markConsumed(now);
+    User user = resetToken.getUser();
+    user.changePassword(passwordEncoder.encode(command.newPassword()));
+    users.save(user);
+
+    // Revoke existing active sessions for security after password reset
+    sessions.revokeActiveSessionsForUser(user.getId(), now);
   }
 
   private static int passwordBytes(String password) {

@@ -93,6 +93,8 @@ The container includes Docker tooling for running the project’s Compose servic
 - `POST /api/authentication/refresh` rotates the refresh token and returns a new access and refresh token.
 - `POST /api/authentication/logout` revokes the device session identified by a refresh token in the request body.
 - `POST /api/authentication/logout-all` revokes every session for the authenticated user.
+- `POST /api/authentication/forgot-password` generates a time-limited reset token (TTL: 30 minutes) and dispatches an email if the account exists.
+- `POST /api/authentication/reset-password` validates the token, updates the password hash, and invalidates active sessions.
 
 This API uses one HTTP JSON contract for native and web clients. Login and registration return
 both tokens in the response body; no user ID is returned separately because the user ID is in

@@ -34,6 +34,10 @@ public class User {
     this.createdAt = Instant.now();
   }
 
+  public void changePassword(String newPasswordHash) {
+    this.passwordHash = newPasswordHash;
+  }
+
   public static String normalizeEmail(String email) {
     return email.trim().toLowerCase(Locale.ROOT);
   }
