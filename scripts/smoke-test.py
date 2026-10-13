@@ -107,6 +107,8 @@ def shopping_flow():
     """Start a budgeted trip, add a manual item, complete it, and find it in the history."""
     email = f"smoke-{time.time_ns()}@example.test"
     user = json.loads(request("/api/authentication/register", "POST", {
+        "firstName": "Smoke",
+        "lastName": "Tester",
         "email": email,
         "password": "smoke-test-password",
     }, expected=201))
