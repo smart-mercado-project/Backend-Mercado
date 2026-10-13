@@ -83,6 +83,19 @@ def main():
     assert refreshed["refreshToken"] != refresh_token, "Refresh token was not rotated"
     token = refreshed["accessToken"]
     refresh_token = refreshed["refreshToken"]
+    me = json.loads(request("/api/users/me", token=token))
+    assert me["email"] == SEED_USER_EMAIL, "GET /api/users/me returned the wrong user"
+    assert me["firstName"] == SEED_USER_FIRST_NAME, "Seed user is missing firstName"
+
+    updated = json.loads(request("/api/users/me", "PUT", {
+        "firstName": "Updated",
+        "lastName": "Name",
+    }, token=token))
+    assert updated["firstName"] == "Updated", "PUT /api/users/me did not update the profile"
+    request("/api/users/me", "PUT", {
+        "firstName": SEED_USER_FIRST_NAME,
+        "lastName": SEED_USER_LAST_NAME,
+    }, token=token)
     metrics = request("/actuator/prometheus", token=token).decode()
     assert "# HELP" in metrics, "Prometheus metrics endpoint did not return metrics"
     request("/api/authentication/logout", "POST", {"refreshToken": refresh_token}, expected=204)
