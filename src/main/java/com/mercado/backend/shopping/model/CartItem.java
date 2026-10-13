@@ -78,10 +78,12 @@ public class CartItem {
   @Column(nullable = false)
   private long version;
 
-  public static CartItem create(UUID shoppingSessionId, CartItemDetails details, Instant now) {
+  public static CartItem create(
+      UUID shoppingSessionId, UUID sessionListItemId, CartItemDetails details, Instant now) {
     CartItem item = new CartItem();
     item.id = UUID.randomUUID();
     item.shoppingSessionId = Objects.requireNonNull(shoppingSessionId, "session is required");
+    item.sessionListItemId = sessionListItemId;
     item.status = CartItemStatus.ACTIVE;
     item.addedAt = now;
     item.apply(details, now);
@@ -116,6 +118,12 @@ public class CartItem {
       throw new IllegalArgumentException("The catalog SKU of a cart item cannot change");
     }
     apply(details, now);
+  }
+
+  public void link(UUID sessionListItemId, Instant now) {
+    requireActive();
+    this.sessionListItemId = sessionListItemId;
+    this.updatedAt = now;
   }
 
   public void remove(Instant now) {

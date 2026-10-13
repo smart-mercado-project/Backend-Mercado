@@ -12,4 +12,6 @@ public interface CartItemRepository extends JpaRepository<CartItem, UUID> {
       UUID shoppingSessionId, CartItemStatus status);
 
   Optional<CartItem> findByIdAndShoppingSessionId(UUID id, UUID shoppingSessionId);
+
+  boolean existsBySessionListItemIdAndStatus(UUID sessionListItemId, CartItemStatus status);
 }

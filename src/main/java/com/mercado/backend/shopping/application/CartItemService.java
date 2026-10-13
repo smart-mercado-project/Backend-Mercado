@@ -31,13 +31,18 @@ public class CartItemService {
   private final CartItemRepository items;
   private final CatalogQueryService catalog;
   private final MeasurementUnitCatalog units;
+  private final ChecklistService checklist;
   private final Clock clock;
 
   @Transactional
   public ShoppingSessionView add(
       UUID userId, UUID sessionId, ShoppingCommands.AddCartItem command) {
     ShoppingSession session = sessions.lockActive(userId, sessionId);
-    items.save(CartItem.create(session.getId(), resolve(command), Instant.now(clock)));
+    if (command.sessionListItemId() != null)
+      checklist.requireLinkable(sessionId, command.sessionListItemId());
+    items.save(
+        CartItem.create(
+            session.getId(), command.sessionListItemId(), resolve(command), Instant.now(clock)));
     return views.assemble(session);
   }
 
@@ -47,6 +52,15 @@ public class CartItemService {
     ShoppingSession session = sessions.lockActive(userId, sessionId);
     CartItem item = activeItem(session, itemId);
     item.update(merge(item.details(), command), Instant.now(clock));
+    return views.assemble(session);
+  }
+
+  @Transactional
+  public ShoppingSessionView link(UUID userId, UUID sessionId, UUID itemId, UUID checklistItemId) {
+    ShoppingSession session = sessions.lockActive(userId, sessionId);
+    CartItem item = activeItem(session, itemId);
+    if (checklistItemId != null) checklist.requireLinkable(sessionId, checklistItemId);
+    item.link(checklistItemId, Instant.now(clock));
     return views.assemble(session);
   }
 
@@ -77,9 +91,6 @@ public class CartItemService {
 
   /** Builds the details of a new line; shared with substitutions. */
   CartItemDetails resolve(ShoppingCommands.AddCartItem command) {
-    if (command.sessionListItemId() != null) {
-      throw new ShoppingListsNotSupportedException();
-    }
     if (command.skuId() != null && command.barcode() != null) {
       throw new InvalidCartItemException("Send either skuId or barcode, not both.");
     }

@@ -38,6 +38,9 @@ public class ShoppingSession {
   @Column(name = "shopping_list_id")
   private UUID shoppingListId;
 
+  @Column(name = "shopping_list_name_snapshot", length = 160)
+  private String shoppingListNameSnapshot;
+
   @Column(name = "store_id")
   private UUID storeId;
 
@@ -57,7 +60,12 @@ public class ShoppingSession {
   public static final String DEFAULT_CURRENCY = "BRL";
 
   /** Starts a trip. The budget is an optional, informational ceiling. */
-  public static ShoppingSession start(UUID userId, BigDecimal budgetAmount, Instant now) {
+  public static ShoppingSession start(
+      UUID userId,
+      BigDecimal budgetAmount,
+      UUID shoppingListId,
+      String shoppingListName,
+      Instant now) {
     requireValidBudget(budgetAmount);
     ShoppingSession session = new ShoppingSession();
     session.id = UUID.randomUUID();
@@ -65,6 +73,8 @@ public class ShoppingSession {
     session.status = ShoppingSessionStatus.ACTIVE;
     session.budgetAmount = budgetAmount;
     session.currency = DEFAULT_CURRENCY;
+    session.shoppingListId = shoppingListId;
+    session.shoppingListNameSnapshot = shoppingListName;
     session.startedAt = now;
     session.createdAt = now;
     return session;

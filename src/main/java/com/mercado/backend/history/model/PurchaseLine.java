@@ -24,6 +24,9 @@ public class PurchaseLine {
   @Column(name = "source_cart_item_id")
   private UUID sourceCartItemId;
 
+  @Column(name = "session_list_item_id")
+  private UUID sessionListItemId;
+
   @Column(name = "sku_id")
   private UUID skuId;
 
@@ -81,6 +84,7 @@ public class PurchaseLine {
     line.id = UUID.randomUUID();
     line.purchaseId = purchaseId;
     line.sourceCartItemId = item.getId();
+    line.sessionListItemId = item.getSessionListItemId();
     line.skuId = item.getSkuId();
     line.nameSnapshot = item.getNameSnapshot();
     line.brandSnapshot = item.getBrandSnapshot();

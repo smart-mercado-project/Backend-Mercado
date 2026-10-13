@@ -51,9 +51,12 @@ public class ShoppingApiMapper {
         view.status().name(),
         view.currency(),
         Decimals.money(view.budgetAmount()),
+        view.shoppingListId(),
+        view.shoppingListName(),
         view.startedAt(),
         view.completedAt(),
         view.items().stream().map(this::toResponse).toList(),
+        view.checklist().stream().map(this::toResponse).toList(),
         view.substitutions().stream().map(this::toResponse).toList(),
         new ShoppingDtos.SummaryResponse(
             view.summary().itemCount(),
@@ -73,6 +76,7 @@ public class ShoppingApiMapper {
     return new ShoppingDtos.CartItemResponse(
         item.id(),
         item.skuId(),
+        item.sessionListItemId(),
         item.name(),
         item.brand(),
         item.variant(),
@@ -93,6 +97,26 @@ public class ShoppingApiMapper {
         item.skuId() == null ? null : item.contributedByShoppers(),
         item.addedAt(),
         item.updatedAt());
+  }
+
+  private ShoppingDtos.ChecklistItemResponse toResponse(
+      ShoppingSessionView.ChecklistItemView item) {
+    return new ShoppingDtos.ChecklistItemResponse(
+        item.id(),
+        item.sourceListItemId(),
+        item.skuId(),
+        item.name(),
+        item.brand(),
+        item.variant(),
+        item.packageQuantity() == null
+            ? null
+            : new ShoppingDtos.QuantityResponse(
+                Decimals.quantity(item.packageQuantity()), item.packageUnitCode()),
+        Decimals.quantity(item.plannedQuantity()),
+        item.plannedUnitCode(),
+        item.position(),
+        item.status(),
+        item.activeCartItemIds());
   }
 
   private ShoppingDtos.SourceResponse toResponse(SkuView.ExternalSourceView source) {

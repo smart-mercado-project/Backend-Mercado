@@ -70,7 +70,10 @@ public class PurchaseController {
   }
 
   @GetMapping("/api/purchases/{purchaseId}")
-  @Operation(summary = "Get a purchase with its lines")
+  @Operation(
+      summary = "Get a purchase",
+      description =
+          "Returns purchase lines and the final manual checklist snapshot from the completed session, including planned entries that were not purchased.")
   public HistoryDtos.PurchaseResponse get(
       @AuthenticationPrincipal Jwt jwt, @PathVariable UUID purchaseId) {
     return mapper.toResponse(purchases.get(userId(jwt), purchaseId));

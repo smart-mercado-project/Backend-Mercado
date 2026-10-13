@@ -1,8 +1,11 @@
 package com.mercado.backend.shopping.api;
 
 import com.mercado.backend.common.api.ApiProblemDetail;
+import com.mercado.backend.common.application.InvalidOperationException;
+import com.mercado.backend.shopping.application.ChecklistService;
 import com.mercado.backend.shopping.application.ShoppingSessionService;
 import com.mercado.backend.shopping.application.ShoppingSessionView;
+import com.mercado.backend.shopping.model.ChecklistStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -32,21 +35,23 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(
     name = "Shopping sessions",
     description =
-        "The shopping trip in progress: an optional budget and the cart. A user has at most one "
-            + "ACTIVE session. Every response carries the server-calculated `summary`.")
+        "The shopping trip in progress: an optional budget, a copied list checklist and the cart. "
+            + "A user has at most one ACTIVE session. Every response carries the server-calculated `summary`.")
 public class ShoppingSessionController {
   private final ShoppingSessionService sessions;
   private final ShoppingApiMapper mapper;
+  private final ChecklistService checklist;
 
   @PostMapping
   @Operation(
       summary = "Start a shopping session",
-      description = "Starts a trip with an optional budget. The budget may be exceeded.")
+      description =
+          "Starts a trip with an optional purchase budget and copies the selected list into a session checklist snapshot. Empty lists are allowed; checklist statuses are managed manually and the final state is retained in purchase history.")
   @ApiResponses({
     @ApiResponse(responseCode = "201", description = "Session started."),
     @ApiResponse(
         responseCode = "400",
-        description = "`VALIDATION_FAILED` or `SHOPPING_LISTS_NOT_SUPPORTED`.",
+        description = "`VALIDATION_FAILED`.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
     @ApiResponse(
         responseCode = "409",
@@ -70,7 +75,9 @@ public class ShoppingSessionController {
   }
 
   @GetMapping("/{sessionId}")
-  @Operation(summary = "Get a shopping session")
+  @Operation(
+      summary = "Get a shopping session",
+      description = "Returns the session budget, checklist, cart and calculated totals.")
   public ShoppingDtos.SessionResponse get(
       @AuthenticationPrincipal Jwt jwt, @PathVariable UUID sessionId) {
     return mapper.toResponse(sessions.get(userId(jwt), sessionId));
@@ -99,6 +106,28 @@ public class ShoppingSessionController {
   public ShoppingDtos.SessionResponse cancel(
       @AuthenticationPrincipal Jwt jwt, @PathVariable UUID sessionId) {
     return mapper.toResponse(sessions.cancel(userId(jwt), sessionId));
+  }
+
+  @PatchMapping("/{sessionId}/checklist-items/{itemId}")
+  @Operation(
+      summary = "Update checklist status",
+      description =
+          "Checklist status is manual. Marking an item `CHECKED` does not record a purchase; add a cart line separately. Use `PENDING`, `CHECKED` or `SKIPPED`; an item can be skipped only when it has no active linked cart lines. The final statuses are included in purchase history.")
+  public ShoppingDtos.SessionResponse checklistStatus(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID sessionId,
+      @PathVariable UUID itemId,
+      @Valid @RequestBody ShoppingDtos.ChecklistStatusRequest request) {
+    ChecklistStatus status;
+    try {
+      status = ChecklistStatus.valueOf(request.status());
+    } catch (IllegalArgumentException invalid) {
+      throw new InvalidOperationException(
+          "INVALID_CHECKLIST_STATUS",
+          "Invalid checklist status",
+          "Use PENDING, CHECKED or SKIPPED.");
+    }
+    return mapper.toResponse(checklist.changeStatus(userId(jwt), sessionId, itemId, status));
   }
 
   static UUID userId(Jwt jwt) {

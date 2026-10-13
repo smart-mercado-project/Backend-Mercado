@@ -12,15 +12,19 @@ public record ShoppingSessionView(
     ShoppingSessionStatus status,
     String currency,
     BigDecimal budgetAmount,
+    UUID shoppingListId,
+    String shoppingListName,
     Instant startedAt,
     Instant completedAt,
     List<CartItemView> items,
+    List<ChecklistItemView> checklist,
     List<SubstitutionView> substitutions,
     CartSummaryView summary) {
 
   public record CartItemView(
       UUID id,
       UUID skuId,
+      UUID sessionListItemId,
       String name,
       String brand,
       String variant,
@@ -36,6 +40,21 @@ public record ShoppingSessionView(
       boolean contributedByShoppers,
       Instant addedAt,
       Instant updatedAt) {}
+
+  public record ChecklistItemView(
+      UUID id,
+      UUID sourceListItemId,
+      UUID skuId,
+      String name,
+      String brand,
+      String variant,
+      BigDecimal packageQuantity,
+      String packageUnitCode,
+      BigDecimal plannedQuantity,
+      String plannedUnitCode,
+      int position,
+      String status,
+      List<UUID> activeCartItemIds) {}
 
   public record SubstitutionView(
       UUID id,

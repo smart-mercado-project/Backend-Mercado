@@ -10,6 +10,7 @@ import com.mercado.backend.shopping.model.ShoppingSession;
 import com.mercado.backend.shopping.model.SubstitutionStatus;
 import com.mercado.backend.shopping.repository.CartItemRepository;
 import com.mercado.backend.shopping.repository.CartItemSubstitutionRepository;
+import com.mercado.backend.shopping.repository.SessionListItemRepository;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Component;
 public class ShoppingSessionViews {
   private final CartItemRepository items;
   private final CartItemSubstitutionRepository substitutions;
+  private final SessionListItemRepository checklist;
   private final CatalogQueryService catalog;
   private final CartPricing pricing;
   private final MeasurementUnitCatalog units;
@@ -65,9 +67,38 @@ public class ShoppingSessionViews {
         session.getStatus(),
         session.getCurrency(),
         session.getBudgetAmount(),
+        session.getShoppingListId(),
+        session.getShoppingListNameSnapshot(),
         session.getStartedAt(),
         session.getCompletedAt(),
         lines,
+        checklist
+            .findByShoppingSessionIdOrderByPositionIndexSnapshotAscIdAsc(session.getId())
+            .stream()
+            .map(
+                item ->
+                    new ShoppingSessionView.ChecklistItemView(
+                        item.getId(),
+                        item.getShoppingListItemId(),
+                        item.getSkuIdSnapshot(),
+                        item.getNameSnapshot(),
+                        item.getBrandSnapshot(),
+                        item.getVariantSnapshot(),
+                        item.getPackageQuantitySnapshot(),
+                        item.getPackageUnitIdSnapshot() == null
+                            ? null
+                            : units.byId(item.getPackageUnitIdSnapshot()).code(),
+                        item.getPlannedQuantitySnapshot(),
+                        item.getPlannedUnitIdSnapshot() == null
+                            ? null
+                            : units.byId(item.getPlannedUnitIdSnapshot()).code(),
+                        item.getPositionIndexSnapshot(),
+                        item.getChecklistStatus().name(),
+                        active.stream()
+                            .filter(cart -> item.getId().equals(cart.getSessionListItemId()))
+                            .map(CartItem::getId)
+                            .toList()))
+            .toList(),
         applied,
         pricing.summarize(session.getBudgetAmount(), totals));
   }
@@ -78,6 +109,7 @@ public class ShoppingSessionViews {
     return new ShoppingSessionView.CartItemView(
         item.getId(),
         item.getSkuId(),
+        item.getSessionListItemId(),
         details.name(),
         details.brand(),
         details.variant(),

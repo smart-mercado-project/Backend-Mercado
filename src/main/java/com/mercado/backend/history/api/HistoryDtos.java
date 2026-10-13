@@ -23,10 +23,16 @@ public final class HistoryDtos {
       @Schema(example = "89.30") String remainingAmount,
       @Schema(example = "2") int lineCount,
       @Schema(description = "Present when a single purchase is requested.")
-          List<LineResponse> lines) {}
+          List<LineResponse> lines,
+      UUID shoppingListId,
+      String shoppingListName,
+      @Schema(description = "Final manual checklist snapshot, present in purchase detail.")
+          List<ChecklistItemResponse> checklist) {}
 
   @Schema(name = "PurchaseLine")
   public record LineResponse(
+      UUID id,
+      UUID sessionListItemId,
       UUID skuId,
       String name,
       String brand,
@@ -39,6 +45,20 @@ public final class HistoryDtos {
       @Schema(example = "55.60") String lineTotal,
       @Schema(example = "Coffee & Tea") String categoryName,
       @Schema(example = "Pantry > Coffee & Tea") String categoryPath) {}
+
+  public record ChecklistItemResponse(
+      UUID id,
+      UUID sourceListItemId,
+      UUID skuId,
+      String name,
+      String brand,
+      String variant,
+      QuantityResponse packageContent,
+      String plannedQuantity,
+      String plannedUnit,
+      int position,
+      String status,
+      List<UUID> purchasedLineIds) {}
 
   @Schema(name = "PurchasePage")
   public record PurchasePageResponse(

@@ -36,7 +36,7 @@ class ShoppingSessionFlowTest extends IntegrationTestSupport {
                 0,
                 "overBudget",
                 false));
-    assertThat(started.body()).doesNotContainKeys("shoppingList", "checklist");
+    assertThat(started.list("checklist")).isEmpty();
 
     Json active = get("/api/shopping-sessions/active", user);
     assertThat(active.status()).isEqualTo(HttpStatus.OK);
@@ -54,7 +54,7 @@ class ShoppingSessionFlowTest extends IntegrationTestSupport {
   }
 
   @Test
-  void rejectsInvalidBudgetsAndListsBeforeTheyExist() {
+  void rejectsInvalidBudgetsAndUnknownLists() {
     TestUser user = registerUser();
 
     assertThat(post("/api/shopping-sessions", Map.of("budgetAmount", "-1.00"), user).code())
@@ -66,8 +66,8 @@ class ShoppingSessionFlowTest extends IntegrationTestSupport {
     Json withList =
         post(
             "/api/shopping-sessions", Map.of("shoppingListId", UUID.randomUUID().toString()), user);
-    assertThat(withList.status()).isEqualTo(HttpStatus.BAD_REQUEST);
-    assertThat(withList.code()).isEqualTo("SHOPPING_LISTS_NOT_SUPPORTED");
+    assertThat(withList.status()).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(withList.code()).isEqualTo("SHOPPING_LIST_NOT_FOUND");
   }
 
   @Test
