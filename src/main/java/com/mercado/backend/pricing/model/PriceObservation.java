@@ -47,4 +47,27 @@ public class PriceObservation {
 
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
+
+  /** Records the price a shopper confirmed for a catalog SKU; private to that shopper. */
+  public static PriceObservation recordedByShopper(
+      UUID skuId,
+      UUID storeId,
+      BigDecimal amount,
+      BigDecimal basisQuantity,
+      UUID basisUnitId,
+      UUID userId,
+      Instant observedAt) {
+    PriceObservation observation = new PriceObservation();
+    observation.id = UUID.randomUUID();
+    observation.skuId = skuId;
+    observation.storeId = storeId;
+    observation.amount = amount;
+    observation.basisQuantity = basisQuantity;
+    observation.basisUnitId = basisUnitId;
+    observation.source = PriceSource.USER_INPUT;
+    observation.createdByUserId = userId;
+    observation.observedAt = observedAt;
+    observation.createdAt = observedAt;
+    return observation;
+  }
 }

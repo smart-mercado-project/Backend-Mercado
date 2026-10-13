@@ -50,6 +50,8 @@ services:
       SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-change-this-local-password}
       SEED_USER_FIRST_NAME: ${SEED_USER_FIRST_NAME:-Developer}
       SEED_USER_LAST_NAME: ${SEED_USER_LAST_NAME:-User}
+      CATALOG_PROVIDER: ${CATALOG_PROVIDER:-none}
+      OPEN_FACTS_USER_AGENT: ${OPEN_FACTS_USER_AGENT:-Mercado/0.1 (mercado-dev@example.com)}
     ports:
       - "${API_PORT:-18080}:8080"
     depends_on:

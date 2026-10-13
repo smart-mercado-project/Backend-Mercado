@@ -14,9 +14,13 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -73,6 +77,40 @@ public class ApiExceptionHandler {
     problem.setProperty("code", "VALIDATION_FAILED");
     problem.setProperty("errors", errors);
     return ResponseEntity.badRequest().body(problem);
+  }
+
+  @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+  ResponseEntity<ProblemDetail> handleConcurrentModification(
+      ObjectOptimisticLockingFailureException exception) {
+    return problem(
+        HttpStatus.CONFLICT,
+        "CONCURRENT_MODIFICATION",
+        "Concurrent modification",
+        "The resource changed during the request. Reload it and try again.");
+  }
+
+  @ExceptionHandler({
+    HttpMessageNotReadableException.class,
+    MethodArgumentTypeMismatchException.class,
+    MissingServletRequestParameterException.class
+  })
+  ResponseEntity<ProblemDetail> handleMalformedRequest(Exception exception) {
+    return problem(
+        HttpStatus.BAD_REQUEST,
+        "MALFORMED_REQUEST",
+        "Malformed request",
+        "The request body or parameters could not be read.");
+  }
+
+  private static ResponseEntity<ProblemDetail> problem(
+      HttpStatus status, String code, String title, String detail) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+    problem.setTitle(title);
+    problem.setType(
+        URI.create(
+            "https://api.example.com/problems/" + code.toLowerCase(Locale.ROOT).replace('_', '-')));
+    problem.setProperty("code", code);
+    return ResponseEntity.status(status).body(problem);
   }
 
   @ExceptionHandler(DataIntegrityViolationException.class)

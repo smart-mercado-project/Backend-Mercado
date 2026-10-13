@@ -47,9 +47,9 @@
       <p class="eyebrow">Data concepts and behavior</p>
       <h1>Mercadô domain model</h1>
       <p class="lead">
-        The model maps a shopper's journey from reusable planning and an active trip to purchase
-        history. It defines the persisted entities, their relationships, and the rules that govern
-        their behavior.
+        This page explains the domain entities, their relationships, and the rules that shape
+        data as it moves from product identification through shopping and into purchase history.
+        Use the API reference for request and response contracts.
       </p>
 
       <h2>Entity map</h2>
@@ -63,18 +63,18 @@
           </tr>
           <tr>
             <td>Reference data</td>
-            <td><code>MeasurementDimension</code>, <code>MeasurementUnit</code>, <code>Store</code>, <code>Category</code>, <code>CategoryMapping</code></td>
+            <td><code>MeasurementDimension</code>, <code>MeasurementUnit</code>, <code>Store</code>, <code>Category</code></td>
             <td>Units define quantity meaning; stores add optional context; categories classify products without proving comparability.</td>
           </tr>
           <tr>
             <td>Catalog and pricing</td>
-            <td><code>Product</code>, <code>SKU</code>, <code>ProductIdentifier</code>, <code>ComparisonGroup</code>, <code>SKUComparisonMeasure</code>, <code>PriceObservation</code></td>
-            <td>A product groups sellable presentations. Identifiers resolve a SKU; measures and dated price observations support comparisons when their bases are compatible.</td>
+            <td><code>Product</code>, <code>SKU</code>, <code>ProductIdentifier</code>, <code>ComparisonGroup</code>, <code>SKUComparisonMeasure</code>, <code>PriceObservation</code>, <code>ExternalCatalogSource</code>, <code>ExternalCatalogLookup</code></td>
+            <td>A product groups sellable presentations. Each SKU (Stock Keeping Unit) identifies one specific presentation in the catalog. A GTIN (Global Trade Item Number), commonly encoded in a retail barcode, is an identifier used to look up a presentation; it is not a description or price. Comparison groups define shared denominators and SKU measures express presentation-specific equivalence. Price observations record dated price evidence. An external catalog adapter can supply SKUs.</td>
           </tr>
           <tr>
             <td>Planning and active shopping</td>
             <td><code>ShoppingList</code>, <code>ShoppingListItem</code>, <code>ShoppingSession</code>, <code>SessionListItem</code>, <code>CartItem</code>, <code>CartItemSubstitution</code></td>
-            <td>Reusable intent seeds a trip-specific checklist; cart lines record choices and substitutions made during that trip.</td>
+            <td>A reusable list contains planned items. A shopping session can snapshot that intent into a trip-specific checklist; cart lines record selected items and may link to checklist entries. Substitutions connect an original line and its replacement.</td>
           </tr>
           <tr>
             <td>Purchase history</td>
@@ -87,12 +87,12 @@
       <h2>How entities connect</h2>
       <div class="flow">
         <ol>
-          <li><strong>User ownership:</strong> a user may own reusable shopping lists, shopping sessions, and completed purchases. A price observation has one required author and remains private to that user in the MVP.</li>
-          <li><strong>Product identity:</strong> one Product groups one or more SKUs. Each SKU describes a specific sellable presentation and may have identifiers, package contents, comparison measures, and price observations.</li>
-          <li><strong>Planning:</strong> a ShoppingList contains reusable ShoppingListItems. Starting a ShoppingSession may copy those items into SessionListItems; copied names and planned quantities describe that trip even if the reusable list later changes.</li>
-          <li><strong>Cart:</strong> a ShoppingSession contains CartItems. A line can reference a SKU or remain a manual item. It may link to one checklist item; multiple active lines can contribute to that item's fulfillment when their units are compatible.</li>
+          <li><strong>User ownership:</strong> users own lists, shopping sessions, and purchases. Price observations have a required author and remain private to that user.</li>
+          <li><strong>Product identity:</strong> one Product groups zero or more sellable presentations. Each SKU (Stock Keeping Unit) identifies one specific catalog presentation. Comparison measures express a SKU's declared equivalence to a shared basis; price observations preserve dated price evidence.</li>
+          <li><strong>Planning:</strong> ShoppingList and ShoppingListItem store reusable intent. Starting a trip from a list creates SessionListItem snapshots so later edits to the reusable list do not rewrite the trip's plan.</li>
+          <li><strong>Cart:</strong> an active ShoppingSession contains CartItems. A line can reference a SKU or be manual, and may link to the checklist item it addresses.</li>
           <li><strong>Substitution:</strong> a CartItemSubstitution links source and replacement lines in the same session. The accepted replacement is active in the cart; the event's estimate is not proof of realized savings.</li>
-          <li><strong>Completion:</strong> one completed session produces at most one Purchase. Its PurchaseLines preserve the recorded names, quantities, units, prices, and totals as history.</li>
+          <li><strong>Completion:</strong> one completed session produces at most one Purchase. PurchaseLines preserve the recorded values as history; a SKU-linked line also creates a private PriceObservation in the same transaction.</li>
         </ol>
       </div>
 
@@ -102,28 +102,28 @@
         <tbody>
           <tr>
             <td>Identity</td>
-            <td>Ownership is derived from the authenticated user. Price observations require an author and are private to that author in the MVP.</td>
+            <td>Ownership is derived from the authenticated user. Price observations require an author and are private to that author.</td>
             <td>Do not treat a submitted UUID as authorization or expose another user's price history.</td>
           </tr>
           <tr>
             <td>Catalog</td>
             <td>Product is the commercial concept; SKU is the specific presentation. Category is for classification, not proof that two SKUs are comparable.</td>
-            <td>Compare only when explicit measures and compatible units support the same basis.</td>
+            <td>Use the SKU identity and declared measurements when assessing equivalent presentations.</td>
           </tr>
           <tr>
             <td>Units and price</td>
-            <td>Convert only within a dimension or by an explicit reliable SKU measure. Every price has a quantity and unit basis.</td>
-            <td>If conversion is unsupported, show comparison as unavailable instead of inventing a normalized price.</td>
+            <td>Price comparison requires a common compatible quantity and unit basis. Package contents or an explicit SKU measure may establish that basis.</td>
+            <td>Do not convert across dimensions without a reliable product-specific equivalence.</td>
           </tr>
           <tr>
             <td>Shopping session</td>
-            <td>Each user can have at most one ACTIVE shopping session. A session may have no list, budget, or known store.</td>
+            <td>Each user can have at most one ACTIVE shopping session. A session may have no budget, list, or store.</td>
             <td>Do not start a second active trip for the same user; the budget is informational and may be exceeded.</td>
           </tr>
           <tr>
             <td>Checklist</td>
-            <td><code>PENDING</code>, <code>CHECKED</code>, and <code>SKIPPED</code> record manual action. Fulfillment is derived separately from linked active cart quantities.</td>
-            <td>Checking an item does not add a cart line. Skipping is blocked until its active linked cart lines are removed or replaced.</td>
+            <td>Checklist status (PENDING, CHECKED, or SKIPPED) records a manual action; quantitative fulfillment is derived from linked active cart lines.</td>
+            <td>Keep manual checklist status distinct from quantity-based fulfillment.</td>
           </tr>
           <tr>
             <td>Cart and money</td>
@@ -132,7 +132,7 @@
           </tr>
           <tr>
             <td>History</td>
-            <td>Completion snapshots the recorded purchase. Catalog edits do not rewrite purchase lines; the purchase total is the sum of its rounded line totals.</td>
+            <td>Completion snapshots the recorded purchase and creates price observations for SKU-linked lines. Catalog edits do not rewrite purchase lines.</td>
             <td>Show historical snapshot values for the completed purchase rather than silently replacing them with current catalog values.</td>
           </tr>
         </tbody>

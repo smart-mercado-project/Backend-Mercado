@@ -99,7 +99,41 @@ def main():
     metrics = request("/actuator/prometheus", token=token).decode()
     assert "# HELP" in metrics, "Prometheus metrics endpoint did not return metrics"
     request("/api/authentication/logout", "POST", {"refreshToken": refresh_token}, expected=204)
+    shopping_flow()
     print("Compose API smoke test passed.")
+
+
+def shopping_flow():
+    """Start a budgeted trip, add a manual item, complete it, and find it in the history."""
+    email = f"smoke-{time.time_ns()}@example.test"
+    user = json.loads(request("/api/authentication/register", "POST", {
+        "email": email,
+        "password": "smoke-test-password",
+    }, expected=201))
+    token = user["accessToken"]
+    units = json.loads(request("/api/measurement-units", token=token))
+    assert any(unit["code"] == "PACKAGE" for unit in units["items"]), "PACKAGE unit is missing"
+
+    session = json.loads(request("/api/shopping-sessions", "POST", {"budgetAmount": "200.50"},
+                                 token=token, expected=201))
+    cart = json.loads(request(f"/api/shopping-sessions/{session['id']}/cart-items", "POST", {
+        "name": "Café torrado e moído",
+        "brand": "Pilão",
+        "packageContent": {"quantity": "500", "unit": "G"},
+        "quantity": "4",
+        "unit": "PACKAGE",
+        "priceAmount": "13.90",
+    }, token=token, expected=201))
+    summary = cart["summary"]
+    assert summary["totalAmount"] == "55.60", f"Unexpected cart total: {summary}"
+    assert summary["remainingAmount"] == "144.90", f"Unexpected remaining budget: {summary}"
+    assert cart["items"][0]["comparablePrice"] == {"amount": "27.80", "unit": "KG"}
+
+    purchase = json.loads(request(f"/api/shopping-sessions/{session['id']}/complete", "POST",
+                                  token=token, expected=201))
+    assert purchase["totalAmount"] == "55.60", f"Unexpected purchase total: {purchase}"
+    history = json.loads(request("/api/me/item-history?q=cafe", token=token))
+    assert history["items"][0]["lastPrice"]["amount"] == "13.90", f"Unexpected history: {history}"
 
 
 if __name__ == "__main__":

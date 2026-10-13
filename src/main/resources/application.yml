@@ -36,12 +36,45 @@ app:
       cleanup-cron: ${REFRESH_TOKEN_CLEANUP_CRON:0 20 3 * * *}
     cors:
       allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  catalog:
+    # External product catalog adapter: none (local catalog only) or open-facts.
+    provider: ${CATALOG_PROVIDER:none}
+    lookup:
+      negative-ttl: ${CATALOG_LOOKUP_NEGATIVE_TTL:P7D}
+      error-retry-after: ${CATALOG_LOOKUP_ERROR_RETRY_AFTER:PT1H}
+    open-facts:
+      # Open Facts asks every client to identify itself: AppName/Version (contact email).
+      user-agent: ${OPEN_FACTS_USER_AGENT:Mercado/0.1 (mercado-dev@example.com)}
+      timeout: ${OPEN_FACTS_TIMEOUT:2s}
+      databases:
+        - code: open-food-facts
+          display-name: Open Food Facts
+          base-url: ${OPEN_FOOD_FACTS_URL:https://world.openfoodfacts.org}
+        - code: open-products-facts
+          display-name: Open Products Facts
+          base-url: https://world.openproductsfacts.org
+        - code: open-beauty-facts
+          display-name: Open Beauty Facts
+          base-url: https://world.openbeautyfacts.org
+        - code: open-pet-food-facts
+          display-name: Open Pet Food Facts
+          base-url: https://world.openpetfoodfacts.org
+      importer:
+        file: ${OPEN_FACTS_IMPORT_FILE:}
+        country-tag: en:brazil
   seed:
     enabled: ${SEED_ENABLED:false}
     email: ${SEED_USER_EMAIL:}
     password: ${SEED_USER_PASSWORD:}
     first-name: ${SEED_USER_FIRST_NAME:}
     last-name: ${SEED_USER_LAST_NAME:}
+  mail:
+    provider: ${MAIL_PROVIDER:none}
+    brevo:
+      api-key: ${BREVO_API_KEY:}
+      sender-email: ${BREVO_SENDER_EMAIL:no-reply@mercadobackend.app}
+      sender-name: ${BREVO_SENDER_NAME:Mercadô}
+      reset-url-prefix: ${BREVO_RESET_URL_PREFIX:https://mercadobackend.app/reset-password?token=}
 
 management:
   endpoints:
@@ -68,8 +101,118 @@ scalar:
   path: /docs
   url: /api
   darkMode: true
+  forceThemeMode: dark
+  hideDarkModeToggle: true
+  theme: none
   withDefaultFonts: false
   telemetry: false
+  # Match the palette of static/docs/domain-model.html across the reference and API client.
+  customCss: |
+    :root, .dark-mode {
+      --scalar-font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --scalar-font-code: ui-monospace, SFMono-Regular, Consolas, monospace;
+      --scalar-color-1: #f4eaf0;
+      --scalar-color-2: #e4cbd6;
+      --scalar-color-3: #d9c2cd;
+      --scalar-color-accent: #f8d36a;
+      --scalar-background-1: #1b0a18;
+      --scalar-background-2: #271020;
+      --scalar-background-3: #3a142c;
+      --scalar-background-4: #511730;
+      --scalar-background-accent: #511730;
+      --scalar-background-card: #271020;
+      --scalar-background-alert: #3a142c;
+      --scalar-background-danger: #511730;
+      --scalar-border-color: #511730;
+      --scalar-color-alert: #f8d36a;
+      --scalar-color-danger: #e4cbd6;
+      --scalar-color-disabled: #d9c2cd;
+      --scalar-color-ghost: #d9c2cd;
+      --scalar-button-1: #f8d36a;
+      --scalar-button-1-hover: #fff4d6;
+      --scalar-button-1-color: #1b0a18;
+      --scalar-color-green: #f8d36a;
+      --scalar-color-red: #e4cbd6;
+      --scalar-color-yellow: #f8d36a;
+      --scalar-color-blue: #fff4d6;
+      --scalar-color-orange: #f8d36a;
+      --scalar-color-purple: #e4cbd6;
+      --scalar-scrollbar-color: #511730;
+      --scalar-scrollbar-color-active: #e4cbd6;
+      --scalar-header-background-1: #320a28;
+      --scalar-tooltip-background: #3a142c;
+      --scalar-tooltip-color: #fff4d6;
+      --scalar-link-color: #f8d36a;
+      --scalar-link-color-hover: #fff4d6;
+      --scalar-link-color-visited: #e4cbd6;
+    }
+    .dark-mode .sidebar {
+      --scalar-sidebar-background-1: #320a28;
+      --scalar-sidebar-color-1: #e4cbd6;
+      --scalar-sidebar-color-2: #d9c2cd;
+      --scalar-sidebar-color-active: #f8d36a;
+      --scalar-sidebar-border-color: #511730;
+      --scalar-sidebar-item-hover-color: #f8d36a;
+      --scalar-sidebar-item-hover-background: #511730;
+      --scalar-sidebar-item-active-background: #511730;
+      --scalar-sidebar-search-background: #271020;
+      --scalar-sidebar-search-border-color: #511730;
+      --scalar-sidebar-search-color: #e4cbd6;
+    }
+    body {
+      background: #1b0a18;
+      color: #f4eaf0;
+    }
+    .dark-mode h1, .dark-mode h2, .dark-mode h3,
+    .dark-mode h4, .dark-mode h5, .dark-mode h6 {
+      color: #fff4d6;
+    }
+    .dark-mode .markdown a,
+    .dark-mode .markdown code {
+      color: #f8d36a;
+    }
+    .dark-mode .markdown code {
+      background: #511730;
+    }
+    .dark-mode .markdown th {
+      color: #f8d36a;
+      background: #3a142c;
+    }
+    /* Keep the method beside the operation path and wrap only the path text. */
+    .request-card.dark-mode :has(> .request-method) {
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: baseline;
+      min-width: 0;
+    }
+    .request-card.dark-mode .request-method {
+      flex: 0 0 auto;
+    }
+    .request-card.dark-mode .request-method + span {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .request-card.dark-mode .endpoint-label {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .request-card.dark-mode .endpoint-label-path {
+      display: block;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .request-card.dark-mode .request-method + span,
+    .request-card.dark-mode .request-method + span *,
+    .request-card.dark-mode .request-header,
+    .request-card.dark-mode .endpoint-label,
+    .request-card.dark-mode .endpoint-label-path {
+      min-width: 0;
+      max-width: 100%;
+      overflow: visible !important;
+      overflow-wrap: anywhere !important;
+      text-overflow: clip !important;
+      white-space: normal !important;
+    }
 
 info:
   app:
