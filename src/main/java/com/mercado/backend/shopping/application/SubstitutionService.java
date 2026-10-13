@@ -38,7 +38,7 @@ public class SubstitutionService {
             .orElseThrow(CartItemNotFoundException::new);
     Instant now = Instant.now(clock);
     CartItem replacementItem =
-        items.save(CartItem.create(session.getId(), cartItems.resolve(userId, replacement), now));
+        items.save(CartItem.create(session.getId(), cartItems.resolve(replacement), now));
     source.replace(now);
     substitutions.save(
         CartItemSubstitution.apply(

@@ -17,9 +17,9 @@ public final class ShoppingCommands {
 
   /**
    * Adds a line from one of four origins: manual entry (name only), a catalog SKU ({@code skuId}),
-   * a scanned barcode ({@code barcode}, creating a shopper SKU when unknown), or a history or
-   * comparison suggestion (either form). Catalog data fills absent descriptive fields; the price
-   * always comes from the shopper.
+   * a scanned barcode ({@code barcode}), or a history or comparison suggestion. A recognized
+   * catalog presentation supplies the identity. An unknown barcode remains a private manual line.
+   * The price always comes from the shopper.
    */
   public record AddCartItem(
       UUID skuId,
@@ -34,7 +34,7 @@ public final class ShoppingCommands {
       BigDecimal priceAmount,
       String priceUnit) {}
 
-  /** Null leaves a field unchanged; an empty brand or variant clears it. */
+  /** Null leaves a field unchanged; descriptive fields are editable only on manual lines. */
   public record UpdateCartItem(
       String name,
       String brand,

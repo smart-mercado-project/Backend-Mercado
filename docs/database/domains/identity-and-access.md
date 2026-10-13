@@ -14,15 +14,8 @@ shopping data; authentication records control access.
 | user_profiles | Basic preferences | Zero or one profile per user |
 | auth_sessions | Access from a device | A user may have independent access sessions |
 | auth_refresh_tokens | Access renewal chain | Each token belongs to an access session |
-| password_reset_tokens | Password recovery token | Belongs to a user; time-limited and single-use |
 
-```mermaid
-erDiagram
-    USERS ||--o| USER_PROFILES : has
-    USERS ||--o{ AUTH_SESSIONS : opens
-    AUTH_SESSIONS ||--o{ AUTH_REFRESH_TOKENS : issues
-    USERS ||--o{ PASSWORD_RESET_TOKENS : requests
-```
+![Identity and access relationships](../../diagrams/identity-access.svg)
 
 The diagram counts rows, not devices known to the product. A user can have no profile or one
 profile, and can have multiple independent authentication sessions. The refresh-token successor
@@ -58,8 +51,8 @@ belong to `users`; display name and default-budget preference belong to `user_pr
 
 ## user_profiles — profile
 
-The profile contains a display name and the default budget suggested when a new shopping session
-starts. It is not a monthly accounting budget.
+The profile contains a display name and a default-budget preference. The preference is an initial
+suggested ceiling for a shopping session, not a monthly accounting budget.
 
 **One row represents:** the current preference record for one user; the user identifier is
 also the profile's primary key.
@@ -68,21 +61,17 @@ also the profile's primary key.
 | --- | --- | --- |
 | user_id | UUID<br>required<br>PK<br>FK → users.id / delete CASCADE | Profile identity and reference to the owning user. |
 | name | VARCHAR(160)<br>required | Profile display name. |
-| default_budget_amount | NUMERIC(14, 2)<br>optional | Optional suggested ceiling for a future session; it cannot be negative. |
+| default_budget_amount | NUMERIC(14, 2)<br>optional | Optional suggested initial ceiling for a shopping session; it cannot be negative. |
 | updated_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the profile was last changed. |
 
 ### Relationships and rules
 
 - The user-to-profile relationship is one-to-zero-or-one; each profile belongs to exactly one
   user.
-- The default budget is a preference. A session stores its own budget, which may differ, be
-  absent, or be edited.
+- The default budget is a preference. A session stores its own budget, which may be initialized
+  from this preference and may differ, be absent, or be edited.
 - The phrase “monthly budget” in interface material does not turn this field into an accounting
   period budget.
-
-`default_budget_amount` is a user preference. A shopping session copies it when appropriate and
-then owns its independent `budget_amount`. Profile creation belongs to the user flow and does not
-change ownership of the shopping session.
 
 ## auth_sessions — access session
 
@@ -133,43 +122,6 @@ authentication session.
 - Removing a successor may clear the historical pointer without making its predecessor valid
   again.
 
-### Example: one user, two devices, and a rotated token
-
-Ana registers `developer@example.test`. `users` stores the login identity and password hash.
-`user_profiles` may store a display name and a suggested default budget of BRL 250.00. If Ana
-starts a trip with a BRL 180.00 ceiling, that value belongs to `shopping_sessions`; it does not
-change her profile preference.
-
-When Ana logs in on her phone, one `auth_sessions` row is created and its initial refresh token is
-represented by a hash in `auth_refresh_tokens`. A successful rotation marks the old token as
-consumed and points it to its successor. Logging in on a tablet creates another authentication
-session and another token chain. Revoking the phone session does not cancel a shopping trip or
-revoke the tablet session.
-
-## password_reset_tokens — password recovery token
-
-This table stores single-use, time-limited tokens issued when a user requests password recovery.
-The raw token sent to the user's email is never stored in readable form.
-
-**One row represents:** one issued password reset credential, stored by its SHA-256 hash, for a user.
-
-| Field | Stored form | Meaning |
-| --- | --- | --- |
-| id | UUID<br>required<br>PK | Identifier of the reset token record. |
-| user_id | UUID<br>required<br>FK → users.id / delete CASCADE | User requesting password recovery. |
-| token_hash | VARCHAR(64)<br>required | Unique SHA-256 hash of the opaque reset token sent via email. |
-| created_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the token was requested and generated. |
-| expires_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Expiration time (15-30 minute TTL). |
-| consumed_at | TIMESTAMP(6) WITH TIME ZONE<br>optional | Time the token was consumed to set a new password. |
-
-### Relationships and rules
-
-- Each password reset token belongs to one user.
-- A token is single-use only: setting `consumed_at` invalidates further reset attempts.
-- Tokens older than `expires_at` are rejected with HTTP 400 Bad Request.
-- When a password reset succeeds, all existing active authentication sessions for that user are revoked.
-
-
 ## What the database guarantees
 
 | Guarantee | Effect |
@@ -193,10 +145,10 @@ perform those authentication operations.
 
 A user owns their profile, shopping lists, shopping sessions, and completed purchases. The
 backend must authorize every operation against the authenticated user's ID; a UUID supplied by a
-client does not establish ownership. A user's default budget is a profile preference copied into
-a shopping session when that session starts, not a shared or personal ledger.
+client does not establish ownership. A user's default budget is a profile preference; each
+shopping session stores its own budget value.
 
-Price observations are attributed to their author and remain private to that user in the MVP. The
+Price observations are attributed to their author and remain private to that user. The
 database records the author; catalog and pricing operations must also enforce owner-only access.
 Device names and device metadata are not part of the Mercadô domain model.
 

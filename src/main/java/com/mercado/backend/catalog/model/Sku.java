@@ -76,18 +76,14 @@ public class Sku {
     return sku;
   }
 
-  /** Creates a PROVISIONAL SKU entered by a shopper for a code no catalog knows. */
-  public static Sku createdByShopper(
-      UUID productId,
-      String variant,
-      BigDecimal packageQuantity,
-      UUID packageUnitId,
-      UUID userId,
-      Instant now) {
-    Sku sku = provisional(productId, now);
-    sku.createdByUserId = Objects.requireNonNull(userId, "userId is required");
-    sku.describe(variant, packageQuantity, packageUnitId, null, now);
-    return sku;
+  /** Provisional records without an external source are not selectable catalog evidence. */
+  public boolean isUnverifiedProvisional() {
+    return catalogStatus == CatalogStatus.PROVISIONAL && externalSourceCode == null;
+  }
+
+  public void deactivate(Instant now) {
+    active = false;
+    updatedAt = now;
   }
 
   /** True when a synchronization from {@code sourceCode} may overwrite this SKU. */

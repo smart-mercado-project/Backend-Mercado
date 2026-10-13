@@ -42,7 +42,8 @@ public class PurchaseController {
     @ApiResponse(responseCode = "200", description = "The session was already completed."),
     @ApiResponse(
         responseCode = "409",
-        description = "`EMPTY_CART` or `SHOPPING_SESSION_NOT_ACTIVE` (cancelled session).",
+        description =
+            "`EMPTY_CART`, `SHOPPING_SESSION_NOT_ACTIVE`, or `CATALOG_ITEM_UNAVAILABLE` for an active line linked to a deactivated SKU.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
   })
   public ResponseEntity<HistoryDtos.PurchaseResponse> complete(

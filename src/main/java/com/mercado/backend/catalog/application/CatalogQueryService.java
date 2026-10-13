@@ -46,6 +46,7 @@ public class CatalogQueryService {
 
   public Optional<SkuView> findActiveSku(UUID skuId) {
     return skus.findByIdAndActiveTrue(skuId)
+        .filter(sku -> !sku.isUnverifiedProvisional())
         .map(sku -> describeSkus(List.of(sku)).get(sku.getId()));
   }
 
