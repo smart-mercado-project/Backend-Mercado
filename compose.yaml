@@ -48,6 +48,8 @@ services:
       SEED_ENABLED: ${SEED_ENABLED:-true}
       SEED_USER_EMAIL: ${SEED_USER_EMAIL:-developer@example.test}
       SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-change-this-local-password}
+      SEED_USER_FIRST_NAME: ${SEED_USER_FIRST_NAME:-Developer}
+      SEED_USER_LAST_NAME: ${SEED_USER_LAST_NAME:-User}
     ports:
       - "${API_PORT:-18080}:8080"
     depends_on:

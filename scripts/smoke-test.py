@@ -85,14 +85,14 @@ def main():
     refresh_token = refreshed["refreshToken"]
     me = json.loads(request("/api/users/me", token=token))
     assert me["email"] == SEED_USER_EMAIL, "GET /api/users/me returned the wrong user"
-    assert me["firstName"] == SEED_USER_FIRST_NAME, "Seed user is missing firstName"
+    assert me["firstName"] == SEED_USER_FIRST_NAME, f"Seed user firstName mismatch: expected {SEED_USER_FIRST_NAME!r}, got {me!r}"
 
     updated = json.loads(request("/api/users/me", "PUT", {
         "firstName": "Updated",
         "lastName": "Name",
     }, token=token))
     assert updated["firstName"] == "Updated", "PUT /api/users/me did not update the profile"
-    request("/api/users/me", "PUT", {
+    request("/api/users/me", "PUT", {   
         "firstName": SEED_USER_FIRST_NAME,
         "lastName": SEED_USER_LAST_NAME,
     }, token=token)
