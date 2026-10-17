@@ -2,6 +2,7 @@ package com.mercado.backend.auth.config;
 
 import com.mercado.backend.auth.model.User;
 import com.mercado.backend.auth.repository.UserRepository;
+import com.mercado.backend.common.model.UserName;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -31,10 +32,10 @@ public class DevelopmentUserSeeder {
     if (!users.existsByEmail(email)) {
       users.save(
           new User(
-              seedProperties.firstName(),
-              seedProperties.lastName(),
+              new UserName(seedProperties.firstName(), seedProperties.lastName()),
               email,
-              passwordEncoder.encode(seedProperties.password())));
+              passwordEncoder.encode(seedProperties.password()),
+              seedProperties.defaultBudgetAmount()));
     }
   }
 }

@@ -1,3 +1,6 @@
 package com.mercado.backend.user.application;
 
-public record UpdateUserCommand(String firstName, String lastName, String email) {}
+import java.math.BigDecimal;
+
+public record UpdateUserCommand(
+    String fullName, boolean defaultBudgetProvided, BigDecimal defaultBudgetAmount) {}

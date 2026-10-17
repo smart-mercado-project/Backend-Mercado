@@ -52,6 +52,7 @@ services:
       SEED_USER_LAST_NAME: ${SEED_USER_LAST_NAME:-User}
       CATALOG_PROVIDER: ${CATALOG_PROVIDER:-none}
       OPEN_FACTS_USER_AGENT: ${OPEN_FACTS_USER_AGENT:-Mercado/0.1 (mercado-dev@example.com)}
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-none}
     ports:
       - "${API_PORT:-18080}:8080"
     depends_on:

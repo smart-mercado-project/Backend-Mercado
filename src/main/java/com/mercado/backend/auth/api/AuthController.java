@@ -4,7 +4,9 @@ import com.mercado.backend.auth.api.AuthDtos.LoginRequest;
 import com.mercado.backend.auth.api.AuthDtos.LogoutRequest;
 import com.mercado.backend.auth.api.AuthDtos.RefreshRequest;
 import com.mercado.backend.auth.api.AuthDtos.RegisterRequest;
+import com.mercado.backend.auth.api.AuthDtos.ResendVerificationRequest;
 import com.mercado.backend.auth.api.AuthDtos.TokenResponse;
+import com.mercado.backend.auth.api.AuthDtos.VerifyRegistrationRequest;
 import com.mercado.backend.auth.application.AuthService;
 import com.mercado.backend.auth.application.IssuedAuthentication;
 import com.mercado.backend.common.api.ApiProblemDetail;
@@ -46,14 +48,45 @@ public class AuthController {
   @Operation(
       summary = "Register",
       description =
-          "Creates a user and starts a device session. The JSON response contains "
-              + "`accessToken` and `refreshToken`. Store the refresh token using the secure "
-              + "storage provided by the client platform; send it only to the refresh and logout "
-              + "endpoints over HTTPS.")
+          "Starts the registration. Sends a 6-digit verification code to the given email. "
+              + "The user is only created after the code is confirmed in `/register/verify`.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "202", description = "Verification code sent."),
+    @ApiResponse(
+        responseCode = "400",
+        description = "Request validation failed or the password exceeds the supported byte limit.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
+    @ApiResponse(
+        responseCode = "409",
+        description = "A user already exists for this email address.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
+    @ApiResponse(
+        responseCode = "429",
+        description = "A code was requested too recently.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
+    @ApiResponse(
+        responseCode = "503",
+        description = "The verification email could not be sent.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
+  })
+  public ResponseEntity<Void> register(@Valid @RequestBody RegisterRequest request) {
+    authService.startRegistration(mapper.toCommand(request));
+    return ResponseEntity.accepted().build();
+  }
+
+  @PostMapping("/register/verify")
+  @Operation(
+      summary = "Verify registration",
+      description =
+          "Completes the registration by validating the 6-digit code sent to the user's email. "
+              + "On success the user is created and the device session is started: the JSON "
+              + "response contains `accessToken` and `refreshToken`. A wrong code consumes one "
+              + "attempt; after too many attempts or when the code expires, the registration "
+              + "must be started again.")
   @ApiResponses({
     @ApiResponse(
         responseCode = "201",
-        description = "User created and device credentials issued.",
+        description = "Email confirmed, user created and device credentials issued.",
         content =
             @Content(
                 schema = @Schema(implementation = TokenResponse.class),
@@ -63,15 +96,46 @@ public class AuthController {
                             "{\"accessToken\":\"<jwt>\",\"refreshToken\":\"<opaque-refresh-token>\"}"))),
     @ApiResponse(
         responseCode = "400",
-        description = "Request validation failed or the password exceeds the supported byte limit.",
+        description =
+            "Request validation failed, or the code is invalid, expired or the attempt limit was reached.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
     @ApiResponse(
         responseCode = "409",
         description = "A user already exists for this email address.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
   })
-  public ResponseEntity<TokenResponse> register(@Valid @RequestBody RegisterRequest request) {
-    return issueResponse(authService.register(mapper.toCommand(request)), HttpStatus.CREATED);
+  public ResponseEntity<TokenResponse> verifyRegistration(
+      @Valid @RequestBody VerifyRegistrationRequest request) {
+    return issueResponse(
+        authService.verifyRegistration(mapper.toCommand(request)), HttpStatus.CREATED);
+  }
+
+  @PostMapping("/register/resend")
+  @Operation(
+      summary = "Resend verification code",
+      description =
+          "Sends a new 6-digit code to the email of a pending registration. The previous code "
+              + "is invalidated and the attempt counter is reset. Returns 202 whether or not a "
+              + "registration is pending for the email, to prevent user enumeration.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "202", description = "Request accepted."),
+    @ApiResponse(
+        responseCode = "400",
+        description = "Request validation failed.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
+    @ApiResponse(
+        responseCode = "429",
+        description = "A code was requested too recently. Wait before trying again.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
+    @ApiResponse(
+        responseCode = "503",
+        description = "The verification email could not be sent.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
+  })
+  public ResponseEntity<Void> resendVerificationCode(
+      @Valid @RequestBody ResendVerificationRequest request) {
+    authService.resendVerificationCode(mapper.toCommand(request));
+    return ResponseEntity.accepted().build();
   }
 
   @PostMapping("/login")

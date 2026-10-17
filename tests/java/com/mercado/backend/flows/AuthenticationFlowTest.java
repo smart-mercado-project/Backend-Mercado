@@ -21,88 +21,92 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 
 class AuthenticationFlowTest extends IntegrationTestSupport {
+  private static final String PASSWORD = "correct-horse-battery";
+
   @Autowired JwtEncoder jwtEncoder;
 
   @Test
-  void registerLoginAndEmailNormalizationWorkAgainstPostgresql() {
+  void registrationCreatesTheUserOnlyAfterEmailVerification() {
     String email = "api-test-" + System.nanoTime() + "@example.test";
-    String firstName = "Api";
-    String lastName = "Test";
-    ResponseEntity<Map> registration =
-        http.postForEntity(
-            url("/api/authentication/register"),
-            Map.of(
-                "email",
-                email,
-                "password",
-                "correct-horse-battery",
-                "firstName",
-                firstName,
-                "lastName",
-                lastName),
-            Map.class);
 
-    assertThat(registration.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-    assertThat(registration.getBody()).doesNotContainKeys("tokenType", "expiresInSeconds");
-    assertThat(registration.getBody()).containsKeys("accessToken", "refreshToken");
-    ResponseEntity<Map> duplicate =
-        http.postForEntity(
-            url("/api/authentication/register"),
-            Map.of(
-                "email",
-                email,
-                "password",
-                "correct-horse-battery",
-                "firstName",
-                firstName,
-                "lastName",
-                lastName),
-            Map.class);
+    ResponseEntity<Map> started = startRegistration(email);
+    assertThat(started.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+    String code = mail.lastCodeFor(email);
+    assertThat(code).matches("\\d{6}");
+
+    // a conta ainda não existe antes de confirmar o código
+    assertThat(login(email, PASSWORD).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+
+    ResponseEntity<Map> verified = verify(email, code);
+    assertThat(verified.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    assertThat(verified.getBody()).doesNotContainKeys("tokenType", "expiresInSeconds");
+    assertThat(verified.getBody()).containsKeys("accessToken", "refreshToken");
+
+    // o código só vale uma vez
+    ResponseEntity<Map> replay = verify(email, code);
+    assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(replay.getBody()).containsEntry("code", "INVALID_VERIFICATION_CODE");
+
+    ResponseEntity<Map> duplicate = startRegistration(email);
     assertThat(duplicate.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
 
-    ResponseEntity<Map> invalidLogin =
-        http.postForEntity(
-            url("/api/authentication/login"),
-            Map.of("email", email, "password", "wrong-password"),
-            Map.class);
-    assertThat(invalidLogin.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    assertThat(login(email, "wrong-password").getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    assertThat(login(email, "🔥".repeat(19)).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+    assertThat(login(email.toUpperCase(), PASSWORD).getStatusCode()).isEqualTo(HttpStatus.OK);
+  }
 
-    ResponseEntity<Map> oversizedLogin =
-        http.postForEntity(
-            url("/api/authentication/login"),
-            Map.of("email", email, "password", "🔥".repeat(19)),
-            Map.class);
-    assertThat(oversizedLogin.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+  @Test
+  void wrongCodesAreCountedAndTheRegistrationIsLockedAfterTooManyAttempts() {
+    String email = "attempts-test-" + System.nanoTime() + "@example.test";
+    startRegistration(email);
+    String code = mail.lastCodeFor(email);
+    String wrongCode = "000000".equals(code) ? "111111" : "000000";
 
-    ResponseEntity<Map> login =
-        http.postForEntity(
-            url("/api/authentication/login"),
-            Map.of("email", email.toUpperCase(), "password", "correct-horse-battery"),
-            Map.class);
-    assertThat(login.getStatusCode()).isEqualTo(HttpStatus.OK);
-    assertThat(login.getBody()).doesNotContainKeys("tokenType", "expiresInSeconds");
+    for (int attempt = 1; attempt <= 4; attempt++) {
+      ResponseEntity<Map> wrong = verify(email, wrongCode);
+      assertThat(wrong.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+      assertThat(wrong.getBody()).containsEntry("code", "INVALID_VERIFICATION_CODE");
+    }
+
+    ResponseEntity<Map> locked = verify(email, wrongCode);
+    assertThat(locked.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(locked.getBody()).containsEntry("code", "TOO_MANY_VERIFICATION_ATTEMPTS");
+
+    // o cadastro pendente foi apagado: nem o código certo funciona mais
+    ResponseEntity<Map> afterLock = verify(email, code);
+    assertThat(afterLock.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(afterLock.getBody()).containsEntry("code", "INVALID_VERIFICATION_CODE");
+  }
+
+  @Test
+  void verifyWithoutPendingRegistrationAndInvalidCodeFormatAreRejected() {
+    ResponseEntity<Map> unknown = verify("nobody-" + System.nanoTime() + "@example.test", "123456");
+    assertThat(unknown.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(unknown.getBody()).containsEntry("code", "INVALID_VERIFICATION_CODE");
+
+    ResponseEntity<Map> badFormat = verify("nobody@example.test", "abc");
+    assertThat(badFormat.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(badFormat.getBody()).containsEntry("title", "Validation failed");
+  }
+
+  @Test
+  void resendIsRateLimitedAndDoesNotRevealUnknownEmails() {
+    String email = "resend-test-" + System.nanoTime() + "@example.test";
+    startRegistration(email);
+
+    ResponseEntity<Map> tooSoon = resend(email);
+    assertThat(tooSoon.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+    assertThat(tooSoon.getBody()).containsEntry("code", "CODE_RESEND_TOO_SOON");
+
+    ResponseEntity<Map> unknown = resend("nobody-" + System.nanoTime() + "@example.test");
+    assertThat(unknown.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
   }
 
   @Test
   void refreshTokensRotateAndReplayRevokesTheSession() {
     String email = "refresh-test-" + System.nanoTime() + "@example.test";
-    String firstName = "Api";
-    String lastName = "Test";
-    ResponseEntity<Map> registration =
-        http.postForEntity(
-            url("/api/authentication/register"),
-            Map.of(
-                "email",
-                email,
-                "password",
-                "correct-horse-battery",
-                "firstName",
-                firstName,
-                "lastName",
-                lastName),
-            Map.class);
-    assertThat(registration.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-    String originalRefreshToken = (String) registration.getBody().get("refreshToken");
+    Map registration = registerAndVerify(email);
+    String originalRefreshToken = (String) registration.get("refreshToken");
 
     ResponseEntity<Map> refreshed =
         http.postForEntity(
@@ -176,11 +180,12 @@ class AuthenticationFlowTest extends IntegrationTestSupport {
         http.postForEntity(
             url("/api/authentication/register"),
             Map.of(
-                "firstName", "Unicode",
-                "lastName", "Tester",
+                "fullName", "Unicode Tester",
                 "email", "unicode-password@example.test",
                 "password", "🔥".repeat(19)),
             Map.class);
+    assertThat(oversizedPassword.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(oversizedPassword.getBody()).containsEntry("code", "PASSWORD_TOO_LONG");
 
     ResponseEntity<String> scalar = http.getForEntity(url("/docs"), String.class);
     assertThat(scalar.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -188,6 +193,37 @@ class AuthenticationFlowTest extends IntegrationTestSupport {
     ResponseEntity<String> openApi = http.getForEntity(url("/api"), String.class);
     assertThat(openApi.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(openApi.getBody()).contains("/api/authentication/register");
+  }
+
+  private ResponseEntity<Map> startRegistration(String email) {
+    return http.postForEntity(
+        url("/api/authentication/register"),
+        Map.of("fullName", "Api Test", "email", email, "password", PASSWORD),
+        Map.class);
+  }
+
+  private ResponseEntity<Map> verify(String email, String code) {
+    return http.postForEntity(
+        url("/api/authentication/register/verify"),
+        Map.of("email", email, "code", code),
+        Map.class);
+  }
+
+  private ResponseEntity<Map> resend(String email) {
+    return http.postForEntity(
+        url("/api/authentication/register/resend"), Map.of("email", email), Map.class);
+  }
+
+  private ResponseEntity<Map> login(String email, String password) {
+    return http.postForEntity(
+        url("/api/authentication/login"), Map.of("email", email, "password", password), Map.class);
+  }
+
+  private Map registerAndVerify(String email) {
+    assertThat(startRegistration(email).getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+    ResponseEntity<Map> verified = verify(email, mail.lastCodeFor(email));
+    assertThat(verified.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    return verified.getBody();
   }
 
   private String token(String issuer, String audience, Instant issuedAt) {

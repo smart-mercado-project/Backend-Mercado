@@ -2,8 +2,9 @@ package com.mercado.backend.user.application;
 
 import com.mercado.backend.auth.model.User;
 import com.mercado.backend.auth.repository.UserRepository;
+import com.mercado.backend.common.model.UserName;
 import com.mercado.backend.user.api.UserDtos.UserResponse;
-import java.util.Objects;
+import java.math.BigDecimal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,32 +23,35 @@ public class UserService {
         users
             .findByEmail(email)
             .orElseThrow(() -> new ResourceNotFoundException("User not found for email: " + email));
-    return new UserResponse(user.getId(), user.getFirstName(), user.getLastName(), user.getEmail());
+    return new UserResponse(
+        user.getFullName(), user.getEmail(), user.getDefaultBudgetAmount(), user.getUpdatedAt());
   }
 
   @Transactional
-  public UserResponse updateCurrentUser(String email, UpdateUserCommand request) {
+  public UserResponse updateCurrentUser(String email, UpdateUserCommand command) {
     User user =
         users
             .findByEmail(email)
             .orElseThrow(() -> new ResourceNotFoundException("User not found for email: " + email));
 
-    String firstName = Objects.requireNonNullElse(request.firstName(), user.getFirstName());
-    String lastName = Objects.requireNonNullElse(request.lastName(), user.getLastName());
+    UserName name =
+        command.fullName() == null
+            ? new UserName(user.getFirstName(), user.getLastName())
+            : UserName.fromFullName(command.fullName());
 
-    String newEmail =
-        User.normalizeEmail(Objects.requireNonNullElse(request.email(), user.getEmail()));
-    if (!newEmail.equalsIgnoreCase(user.getEmail()) && users.existsByEmail(newEmail)) {
-      throw new EmailAlreadyExistsException(newEmail);
-    }
+    BigDecimal budget =
+        command.defaultBudgetProvided()
+            ? command.defaultBudgetAmount()
+            : user.getDefaultBudgetAmount();
 
-    user.setFirstName(firstName);
-    user.setLastName(lastName);
-    user.setEmail(newEmail);
+    user.updateProfile(name, budget);
 
     User saved = users.save(user);
 
     return new UserResponse(
-        saved.getId(), saved.getFirstName(), saved.getLastName(), saved.getEmail());
+        saved.getFullName(),
+        saved.getEmail(),
+        saved.getDefaultBudgetAmount(),
+        saved.getUpdatedAt());
   }
 }

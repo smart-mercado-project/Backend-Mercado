@@ -3,30 +3,48 @@ package com.mercado.backend.auth.api;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 
 public final class AuthDtos {
   private AuthDtos() {}
 
-  @Schema(name = "RegisterRequest", description = "Credentials for creating a user.")
+  @Schema(name = "RegisterRequest", description = "Information for registering a new user.")
   public record RegisterRequest(
-      @Schema(description = "User's first name.", example = "Ana")
+      @Schema(description = "User's name.", example = "Ana García")
           @NotBlank
-          @Size(min = 1, max = 50)
-          String firstName,
-      @Schema(description = "User's last name.", example = "García")
-          @NotBlank
-          @Size(min = 1, max = 50)
-          String lastName,
+          @Size(min = 1, max = 200)
+          String fullName,
       @Schema(description = "User email address.", example = "ana@example.com")
           @NotBlank
           @Email
           @Size(max = 254)
           String email,
-      @Schema(description = "Password with at least 12 characters and no more than 72 UTF-8 bytes.")
+      @Schema(description = "Password with at least 6 characters and no more than 72 UTF-8 bytes.")
           @NotBlank
-          @Size(min = 12, max = 72)
-          String password) {}
+          @Size(min = 6, max = 72)
+          String password,
+      @Schema(description = "User's default budget amount.", example = "1000.00")
+          BigDecimal defaultBudgetAmount) {}
+
+  @Schema(name = "VerifyRegistrationRequest", description = "Verifies a new user registration.")
+  public record VerifyRegistrationRequest(
+      @Schema(description = "Email used in the registration.", example = "ana@example.com")
+          @NotBlank
+          @Email
+          String email,
+      @Schema(description = "6-digit code sent by email.", example = "483920")
+          @NotBlank
+          @Pattern(regexp = "\\d{6}")
+          String code) {}
+
+  @Schema(name = "ResendVerificationRequest", description = "Resends the verification code.")
+  public record ResendVerificationRequest(
+      @Schema(description = "Email used in the registration.", example = "ana@example.com")
+          @NotBlank
+          @Email
+          String email) {}
 
   @Schema(name = "LoginRequest", description = "Credentials for an existing user.")
   public record LoginRequest(

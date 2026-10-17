@@ -11,6 +11,7 @@ import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRe
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -31,10 +32,13 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
       "app.security.jwt.audience=backend-api",
       "app.security.jwt.access-token-ttl=900"
     })
+@Import(TestMailConfig.class)
 @AutoConfigureTestRestTemplate
 public abstract class IntegrationTestSupport {
   @ServiceConnection
   protected static final PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:18");
+
+  @Autowired protected CapturingMailProvider mail;
 
   static {
     postgres.start();
@@ -48,24 +52,25 @@ public abstract class IntegrationTestSupport {
     return "http://localhost:" + port + path;
   }
 
-  /** Registers a new user with a unique email and returns its access token. */
+  /** Registers a new user with a unique email and returns its a TestUser. */
   protected TestUser registerUser() {
-    String email = "user-" + System.nanoTime() + "@example.test";
-    ResponseEntity<Map> registration =
+    String email = "user-" + System.nanoTime() + "@example.test"; // em minúsculas
+    String password = "correct-horse-battery";
+
+    ResponseEntity<Map> started =
         http.postForEntity(
             url("/api/authentication/register"),
-            Map.of(
-                "firstName",
-                "Test",
-                "lastName",
-                "User",
-                "email",
-                email,
-                "password",
-                "correct-horse-battery"),
+            Map.of("fullName", "Test User", "email", email, "password", password),
             Map.class);
-    assertThat(registration.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-    return new TestUser(email, (String) registration.getBody().get("accessToken"));
+    assertThat(started.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+
+    ResponseEntity<Map> verified =
+        http.postForEntity(
+            url("/api/authentication/register/verify"),
+            Map.of("email", email, "code", mail.lastCodeFor(email)),
+            Map.class);
+    assertThat(verified.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    return new TestUser(email, (String) verified.getBody().get("accessToken"));
   }
 
   /** Sends an authenticated JSON request; {@code user} may be null for anonymous calls. */

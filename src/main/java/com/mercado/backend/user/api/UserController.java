@@ -64,7 +64,7 @@ public class UserController {
   @Operation(
       summary = "Update current user profile",
       description =
-          "Updates the profile data (first name and last name) of the currently authenticated user.",
+          "Updates the profile of the authenticated user. Both fields are optional: omitted fields keep their saved value, and defaultBudgetAmount: null clears the default budget.",
       security = @SecurityRequirement(name = "bearerAuth"))
   @ApiResponses({
     @ApiResponse(
