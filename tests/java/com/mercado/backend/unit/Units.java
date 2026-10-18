@@ -15,9 +15,13 @@ final class Units {
   static final Unit UNIT = unit("10000000-0000-0000-0000-000000000007", "UNIT", "un", "COUNT", "1");
   static final Unit PACKAGE =
       unit("10000000-0000-0000-0000-000000000008", "PACKAGE", "pacote", "PACKAGE_COUNT", "1");
+  static final Unit WASH =
+      unit("10000000-0000-0000-0000-000000000009", "WASH", "lavagem", "WASH", "1");
+  static final Unit SERVING =
+      unit("10000000-0000-0000-0000-000000000010", "SERVING", "porção", "SERVING", "1");
 
   static final MeasurementUnitCatalog CATALOG =
-      MeasurementUnitCatalog.of(List.of(G, KG, ML, L, UNIT, PACKAGE));
+      MeasurementUnitCatalog.of(List.of(G, KG, ML, L, UNIT, PACKAGE, WASH, SERVING));
 
   private Units() {}
 

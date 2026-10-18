@@ -176,6 +176,9 @@ presentation; it does not contain the product description or price. Leading zero
 | GET | `/api/me/item-history?q=&sort=recent\|frequent` | Items bought before with their last price |
 | GET | `/api/catalog/lookup?barcode=` | Product identity by barcode/GTIN; never a price |
 | GET | `/api/catalog/skus?q=` | Local catalog search by name, brand, or barcode prefix |
+| GET, POST | `/api/comparisons` | Compare N products on a normalized unit-price basis (read-only) |
+| GET | `/api/comparison-groups` | Active comparison groups (`KG`, `L`, ...) |
+| GET, POST | `/api/price-observations` | List or record private price observations for catalog SKUs |
 
 Every session change returns the whole session with a `summary` (`totalAmount`,
 `remainingAmount`, `budgetUsedPercent`, `overBudget`). The budget is informational: it never
@@ -264,7 +267,7 @@ src/main/java/com/mercado/backend/
   measurement/    dimensions, units, and unit conversion
   shopping/       shopping sessions, cart, pricing, and substitutions
   planning/model/ reusable shopping lists and list items
-  pricing/        private price observations
+  pricing/        private price observations and normalized product comparisons
   profile/model/  user profile
   store/model/    store references
   integration/    replaceable external-catalog adapters: openfacts/ and none/
