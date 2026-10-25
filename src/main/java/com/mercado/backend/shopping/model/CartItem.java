@@ -1,0 +1,171 @@
+package com.mercado.backend.shopping.model;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Table(name = "cart_items")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class CartItem {
+  @Id private UUID id;
+
+  @Column(name = "shopping_session_id", nullable = false)
+  private UUID shoppingSessionId;
+
+  @Column(name = "sku_id")
+  private UUID skuId;
+
+  @Column(name = "session_list_item_id")
+  private UUID sessionListItemId;
+
+  @Column(name = "price_observation_id")
+  private UUID priceObservationId;
+
+  @Column(name = "name_snapshot", nullable = false, length = 200)
+  private String nameSnapshot;
+
+  @Column(name = "brand_snapshot", length = 120)
+  private String brandSnapshot;
+
+  @Column(name = "variant_snapshot", length = 160)
+  private String variantSnapshot;
+
+  @Column(name = "package_quantity_snapshot", precision = 18, scale = 6)
+  private BigDecimal packageQuantitySnapshot;
+
+  @Column(name = "package_unit_id_snapshot")
+  private UUID packageUnitIdSnapshot;
+
+  @Column(nullable = false, precision = 18, scale = 6)
+  private BigDecimal quantity;
+
+  @Column(name = "quantity_unit_id", nullable = false)
+  private UUID quantityUnitId;
+
+  @Column(name = "price_amount", nullable = false, precision = 14, scale = 2)
+  private BigDecimal priceAmount;
+
+  @Column(name = "price_basis_quantity", nullable = false, precision = 18, scale = 6)
+  private BigDecimal priceBasisQuantity;
+
+  @Column(name = "price_basis_unit_id", nullable = false)
+  private UUID priceBasisUnitId;
+
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, length = 16)
+  private CartItemStatus status;
+
+  @Column(name = "added_at", nullable = false)
+  private Instant addedAt;
+
+  @Column(name = "updated_at", nullable = false)
+  private Instant updatedAt;
+
+  @Version
+  @Column(nullable = false)
+  private long version;
+
+  public static CartItem create(
+      UUID shoppingSessionId, UUID sessionListItemId, CartItemDetails details, Instant now) {
+    CartItem item = new CartItem();
+    item.id = UUID.randomUUID();
+    item.shoppingSessionId = Objects.requireNonNull(shoppingSessionId, "session is required");
+    item.sessionListItemId = sessionListItemId;
+    item.status = CartItemStatus.ACTIVE;
+    item.addedAt = now;
+    item.apply(details, now);
+    return item;
+  }
+
+  public boolean isActive() {
+    return status == CartItemStatus.ACTIVE;
+  }
+
+  public boolean isRemoved() {
+    return status == CartItemStatus.REMOVED;
+  }
+
+  public CartItemDetails details() {
+    return new CartItemDetails(
+        skuId,
+        nameSnapshot,
+        brandSnapshot,
+        variantSnapshot,
+        packageQuantitySnapshot,
+        packageUnitIdSnapshot,
+        quantity,
+        quantityUnitId,
+        priceAmount,
+        priceBasisUnitId);
+  }
+
+  public void update(CartItemDetails details, Instant now) {
+    requireActive();
+    if (!Objects.equals(details.skuId(), skuId)) {
+      throw new IllegalArgumentException("The catalog SKU of a cart item cannot change");
+    }
+    apply(details, now);
+  }
+
+  public void link(UUID sessionListItemId, Instant now) {
+    requireActive();
+    this.sessionListItemId = sessionListItemId;
+    this.updatedAt = now;
+  }
+
+  public void remove(Instant now) {
+    requireActive();
+    status = CartItemStatus.REMOVED;
+    updatedAt = now;
+  }
+
+  /** Marks this line as replaced by a substitution. */
+  public void replace(Instant now) {
+    requireActive();
+    status = CartItemStatus.REPLACED;
+    updatedAt = now;
+  }
+
+  /** Restores a replaced line when its substitution is reverted. */
+  public void restore(Instant now) {
+    if (status != CartItemStatus.REPLACED) {
+      throw new IllegalStateException("Only a replaced cart item can be restored");
+    }
+    status = CartItemStatus.ACTIVE;
+    updatedAt = now;
+  }
+
+  private void apply(CartItemDetails details, Instant now) {
+    skuId = details.skuId();
+    nameSnapshot = details.name();
+    brandSnapshot = details.brand();
+    variantSnapshot = details.variant();
+    packageQuantitySnapshot = details.packageQuantity();
+    packageUnitIdSnapshot = details.packageUnitId();
+    quantity = details.quantity();
+    quantityUnitId = details.quantityUnitId();
+    priceAmount = details.priceAmount();
+    priceBasisQuantity = BigDecimal.ONE;
+    priceBasisUnitId = details.priceUnitId();
+    updatedAt = now;
+  }
+
+  private void requireActive() {
+    if (!isActive()) {
+      throw new IllegalStateException("Cart item " + id + " is " + status);
+    }
+  }
+}

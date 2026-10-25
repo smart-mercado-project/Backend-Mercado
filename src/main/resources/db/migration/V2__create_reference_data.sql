@@ -1,0 +1,146 @@
+CREATE TABLE measurement_dimensions (
+    id UUID NOT NULL,
+    code VARCHAR(32) NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_measurement_dimensions_code UNIQUE (code)
+);
+
+CREATE TABLE measurement_units (
+    id UUID NOT NULL,
+    dimension_id UUID NOT NULL,
+    code VARCHAR(32) NOT NULL,
+    symbol VARCHAR(16) NOT NULL,
+    factor_to_base NUMERIC(24, 12) NOT NULL,
+    is_base BOOLEAN NOT NULL DEFAULT FALSE,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_measurement_units_code UNIQUE (code),
+    CONSTRAINT ck_measurement_units_factor_positive CHECK (factor_to_base > 0),
+    CONSTRAINT fk_measurement_units_dimension
+        FOREIGN KEY (dimension_id) REFERENCES measurement_dimensions (id) ON DELETE RESTRICT
+);
+
+CREATE UNIQUE INDEX uk_measurement_units_one_base_per_dimension
+    ON measurement_units (dimension_id) WHERE is_base;
+
+CREATE TABLE stores (
+    id UUID NOT NULL,
+    display_name VARCHAR(160) NULL,
+    created_at TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    PRIMARY KEY (id)
+);
+
+CREATE TABLE categories (
+    id UUID NOT NULL,
+    parent_id UUID NULL,
+    name VARCHAR(120) NOT NULL,
+    slug VARCHAR(140) NOT NULL,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_categories_slug UNIQUE (slug),
+    CONSTRAINT ck_categories_not_own_parent CHECK (parent_id IS NULL OR parent_id <> id),
+    CONSTRAINT fk_categories_parent
+        FOREIGN KEY (parent_id) REFERENCES categories (id) ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_categories_parent_sort ON categories (parent_id, sort_order, name);
+
+INSERT INTO measurement_dimensions (id, code) VALUES
+    ('00000000-0000-0000-0000-000000000001', 'MASS'),
+    ('00000000-0000-0000-0000-000000000002', 'VOLUME'),
+    ('00000000-0000-0000-0000-000000000003', 'LENGTH'),
+    ('00000000-0000-0000-0000-000000000004', 'COUNT'),
+    ('00000000-0000-0000-0000-000000000005', 'PACKAGE_COUNT'),
+    ('00000000-0000-0000-0000-000000000006', 'WASH'),
+    ('00000000-0000-0000-0000-000000000007', 'SERVING');
+
+INSERT INTO measurement_units
+    (id, dimension_id, code, symbol, factor_to_base, is_base) VALUES
+    ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000001', 'G', 'g', 1, TRUE),
+    ('10000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001', 'KG', 'kg', 1000, FALSE),
+    ('10000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', 'ML', 'ml', 1, TRUE),
+    ('10000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000002', 'L', 'L', 1000, FALSE),
+    ('10000000-0000-0000-0000-000000000005', '00000000-0000-0000-0000-000000000003', 'M', 'm', 1, TRUE),
+    ('10000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-000000000003', 'CM', 'cm', 0.01, FALSE),
+    ('10000000-0000-0000-0000-000000000007', '00000000-0000-0000-0000-000000000004', 'UNIT', 'un', 1, TRUE),
+    ('10000000-0000-0000-0000-000000000008', '00000000-0000-0000-0000-000000000005', 'PACKAGE', 'pacote', 1, TRUE),
+    ('10000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000006', 'WASH', 'lavagem', 1, TRUE),
+    ('10000000-0000-0000-0000-000000000010', '00000000-0000-0000-0000-000000000007', 'SERVING', 'porção', 1, TRUE);
+
+INSERT INTO categories (id, parent_id, name, slug, sort_order, created_at, updated_at)
+SELECT seed.id::uuid, seed.parent_id::uuid, seed.name, seed.slug, seed.sort_order, now(), now()
+FROM (VALUES
+    ('20000000-0000-0000-0000-000000000001', NULL, 'Produce', 'produce', 10),
+    ('21000000-0000-0000-0001-000000000001', '20000000-0000-0000-0000-000000000001', 'Fruits', 'produce-fruits', 10),
+    ('21000000-0000-0000-0001-000000000002', '20000000-0000-0000-0000-000000000001', 'Vegetables', 'produce-vegetables', 20),
+    ('21000000-0000-0000-0001-000000000003', '20000000-0000-0000-0000-000000000001', 'Eggs', 'produce-eggs', 30),
+    ('20000000-0000-0000-0000-000000000002', NULL, 'Meat & Seafood', 'meat-and-seafood', 20),
+    ('21000000-0000-0000-0002-000000000001', '20000000-0000-0000-0000-000000000002', 'Beef', 'meat-and-seafood-beef', 10),
+    ('21000000-0000-0000-0002-000000000002', '20000000-0000-0000-0000-000000000002', 'Poultry', 'meat-and-seafood-poultry', 20),
+    ('21000000-0000-0000-0002-000000000003', '20000000-0000-0000-0000-000000000002', 'Pork', 'meat-and-seafood-pork', 30),
+    ('21000000-0000-0000-0002-000000000004', '20000000-0000-0000-0000-000000000002', 'Fish & Seafood', 'meat-and-seafood-fish-and-seafood', 40),
+    ('20000000-0000-0000-0000-000000000003', NULL, 'Dairy & Deli', 'dairy-and-deli', 30),
+    ('21000000-0000-0000-0003-000000000001', '20000000-0000-0000-0000-000000000003', 'Milk', 'dairy-and-deli-milk', 10),
+    ('21000000-0000-0000-0003-000000000002', '20000000-0000-0000-0000-000000000003', 'Yogurt & Fermented', 'dairy-and-deli-yogurt-and-fermented', 20),
+    ('21000000-0000-0000-0003-000000000003', '20000000-0000-0000-0000-000000000003', 'Cheese', 'dairy-and-deli-cheese', 30),
+    ('21000000-0000-0000-0003-000000000004', '20000000-0000-0000-0000-000000000003', 'Butter & Margarine', 'dairy-and-deli-butter-and-margarine', 40),
+    ('21000000-0000-0000-0003-000000000005', '20000000-0000-0000-0000-000000000003', 'Cold Cuts & Sausages', 'dairy-and-deli-cold-cuts-and-sausages', 50),
+    ('20000000-0000-0000-0000-000000000004', NULL, 'Bakery', 'bakery', 40),
+    ('21000000-0000-0000-0004-000000000001', '20000000-0000-0000-0000-000000000004', 'Bread', 'bakery-bread', 10),
+    ('21000000-0000-0000-0004-000000000002', '20000000-0000-0000-0000-000000000004', 'Cakes & Toasts', 'bakery-cakes-and-toasts', 20),
+    ('20000000-0000-0000-0000-000000000005', NULL, 'Pantry', 'pantry', 50),
+    ('21000000-0000-0000-0005-000000000001', '20000000-0000-0000-0000-000000000005', 'Rice & Beans', 'pantry-rice-and-beans', 10),
+    ('21000000-0000-0000-0005-000000000002', '20000000-0000-0000-0000-000000000005', 'Pasta', 'pantry-pasta', 20),
+    ('21000000-0000-0000-0005-000000000003', '20000000-0000-0000-0000-000000000005', 'Flour & Baking', 'pantry-flour-and-baking', 30),
+    ('21000000-0000-0000-0005-000000000004', '20000000-0000-0000-0000-000000000005', 'Oils', 'pantry-oils', 40),
+    ('21000000-0000-0000-0005-000000000005', '20000000-0000-0000-0000-000000000005', 'Sugar & Sweeteners', 'pantry-sugar-and-sweeteners', 50),
+    ('21000000-0000-0000-0005-000000000006', '20000000-0000-0000-0000-000000000005', 'Coffee & Tea', 'pantry-coffee-and-tea', 60),
+    ('21000000-0000-0000-0005-000000000007', '20000000-0000-0000-0000-000000000005', 'Breakfast', 'pantry-breakfast', 70),
+    ('21000000-0000-0000-0005-000000000008', '20000000-0000-0000-0000-000000000005', 'Sauces & Seasonings', 'pantry-sauces-and-seasonings', 80),
+    ('21000000-0000-0000-0005-000000000009', '20000000-0000-0000-0000-000000000005', 'Canned & Preserved', 'pantry-canned-and-preserved', 90),
+    ('21000000-0000-0000-0005-000000000010', '20000000-0000-0000-0000-000000000005', 'Cookies & Crackers', 'pantry-cookies-and-crackers', 100),
+    ('21000000-0000-0000-0005-000000000011', '20000000-0000-0000-0000-000000000005', 'Sweets & Desserts', 'pantry-sweets-and-desserts', 110),
+    ('21000000-0000-0000-0005-000000000012', '20000000-0000-0000-0000-000000000005', 'Snacks', 'pantry-snacks', 120),
+    ('20000000-0000-0000-0000-000000000006', NULL, 'Beverages', 'beverages', 60),
+    ('21000000-0000-0000-0006-000000000001', '20000000-0000-0000-0000-000000000006', 'Water', 'beverages-water', 10),
+    ('21000000-0000-0000-0006-000000000002', '20000000-0000-0000-0000-000000000006', 'Soft Drinks', 'beverages-soft-drinks', 20),
+    ('21000000-0000-0000-0006-000000000003', '20000000-0000-0000-0000-000000000006', 'Juices', 'beverages-juices', 30),
+    ('21000000-0000-0000-0006-000000000004', '20000000-0000-0000-0000-000000000006', 'Beer', 'beverages-beer', 40),
+    ('21000000-0000-0000-0006-000000000005', '20000000-0000-0000-0000-000000000006', 'Wine', 'beverages-wine', 50),
+    ('21000000-0000-0000-0006-000000000006', '20000000-0000-0000-0000-000000000006', 'Spirits', 'beverages-spirits', 60),
+    ('21000000-0000-0000-0006-000000000007', '20000000-0000-0000-0000-000000000006', 'Energy & Sports Drinks', 'beverages-energy-and-sports-drinks', 70),
+    ('20000000-0000-0000-0000-000000000007', NULL, 'Frozen', 'frozen', 70),
+    ('21000000-0000-0000-0007-000000000001', '20000000-0000-0000-0000-000000000007', 'Ready Meals', 'frozen-ready-meals', 10),
+    ('21000000-0000-0000-0007-000000000002', '20000000-0000-0000-0000-000000000007', 'Ice Cream', 'frozen-ice-cream', 20),
+    ('21000000-0000-0000-0007-000000000003', '20000000-0000-0000-0000-000000000007', 'Frozen Vegetables', 'frozen-frozen-vegetables', 30),
+    ('21000000-0000-0000-0007-000000000004', '20000000-0000-0000-0000-000000000007', 'Frozen Snacks', 'frozen-frozen-snacks', 40),
+    ('20000000-0000-0000-0000-000000000008', NULL, 'Cleaning', 'cleaning', 80),
+    ('21000000-0000-0000-0008-000000000001', '20000000-0000-0000-0000-000000000008', 'Laundry', 'cleaning-laundry', 10),
+    ('21000000-0000-0000-0008-000000000002', '20000000-0000-0000-0000-000000000008', 'Kitchen', 'cleaning-kitchen', 20),
+    ('21000000-0000-0000-0008-000000000003', '20000000-0000-0000-0000-000000000008', 'All-Purpose & Disinfectants', 'cleaning-all-purpose-and-disinfectants', 30),
+    ('21000000-0000-0000-0008-000000000004', '20000000-0000-0000-0000-000000000008', 'Cleaning Tools', 'cleaning-cleaning-tools', 40),
+    ('20000000-0000-0000-0000-000000000009', NULL, 'Personal Care', 'personal-care', 90),
+    ('21000000-0000-0000-0009-000000000001', '20000000-0000-0000-0000-000000000009', 'Oral Care', 'personal-care-oral-care', 10),
+    ('21000000-0000-0000-0009-000000000002', '20000000-0000-0000-0000-000000000009', 'Hair Care', 'personal-care-hair-care', 20),
+    ('21000000-0000-0000-0009-000000000003', '20000000-0000-0000-0000-000000000009', 'Bath', 'personal-care-bath', 30),
+    ('21000000-0000-0000-0009-000000000004', '20000000-0000-0000-0000-000000000009', 'Deodorants', 'personal-care-deodorants', 40),
+    ('21000000-0000-0000-0009-000000000005', '20000000-0000-0000-0000-000000000009', 'Toilet Paper', 'personal-care-toilet-paper', 50),
+    ('21000000-0000-0000-0009-000000000006', '20000000-0000-0000-0000-000000000009', 'Feminine Care', 'personal-care-feminine-care', 60),
+    ('21000000-0000-0000-0009-000000000007', '20000000-0000-0000-0000-000000000009', 'Shaving', 'personal-care-shaving', 70),
+    ('21000000-0000-0000-0009-000000000008', '20000000-0000-0000-0000-000000000009', 'Skin Care', 'personal-care-skin-care', 80),
+    ('20000000-0000-0000-0000-000000000010', NULL, 'Baby', 'baby', 100),
+    ('21000000-0000-0000-0010-000000000001', '20000000-0000-0000-0000-000000000010', 'Diapers', 'baby-diapers', 10),
+    ('21000000-0000-0000-0010-000000000002', '20000000-0000-0000-0000-000000000010', 'Baby Food', 'baby-baby-food', 20),
+    ('21000000-0000-0000-0010-000000000003', '20000000-0000-0000-0000-000000000010', 'Baby Care', 'baby-baby-care', 30),
+    ('20000000-0000-0000-0000-000000000011', NULL, 'Pet', 'pet', 110),
+    ('21000000-0000-0000-0011-000000000001', '20000000-0000-0000-0000-000000000011', 'Dogs', 'pet-dogs', 10),
+    ('21000000-0000-0000-0011-000000000002', '20000000-0000-0000-0000-000000000011', 'Cats', 'pet-cats', 20),
+    ('20000000-0000-0000-0000-000000000012', NULL, 'Home', 'home', 120),
+    ('21000000-0000-0000-0012-000000000001', '20000000-0000-0000-0000-000000000012', 'Disposables', 'home-disposables', 10),
+    ('21000000-0000-0000-0012-000000000002', '20000000-0000-0000-0000-000000000012', 'Kitchenware', 'home-kitchenware', 20),
+    ('21000000-0000-0000-0012-000000000003', '20000000-0000-0000-0000-000000000012', 'Batteries & Light Bulbs', 'home-batteries-and-light-bulbs', 30),
+    ('21000000-0000-0000-0012-000000000004', '20000000-0000-0000-0000-000000000012', 'Charcoal & Barbecue', 'home-charcoal-and-barbecue', 40)
+) AS seed (id, parent_id, name, slug, sort_order);

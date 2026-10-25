@@ -1,0 +1,4 @@
+# One-off Open Facts dump import: no web server; the importer stops the application when done.
+spring:
+  main:
+    web-application-type: none

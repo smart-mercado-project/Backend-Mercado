@@ -1,8 +1,9 @@
 {
-  "name": "Spring Boot Backend",
+  "name": "Mercadô Backend",
   "image": "mcr.microsoft.com/devcontainers/java:25-bookworm",
   "features": {
-    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {}
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
   },
   "remoteUser": "vscode",
   "updateRemoteUserUID": true,
@@ -29,6 +30,7 @@
         "vscjava.vscode-lombok"
       ],
       "settings": {
+        "java.import.gradle.java.home": "/usr/lib/jvm/msopenjdk-current",
         "java.configuration.updateBuildConfiguration": "automatic",
         "java.compile.nullAnalysis.mode": "automatic",
         "files.insertFinalNewline": true

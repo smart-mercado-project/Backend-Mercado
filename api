@@ -7,8 +7,14 @@ usage() {
   cat <<'USAGE'
 Usage:
   ./api db up       Start only the database and wait until it is healthy.
+  ./api db reset    Delete the local PostgreSQL volume after confirmation and start a fresh database.
   ./api all up      Build and start the API and database.
   ./api all down    Stop all services without deleting database data.
+  ./api rebuild all [up]
+                    Rebuild every service: build images built from this project and pull the
+                    others. With up, start the services and recreate those whose image changed.
+  ./api rebuild <service> [up]
+                    Rebuild one service (api or database). With up, start it the same way.
   ./api help        Show this help message.
 USAGE
 }
@@ -39,8 +45,159 @@ ensure_env_file() {
   printf 'Created .env from .env.example. Review local settings before sharing this environment.\n'
 }
 
+compose_up_with_port_retry() {
+  local output_file compose_status endpoint conflicting_port next_port service
+  output_file="$(mktemp)"
+
+  while true; do
+    set +e
+    docker compose "$@" 2>&1 | tee "$output_file"
+    compose_status="${PIPESTATUS[0]}"
+    set -e
+
+    if [[ "$compose_status" -eq 0 ]]; then
+      rm -f "$output_file"
+      return 0
+    fi
+
+    if ! grep -Eqi 'address already in use|port is already allocated' "$output_file"; then
+      rm -f "$output_file"
+      return "$compose_status"
+    fi
+
+    conflicting_port="$(sed -nE 's/.*:([0-9]+)\/tcp.*/\1/p' "$output_file" | tail -n 1)"
+    endpoint="$(sed -nE 's/.*endpoint ([^ ]+).*/\1/p' "$output_file" | tail -n 1)"
+    case "$endpoint" in
+      *database-[0-9]*|*database)
+        service="database"
+        ;;
+      *-api)
+        service="api"
+        ;;
+      *)
+        rm -f "$output_file"
+        return "$compose_status"
+        ;;
+    esac
+
+    if [[ ! "$conflicting_port" =~ ^[0-9]+$ ]] || [[ "$conflicting_port" -ge 65535 ]]; then
+      printf 'Error: could not choose another host port after conflict on %s.\n' "$conflicting_port" >&2
+      rm -f "$output_file"
+      return "$compose_status"
+    fi
+
+    next_port="$((conflicting_port + 1))"
+    printf 'Host port %s for %s is occupied; retrying with %s.\n' \
+      "$conflicting_port" "$service" "$next_port" >&2
+    if [[ "$service" == "database" ]]; then
+      export DB_PORT="$next_port"
+    else
+      export API_PORT="$next_port"
+    fi
+  done
+}
+
+published_port() {
+  local binding port
+  binding="$(docker compose port "$1" "$2")"
+  port="${binding##*:}"
+  port="${port//$'\r'/}"
+  if [[ -z "$port" ]]; then
+    printf 'Error: could not determine the host port for %s.\n' "$1" >&2
+    return 1
+  fi
+  printf '%s' "$port"
+}
+
+print_endpoints() {
+  printf 'PostgreSQL is available from the host at localhost:%s\n' "$(published_port database 5432)"
+  printf 'API is available from the host at http://localhost:%s\n' "$(published_port api 8080)"
+}
+
+reset_database() {
+  local compose_config compose_project postgres_volume volume_project volume_key confirmation
+
+  compose_config="$(docker compose config --format json)"
+  compose_project="$(printf '%s\n' "$compose_config" | sed -nE '1,/^  "services": \{/s/^  "name": "([^"]+)"[,]?$/\1/p')"
+  postgres_volume="$(printf '%s\n' "$compose_config" | sed -nE '/^  "volumes": \{/,${ /"postgres_data": \{/ { n; s/^[[:space:]]*"name": "([^"]+)"[,]?$/\1/p; q; } }')"
+
+  if [[ -z "$compose_project" || -z "$postgres_volume" ]]; then
+    printf 'Error: could not resolve this Compose project and its postgres_data volume. No data was changed.\n' >&2
+    return 1
+  fi
+
+  if docker volume inspect "$postgres_volume" >/dev/null 2>&1; then
+    volume_project="$(docker volume inspect --format '{{ index .Labels "com.docker.compose.project" }}' "$postgres_volume")"
+    volume_key="$(docker volume inspect --format '{{ index .Labels "com.docker.compose.volume" }}' "$postgres_volume")"
+    if [[ "$volume_project" != "$compose_project" || "$volume_key" != "postgres_data" ]]; then
+      printf 'Error: refusing to remove volume %s because it is not labeled as postgres_data for Compose project %s. No data was changed.\n' \
+        "$postgres_volume" "$compose_project" >&2
+      return 1
+    fi
+  fi
+
+  if [[ ! -t 0 ]]; then
+    printf 'Error: db reset requires an interactive terminal. No data was changed.\n' >&2
+    return 1
+  fi
+
+  printf 'WARNING: this permanently deletes all data in local PostgreSQL volume %s.\n' "$postgres_volume" >&2
+  read -r -p "Type RESET to continue: " confirmation
+  if [[ "$confirmation" != "RESET" ]]; then
+    printf 'Database reset cancelled.\n'
+    return 1
+  fi
+
+  docker compose down --remove-orphans
+  if docker volume inspect "$postgres_volume" >/dev/null 2>&1; then
+    docker volume rm "$postgres_volume"
+  else
+    printf 'No existing PostgreSQL volume found; a fresh one will be created.\n'
+  fi
+
+  compose_up_with_port_retry up --detach --wait --wait-timeout 180 database
+  printf 'Fresh PostgreSQL database is available from the host at localhost:%s\n' \
+    "$(published_port database 5432)"
+  printf 'Run ./api all up to start the API and apply Flyway migrations.\n'
+}
+
+# Builds the services built from this project and pulls the ones that use a published image; each
+# command skips the services it does not apply to. "up" then recreates only containers whose image
+# changed, and starts dependencies such as the database when the API is rebuilt.
+rebuild() {
+  local target="$1" start="$2" services=()
+  if [[ "$target" != "all" ]]; then
+    if ! docker compose config --services | grep -qx -- "$target"; then
+      printf 'Unknown service: %s. Available services: %s\n' \
+        "$target" "$(docker compose config --services | paste -sd ' ' -)" >&2
+      exit 2
+    fi
+    services=("$target")
+  fi
+
+  docker compose build "${services[@]}"
+  docker compose pull --ignore-buildable "${services[@]}"
+
+  if [[ "$start" == "up" ]]; then
+    compose_up_with_port_retry up --detach --wait --wait-timeout 180 "${services[@]}"
+    print_endpoints
+  fi
+}
+
 if [[ $# -eq 1 && ( "$1" == "help" || "$1" == "--help" || "$1" == "-h" ) ]]; then
   usage
+  exit 0
+fi
+
+if [[ "${1:-}" == "rebuild" ]]; then
+  if [[ $# -lt 2 || $# -gt 3 || ( $# -eq 3 && "$3" != "up" ) ]]; then
+    usage >&2
+    exit 2
+  fi
+  cd -- "$SCRIPT_DIR"
+  ensure_docker_compose
+  ensure_env_file
+  rebuild "$2" "${3:-}"
   exit 0
 fi
 
@@ -50,7 +207,7 @@ if [[ $# -ne 2 ]]; then
 fi
 
 case "$1:$2" in
-  db:up|all:up|all:down)
+  db:up|db:reset|all:up|all:down)
     ;;
   *)
     printf 'Unknown command: %s %s\n\n' "$1" "$2" >&2
@@ -65,18 +222,16 @@ ensure_env_file
 
 case "$1:$2" in
   db:up)
-    docker compose up --detach --wait --wait-timeout 180 database
+    compose_up_with_port_retry up --detach --wait --wait-timeout 180 database
+    printf 'PostgreSQL is available from the host at localhost:%s\n' \
+      "$(published_port database 5432)"
+    ;;
+  db:reset)
+    reset_database
     ;;
   all:up)
-    docker compose up --build --detach --wait --wait-timeout 180
-    api_binding="$(docker compose port api 8080)"
-    api_port="${api_binding##*:}"
-    api_port="${api_port//$'\r'/}"
-    if [[ -z "$api_port" ]]; then
-      printf 'Error: could not determine the API host port.\n' >&2
-      exit 1
-    fi
-    printf 'API is available from the host at http://localhost:%s\n' "$api_port"
+    compose_up_with_port_retry up --build --detach --wait --wait-timeout 180
+    print_endpoints
     ;;
   all:down)
     docker compose down --remove-orphans

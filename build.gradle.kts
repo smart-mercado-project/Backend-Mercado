@@ -5,7 +5,7 @@ plugins {
     java
 }
 
-group = "com.example"
+group = "com.mercado"
 version = "0.0.1-SNAPSHOT"
 
 java {
@@ -26,6 +26,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-security")
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("org.springframework.boot:spring-boot-restclient")
     implementation(libs.springdoc.scalar)
     implementation(libs.micrometer.prometheus)
     runtimeOnly(libs.postgresql)
@@ -38,15 +39,22 @@ dependencies {
     developmentOnly("org.springframework.boot:spring-boot-devtools")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("org.springframework.boot:spring-boot-restclient")
     testImplementation("org.springframework.boot:spring-boot-resttestclient")
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation(platform(libs.testcontainers.bom))
     testImplementation(libs.testcontainers.postgresql)
     testImplementation(libs.testcontainers.junit)
+    testImplementation(libs.archunit.junit5)
     testCompileOnly(libs.lombok)
     testAnnotationProcessor(libs.lombok)
+}
+
+sourceSets {
+    test {
+        java.setSrcDirs(listOf("tests/java"))
+        resources.setSrcDirs(listOf("tests/resources"))
+    }
 }
 
 tasks.withType<Test>().configureEach {
@@ -64,7 +72,7 @@ tasks.register("resolveAllDependencies") {
 spotless {
     java {
         googleJavaFormat()
-        target("src/**/*.java")
+        target("src/**/*.java", "tests/**/*.java")
     }
     kotlinGradle {
         ktlint()

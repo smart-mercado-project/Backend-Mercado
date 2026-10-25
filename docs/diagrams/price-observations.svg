@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="700"
+ viewBox="0 0 1140 700" role="img" aria-labelledby="title desc">
+<title id="title">Recorded price observations</title>
+<desc id="desc">Each stored observation requires a link to one catalog presentation (SKU), price-basis unit, and user author; store context is optional.</desc>
+<defs>
+  <marker id="arrow" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5"
+    orient="auto" markerUnits="strokeWidth"><path d="M0 0 L9 4.5 L0 9 Z" fill="#91a4ba"/></marker>
+  <marker id="arrow-teal" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5"
+    orient="auto" markerUnits="strokeWidth"><path d="M0 0 L9 4.5 L0 9 Z" fill="#72dfca"/></marker>
+</defs>
+<rect width="1140" height="700" fill="#101720"/>
+<text x="44" y="48" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="27" font-weight="750" fill="#f3f5f8">Recorded price observations</text>
+<text x="44" y="78" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Price evidence is time-bound and private · it is not a live-price lookup</text>
+<rect x="245" y="145" width="650" height="112" rx="16" fill="#1b2735" stroke="#8cc3ff" stroke-width="2"/>
+<path d="M261 145 H879 Q895 145 895 161 V197 H245 V161 Q245 145 261 145 Z" fill="#1d3552"/>
+<text x="261" y="175" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" font-weight="700" fill="#f3f5f8">price_observations</text>
+<text x="263" y="222" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">A dated price for one catalog presentation · not a permanent price</text>
+<rect x="245" y="290" width="650" height="270" rx="20" fill="#172332" stroke="#71869d" stroke-width="1.5"/>
+<text x="267" y="320" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="700" fill="#c5d0dc">SCHEMA FIELDS</text>
+<text x="267" y="352" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" font-weight="650" fill="#f3f5f8">References stored on each observation</text>
+<rect x="280" y="360" width="265" height="34" rx="17" fill="#1d3552"/><text x="412.5" y="382" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="750" fill="#8cc3ff">SKU · catalog presentation · required</text>
+<rect x="570" y="360" width="285" height="34" rx="17" fill="#173c3a"/><text x="712.5" y="382" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="750" fill="#72dfca">measurement unit · required</text>
+<rect x="280" y="415" width="265" height="34" rx="17" fill="#322952"/><text x="412.5" y="437" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="750" fill="#c6adff">user author · required</text>
+<rect x="570" y="415" width="285" height="34" rx="17" fill="#4a3517"/><text x="712.5" y="437" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="750" fill="#ffd17a">store · optional</text>
+<text x="570" y="500" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="500" fill="#c5d0dc">Price records are private to their author.</text>
+<rect x="245" y="595" width="650" height="76" rx="14" fill="#263443" stroke="#bac7d6" stroke-width="1.3"/>
+<text x="261" y="622" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#bac7d6">Purchase completion</text>
+<text x="261" y="647" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">SKU-linked lines create a dated observation; manual lines remain represented by purchase snapshots.</text>
+</svg>

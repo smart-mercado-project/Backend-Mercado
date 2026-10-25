@@ -25,6 +25,7 @@ services:
       start_period: 20s
 
   api:
+    container_name: backend-mercado-api
     build:
       context: .
       dockerfile: Dockerfile
@@ -47,6 +48,11 @@ services:
       SEED_ENABLED: ${SEED_ENABLED:-true}
       SEED_USER_EMAIL: ${SEED_USER_EMAIL:-developer@example.test}
       SEED_USER_PASSWORD: ${SEED_USER_PASSWORD:-change-this-local-password}
+      SEED_USER_FIRST_NAME: ${SEED_USER_FIRST_NAME:-Developer}
+      SEED_USER_LAST_NAME: ${SEED_USER_LAST_NAME:-User}
+      CATALOG_PROVIDER: ${CATALOG_PROVIDER:-none}
+      OPEN_FACTS_USER_AGENT: ${OPEN_FACTS_USER_AGENT:-Mercado/0.1 (mercado-dev@example.com)}
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-none}
     ports:
       - "${API_PORT:-18080}:8080"
     depends_on:
