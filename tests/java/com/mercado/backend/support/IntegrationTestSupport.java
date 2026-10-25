@@ -52,9 +52,9 @@ public abstract class IntegrationTestSupport {
     return "http://localhost:" + port + path;
   }
 
-  /** Registers a new user with a unique email and returns its a TestUser. */
+  /** Registers and verifies a new user with a unique email and returns it. */
   protected TestUser registerUser() {
-    String email = "user-" + System.nanoTime() + "@example.test"; // em minúsculas
+    String email = "user-" + System.nanoTime() + "@example.test"; // already lowercase
     String password = "correct-horse-battery";
 
     ResponseEntity<Map> started =

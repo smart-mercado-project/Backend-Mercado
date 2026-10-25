@@ -34,7 +34,7 @@ class AuthenticationFlowTest extends IntegrationTestSupport {
     String code = mail.lastCodeFor(email);
     assertThat(code).matches("\\d{6}");
 
-    // a conta ainda não existe antes de confirmar o código
+    // The account does not exist until the code is confirmed.
     assertThat(login(email, PASSWORD).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
 
     ResponseEntity<Map> verified = verify(email, code);
@@ -42,7 +42,7 @@ class AuthenticationFlowTest extends IntegrationTestSupport {
     assertThat(verified.getBody()).doesNotContainKeys("tokenType", "expiresInSeconds");
     assertThat(verified.getBody()).containsKeys("accessToken", "refreshToken");
 
-    // o código só vale uma vez
+    // A code works only once.
     ResponseEntity<Map> replay = verify(email, code);
     assertThat(replay.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     assertThat(replay.getBody()).containsEntry("code", "INVALID_VERIFICATION_CODE");
@@ -72,7 +72,7 @@ class AuthenticationFlowTest extends IntegrationTestSupport {
     assertThat(locked.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     assertThat(locked.getBody()).containsEntry("code", "TOO_MANY_VERIFICATION_ATTEMPTS");
 
-    // o cadastro pendente foi apagado: nem o código certo funciona mais
+    // The pending registration was deleted: even the right code no longer works.
     ResponseEntity<Map> afterLock = verify(email, code);
     assertThat(afterLock.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     assertThat(afterLock.getBody()).containsEntry("code", "INVALID_VERIFICATION_CODE");
