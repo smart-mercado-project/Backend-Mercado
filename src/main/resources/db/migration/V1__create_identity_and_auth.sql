@@ -1,30 +1,22 @@
-CREATE TABLE pending_registrations (
-    id UUID NOT NULL,
-    first_name VARCHAR(255) NOT NULL,
-    last_name VARCHAR(255) NOT NULL,
-    email VARCHAR(255) NOT NULL,
-    password_hash VARCHAR(100) NOT NULL,
-    code_hash VARCHAR(100) NOT NULL,
-    validation_attempts INTEGER NOT NULL,
-    expires_at TIMESTAMP(6) WITH TIME ZONE NOT NULL,
-    last_sent_at TIMESTAMP(6) WITH TIME ZONE NOT NULL,
-    PRIMARY KEY (id),
-    CONSTRAINT uk_pending_registrations_email UNIQUE (email)
-);
-
-CREATE INDEX idx_pending_registrations_expires_at ON pending_registrations (expires_at);
-
 CREATE TABLE users (
     id UUID NOT NULL,
-    first_name VARCHAR(255) NOT NULL,
-    last_name VARCHAR(255) NOT NULL,
-    email VARCHAR(255) NOT NULL,
+    email VARCHAR(254) NOT NULL,
     password_hash VARCHAR(100) NOT NULL,
-    default_budget_amount DECIMAL(14, 2) NULL,
     created_at TIMESTAMP(6) WITH TIME ZONE NOT NULL,
-    updated_at TIMESTAMP(6) WITH TIME ZONE NULL,
     PRIMARY KEY (id),
     CONSTRAINT uk_users_email UNIQUE (email)
+);
+
+CREATE TABLE user_profiles (
+    user_id UUID NOT NULL,
+    name VARCHAR(160) NOT NULL,
+    default_budget_amount NUMERIC(14, 2) NULL,
+    updated_at TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+    PRIMARY KEY (user_id),
+    CONSTRAINT ck_user_profiles_default_budget_nonnegative
+        CHECK (default_budget_amount IS NULL OR default_budget_amount >= 0),
+    CONSTRAINT fk_user_profiles_user
+        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
 CREATE TABLE auth_sessions (
