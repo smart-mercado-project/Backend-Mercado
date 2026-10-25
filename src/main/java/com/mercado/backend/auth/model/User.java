@@ -74,10 +74,10 @@ public class User {
     return amount == null ? null : amount.setScale(2, RoundingMode.HALF_UP);
   }
 
-  public void updateProfile(UserName name, BigDecimal defaultBudgetAmount) {
+  public void updateProfile(UserName name, BigDecimal defaultBudgetAmount, Instant now) {
     this.firstName = name.firstName();
     this.lastName = name.lastName();
     this.defaultBudgetAmount = normalizeMoney(defaultBudgetAmount);
-    this.updatedAt = Instant.now();
+    this.updatedAt = now;
   }
 }

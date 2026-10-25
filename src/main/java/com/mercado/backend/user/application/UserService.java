@@ -3,55 +3,49 @@ package com.mercado.backend.user.application;
 import com.mercado.backend.auth.model.User;
 import com.mercado.backend.auth.repository.UserRepository;
 import com.mercado.backend.common.model.UserName;
-import com.mercado.backend.user.api.UserDtos.UserResponse;
 import java.math.BigDecimal;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserService {
   private final UserRepository users;
+  private final Clock clock;
 
-  public UserService(UserRepository users, PasswordEncoder passwordEncoder) {
+  public UserService(UserRepository users, Clock clock) {
     this.users = users;
+    this.clock = clock;
   }
 
   @Transactional(readOnly = true)
-  public UserResponse getCurrentUser(String email) {
-    User user =
-        users
-            .findByEmail(email)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found for email: " + email));
-    return new UserResponse(
-        user.getFullName(), user.getEmail(), user.getDefaultBudgetAmount(), user.getUpdatedAt());
+  public UserProfileView getCurrentUser(UUID userId) {
+    return view(find(userId));
   }
 
   @Transactional
-  public UserResponse updateCurrentUser(String email, UpdateUserCommand command) {
-    User user =
-        users
-            .findByEmail(email)
-            .orElseThrow(() -> new ResourceNotFoundException("User not found for email: " + email));
-
+  public UserProfileView updateCurrentUser(UUID userId, UpdateUserCommand command) {
+    User user = find(userId);
     UserName name =
         command.fullName() == null
             ? new UserName(user.getFirstName(), user.getLastName())
             : UserName.fromFullName(command.fullName());
-
     BigDecimal budget =
         command.defaultBudgetProvided()
             ? command.defaultBudgetAmount()
             : user.getDefaultBudgetAmount();
+    user.updateProfile(name, budget, Instant.now(clock));
+    return view(users.save(user));
+  }
 
-    user.updateProfile(name, budget);
+  private User find(UUID userId) {
+    return users.findById(userId).orElseThrow(UserNotFoundException::new);
+  }
 
-    User saved = users.save(user);
-
-    return new UserResponse(
-        saved.getFullName(),
-        saved.getEmail(),
-        saved.getDefaultBudgetAmount(),
-        saved.getUpdatedAt());
+  private static UserProfileView view(User user) {
+    return new UserProfileView(
+        user.getFullName(), user.getEmail(), user.getDefaultBudgetAmount(), user.getUpdatedAt());
   }
 }

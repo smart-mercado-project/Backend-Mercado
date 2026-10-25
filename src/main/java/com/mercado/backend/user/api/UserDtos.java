@@ -3,9 +3,9 @@ package com.mercado.backend.user.api;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -21,8 +21,8 @@ public final class UserDtos {
     @Schema(description = "Omit to keep the saved name.")
     private String fullName;
 
-    @Positive
-    @Digits(integer = 14, fraction = 2)
+    @DecimalMin("0.00")
+    @Digits(integer = 12, fraction = 2)
     @Schema(description = "Omit to keep the saved value; send null to clear it.")
     private BigDecimal defaultBudgetAmount;
 
@@ -45,10 +45,12 @@ public final class UserDtos {
       name = "UserResponse",
       description = "Response containing the current user's profile data.")
   public record UserResponse(
-      @Schema(description = "User's full name.", example = "Ana García") String fullName,
-      @Schema(description = "User's email address.", example = "ana.garcia@example.com")
+      @Schema(description = "User's full name.", example = "Developer User") String fullName,
+      @Schema(description = "User's email address.", example = "developer@example.test")
           String email,
-      @Schema(description = "User's default budget amount.", example = "1000.00")
-          BigDecimal defaultBudgetAmount,
+      @Schema(
+              description = "Default budget for new shopping sessions, as a decimal string.",
+              example = "200.50")
+          String defaultBudgetAmount,
       @Schema(description = "User's profile updated at.") Instant updatedAt) {}
 }
