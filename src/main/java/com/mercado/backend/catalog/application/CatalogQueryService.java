@@ -56,6 +56,19 @@ public class CatalogQueryService {
         .flatMap(identifier -> findActiveSku(identifier.getSkuId()));
   }
 
+  /** Describes active, selectable SKUs by id. */
+  public Map<UUID, SkuView> findActiveSkus(Collection<UUID> skuIds) {
+    if (skuIds.isEmpty()) {
+      return Map.of();
+    }
+    List<Sku> active =
+        skus.findAllById(new HashSet<>(skuIds)).stream()
+            .filter(Sku::isActive)
+            .filter(sku -> !sku.isUnverifiedProvisional())
+            .toList();
+    return describeSkus(active);
+  }
+
   /** Describes SKUs by id, including inactive ones, for snapshots and history. */
   public Map<UUID, SkuView> describe(Collection<UUID> skuIds) {
     if (skuIds.isEmpty()) {
