@@ -59,8 +59,8 @@ def request(path, method="GET", body=None, token=None, expected=200):
     return payload
 
 
-def put_profile(token, body):
-    return json.loads(request("/api/users/me", "PUT", body, token=token))
+def patch_profile(token, body):
+    return json.loads(request("/api/users/me", "PATCH", body, token=token))
 
 
 def main():
@@ -110,24 +110,24 @@ def profile_update_flow(token, original):
     original_name = original["fullName"]
     original_budget = original.get("defaultBudgetAmount")
     try:
-        updated = put_profile(token, {"fullName": "Updated Name"})
-        assert updated["fullName"] == "Updated Name", "PUT /api/users/me did not update the name"
+        updated = patch_profile(token, {"fullName": "Updated Name"})
+        assert updated["fullName"] == "Updated Name", "PATCH /api/users/me did not update the name"
         assert updated.get("defaultBudgetAmount") == original_budget, f"Budget changed when only the name was sent: {updated}"
 
-        updated = put_profile(token, {"defaultBudgetAmount": 150.5})
+        updated = patch_profile(token, {"defaultBudgetAmount": 150.5})
         assert updated["fullName"] == "Updated Name", f"Name changed when only the budget was sent: {updated}"
         assert float(updated["defaultBudgetAmount"]) == 150.5, f"Budget was not updated: {updated}"
 
-        updated = put_profile(token, {"fullName": "Updated Name Again"})
+        updated = patch_profile(token, {"fullName": "Updated Name Again"})
         assert float(updated["defaultBudgetAmount"]) == 150.5, f"Budget was not kept when omitted: {updated}"
 
-        updated = put_profile(token, {"defaultBudgetAmount": None})
+        updated = patch_profile(token, {"defaultBudgetAmount": None})
         assert updated.get("defaultBudgetAmount") is None, f"Budget was not cleared by an explicit null: {updated}"
         me = json.loads(request("/api/users/me", token=token))
         assert me.get("defaultBudgetAmount") is None, f"GET still returns the cleared budget: {me}"
     finally:
         # Leave the seed user as we found it so the script can be run again locally.
-        put_profile(token, {"fullName": original_name, "defaultBudgetAmount": original_budget})
+        patch_profile(token, {"fullName": original_name, "defaultBudgetAmount": original_budget})
 
 
 def read_verification_code(email):
@@ -180,7 +180,7 @@ def shopping_flow():
     token = user["accessToken"]
     me = json.loads(request("/api/users/me", token=token))
     assert "updatedAt" not in me, f"updatedAt should be omitted for a user that was never edited: {me}"
-    edited = put_profile(token, {"fullName": "Smoke Edited"})
+    edited = patch_profile(token, {"fullName": "Smoke Edited"})
     assert edited.get("updatedAt"), f"updatedAt should be present after an edit: {edited}"
     units = json.loads(request("/api/measurement-units", token=token))
     assert any(unit["code"] == "PACKAGE" for unit in units["items"]), "PACKAGE unit is missing"
