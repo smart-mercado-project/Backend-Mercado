@@ -1,6 +1,8 @@
 package com.mercado.backend.auth.api;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -12,25 +14,29 @@ public final class AuthDtos {
 
   @Schema(name = "RegisterRequest", description = "Information for registering a new user.")
   public record RegisterRequest(
-      @Schema(description = "User's name.", example = "Ana García")
+      @Schema(description = "User's full name.", example = "Developer User")
           @NotBlank
           @Size(min = 1, max = 200)
           String fullName,
-      @Schema(description = "User email address.", example = "ana@example.com")
+      @Schema(description = "User email address.", example = "developer@example.test")
           @NotBlank
           @Email
           @Size(max = 254)
           String email,
-      @Schema(description = "Password with at least 6 characters and no more than 72 UTF-8 bytes.")
+      @Schema(description = "Password with at least 12 characters and no more than 72 UTF-8 bytes.")
           @NotBlank
-          @Size(min = 6, max = 72)
+          @Size(min = 12, max = 72)
           String password,
-      @Schema(description = "User's default budget amount.", example = "1000.00")
+      @Schema(
+              description = "Optional default budget for new shopping sessions.",
+              example = "200.50")
+          @DecimalMin("0.00")
+          @Digits(integer = 12, fraction = 2)
           BigDecimal defaultBudgetAmount) {}
 
   @Schema(name = "VerifyRegistrationRequest", description = "Verifies a new user registration.")
   public record VerifyRegistrationRequest(
-      @Schema(description = "Email used in the registration.", example = "ana@example.com")
+      @Schema(description = "Email used in the registration.", example = "developer@example.test")
           @NotBlank
           @Email
           String email,
@@ -41,7 +47,7 @@ public final class AuthDtos {
 
   @Schema(name = "ResendVerificationRequest", description = "Resends the verification code.")
   public record ResendVerificationRequest(
-      @Schema(description = "Email used in the registration.", example = "ana@example.com")
+      @Schema(description = "Email used in the registration.", example = "developer@example.test")
           @NotBlank
           @Email
           String email) {}
