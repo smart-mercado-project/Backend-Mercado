@@ -1,0 +1,22 @@
+package com.mercado.backend.support;
+
+import com.mercado.backend.auth.application.MailProvider;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+public class CapturingMailProvider implements MailProvider {
+  private final Map<String, String> lastCodes = new ConcurrentHashMap<>();
+
+  @Override
+  public void sendVerificationCodeEmail(
+      String recipientEmail, String firstName, String code, int validForMinutes) {
+    lastCodes.put(recipientEmail, code);
+  }
+
+  @Override
+  public void sendPasswordResetEmail(String recipientEmail, String resetToken) {}
+
+  public String lastCodeFor(String email) {
+    return lastCodes.get(email);
+  }
+}

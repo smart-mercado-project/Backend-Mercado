@@ -2,29 +2,30 @@
 
 [Back to the database overview](../mercado-database.md)
 
-This domain represents who uses Mercadô, basic profile preferences, and authenticated access by
-device. An authentication session is not a shopping session. Users own profiles and personal
-shopping data; authentication records control access.
+This domain represents who uses Mercadô, their name and default-budget preference, sign-ups
+waiting for email confirmation, and authenticated access by device. An authentication session is
+not a shopping session. Users own their personal shopping data; authentication records control
+access.
 
 ## Domain map
 
 | Table | Concept | Main relationship |
 | --- | --- | --- |
-| users | Authenticated user | Owns the profile and personal shopping data |
-| user_profiles | Basic preferences | Zero or one profile per user |
+| users | Authenticated user with name and default-budget preference | Owns personal shopping data |
+| pending_registrations | Sign-up waiting for its emailed code | Becomes a user once confirmed |
 | auth_sessions | Access from a device | A user may have independent access sessions |
 | auth_refresh_tokens | Access renewal chain | Each token belongs to an access session |
 
 ![Identity and access relationships](../../diagrams/identity-access.svg)
 
-The diagram counts rows, not devices known to the product. A user can have no profile or one
-profile, and can have multiple independent authentication sessions. The refresh-token successor
+The diagram counts rows, not devices known to the product. A user can have multiple independent
+authentication sessions. The refresh-token successor
 pointer is explained below because it represents a rotation chain inside one session.
 
 ## users — user
 
-A user is the identity that authenticates a person and owns their private resources. The
-email address belongs to the user, not the profile.
+A user is the identity that authenticates a person and owns their private resources. It also
+holds the person's name and an optional default-budget preference.
 
 **One row represents:** one login identity. Other personal resources refer back to this user as
 their owner.
@@ -32,46 +33,52 @@ their owner.
 | Field | Stored form | Meaning |
 | --- | --- | --- |
 | id | UUID<br>required<br>PK | UUID identifying the user. |
+| first_name | VARCHAR(255)<br>required | First word of the name given at sign-up. |
+| last_name | VARCHAR(255)<br>required | Rest of the name; empty when the name has one word. |
 | email | VARCHAR(254)<br>required | Address used as the login identifier; unique across users. |
-| password_hash | VARCHAR(100)<br>required | Protected password representation; neither a readable password nor profile data. |
+| password_hash | VARCHAR(100)<br>required | Protected password representation; never a readable password. |
+| default_budget_amount | NUMERIC(14, 2)<br>optional | Optional suggested initial ceiling for a shopping session; it cannot be negative. |
 | created_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the user was created. |
+| updated_at | TIMESTAMP(6) WITH TIME ZONE<br>optional | Time the name or default budget last changed. |
 
 ### Relationships and rules
 
-- A user may have zero or one user_profile. The profile table uses the user identifier as
-  its own identity.
 - A user may own several lists, shopping sessions, and purchases.
 - Authorization must check the user that owns a personal resource; knowing a UUID does not
   grant access.
 - Email must be normalized consistently by the identity flow. Uniqueness alone does not define
   the rules for case, spaces, or aliases.
 
-Keep authentication identity separate from profile preferences. Email and password credentials
-belong to `users`; display name and default-budget preference belong to `user_profiles`.
+- The default budget is a preference. A session stores its own budget, which may be initialized
+  from this preference and may differ, be absent, or be edited. The phrase “monthly budget” in
+  interface material does not turn this field into an accounting period budget.
+- Accounts created before names existed received the email local part as first name and an empty
+  last name during the V9 migration.
 
-## user_profiles — profile
+## pending_registrations — sign-up waiting for confirmation
 
-The profile contains a display name and a default-budget preference. The preference is an initial
-suggested ceiling for a shopping session, not a monthly accounting budget.
+A sign-up first creates a pending registration and emails a six-digit code. The user row is created
+only when the code is confirmed, so an unconfirmed email never becomes an account.
 
-**One row represents:** the current preference record for one user; the user identifier is
-also the profile's primary key.
+**One row represents:** one sign-up in progress for one email address.
 
 | Field | Stored form | Meaning |
 | --- | --- | --- |
-| user_id | UUID<br>required<br>PK<br>FK → users.id / delete CASCADE | Profile identity and reference to the owning user. |
-| name | VARCHAR(160)<br>required | Profile display name. |
-| default_budget_amount | NUMERIC(14, 2)<br>optional | Optional suggested initial ceiling for a shopping session; it cannot be negative. |
-| updated_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the profile was last changed. |
+| id | UUID<br>required<br>PK | Pending-registration identifier. |
+| first_name | VARCHAR(255)<br>required | First name given at sign-up. |
+| last_name | VARCHAR(255)<br>required | Rest of the name given at sign-up. |
+| email | VARCHAR(254)<br>required | Normalized email; unique among pending registrations. |
+| password_hash | VARCHAR(100)<br>required | Protected password, moved to the user on confirmation. |
+| code_hash | VARCHAR(100)<br>required | Protected confirmation code; the code itself is never stored. |
+| validation_attempts | INTEGER<br>required | Wrong codes entered; too many attempts delete the pending registration. |
+| expires_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time after which the code is no longer accepted. |
+| last_sent_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the code was last emailed; limits how often it can be resent. |
 
 ### Relationships and rules
 
-- The user-to-profile relationship is one-to-zero-or-one; each profile belongs to exactly one
-  user.
-- The default budget is a preference. A session stores its own budget, which may be initialized
-  from this preference and may differ, be absent, or be edited.
-- The phrase “monthly budget” in interface material does not turn this field into an accounting
-  period budget.
+- A pending registration has no foreign keys: it is not a user until confirmed.
+- Confirming the code creates the user and deletes the pending registration in one operation.
+- Code expiry, attempt limits, and resend intervals are application responsibilities.
 
 ## auth_sessions — access session
 
@@ -127,12 +134,13 @@ authentication session.
 | Guarantee | Effect |
 | --- | --- |
 | Unique user email | Two user rows cannot store the same email value. Normalization rules such as trimming or case folding still belong to the identity flow. |
-| Profile key and user reference | At most one profile can exist per user, and every profile points to an existing user. |
+| Non-negative default budget | A user's default budget cannot be negative. |
+| Unique pending email | Only one pending registration can exist per email. |
 | Unique refresh-token hash | A stored token hash cannot be repeated. |
 | Session and token references | Each access session belongs to a user; each refresh token belongs to an access session. |
 | Token successor reference | A non-null successor must point to an existing token. Deleting that successor sets the pointer to null. |
 
-User profiles and authentication sessions are dependent records. Shopping history and authored
+Authentication sessions are dependent records. Shopping history and authored
 price observations retain their user reference, so the database prevents deleting a user while
 those records exist. A user can be deleted only after dependent records have been handled according
 to their ownership and retention rules.
@@ -143,9 +151,9 @@ perform those authentication operations.
 
 ## Ownership and access rules
 
-A user owns their profile, shopping lists, shopping sessions, and completed purchases. The
+A user owns their shopping lists, shopping sessions, and completed purchases. The
 backend must authorize every operation against the authenticated user's ID; a UUID supplied by a
-client does not establish ownership. A user's default budget is a profile preference; each
+client does not establish ownership. A user's default budget is a preference; each
 shopping session stores its own budget value.
 
 Price observations are attributed to their author and remain private to that user. The

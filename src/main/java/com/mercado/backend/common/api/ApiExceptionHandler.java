@@ -4,8 +4,10 @@ import com.mercado.backend.auth.application.InvalidRefreshTokenException;
 import com.mercado.backend.common.application.ApplicationException;
 import com.mercado.backend.common.application.InvalidCredentialsException;
 import com.mercado.backend.common.application.InvalidOperationException;
+import com.mercado.backend.common.application.MailDeliveryException;
 import com.mercado.backend.common.application.ResourceConflictException;
 import com.mercado.backend.common.application.ResourceNotFoundException;
+import com.mercado.backend.common.application.TooManyRequestsException;
 import java.net.URI;
 import java.util.Locale;
 import java.util.Map;
@@ -54,6 +56,8 @@ public class ApiExceptionHandler {
     if (exception instanceof ResourceNotFoundException) return HttpStatus.NOT_FOUND;
     if (exception instanceof ResourceConflictException) return HttpStatus.CONFLICT;
     if (exception instanceof InvalidCredentialsException) return HttpStatus.UNAUTHORIZED;
+    if (exception instanceof TooManyRequestsException) return HttpStatus.TOO_MANY_REQUESTS;
+    if (exception instanceof MailDeliveryException) return HttpStatus.SERVICE_UNAVAILABLE;
     throw new IllegalStateException(
         "Unhandled application exception type: " + exception.getClass());
   }

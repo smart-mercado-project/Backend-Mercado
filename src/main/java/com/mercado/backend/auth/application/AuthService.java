@@ -3,18 +3,24 @@ package com.mercado.backend.auth.application;
 import com.mercado.backend.auth.config.RefreshTokenProperties;
 import com.mercado.backend.auth.model.AuthSession;
 import com.mercado.backend.auth.model.PasswordResetToken;
+import com.mercado.backend.auth.model.PendingRegistration;
 import com.mercado.backend.auth.model.RefreshToken;
 import com.mercado.backend.auth.model.User;
 import com.mercado.backend.auth.repository.AuthSessionRepository;
 import com.mercado.backend.auth.repository.PasswordResetTokenRepository;
+import com.mercado.backend.auth.repository.PendingRegistrationRepository;
 import com.mercado.backend.auth.repository.RefreshTokenRepository;
 import com.mercado.backend.auth.repository.UserRepository;
 import com.mercado.backend.common.application.InvalidCredentialsException;
 import com.mercado.backend.common.application.InvalidOperationException;
 import com.mercado.backend.common.application.ResourceConflictException;
+import com.mercado.backend.common.application.TooManyRequestsException;
+import com.mercado.backend.common.model.UserName;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -30,8 +36,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthService {
   private static final int MAX_BCRYPT_PASSWORD_BYTES = 72;
   private static final Duration RESET_TOKEN_TTL = Duration.ofMinutes(30);
+  private static final int MAX_VERIFICATION_ATTEMPTS = 5;
 
   private final UserRepository users;
+  private final PendingRegistrationRepository pendingRegistrations;
   private final PasswordEncoder passwordEncoder;
   private final JwtEncoder jwtEncoder;
   private final AuthSessionRepository sessions;
@@ -45,6 +53,7 @@ public class AuthService {
 
   public AuthService(
       UserRepository users,
+      PendingRegistrationRepository pendingRegistrations,
       PasswordEncoder passwordEncoder,
       JwtEncoder jwtEncoder,
       AuthSessionRepository sessions,
@@ -56,6 +65,7 @@ public class AuthService {
       @Value("${app.security.jwt.audience}") String audience,
       @Value("${app.security.jwt.access-token-ttl}") long tokenTtlSeconds) {
     this.users = users;
+    this.pendingRegistrations = pendingRegistrations;
     this.passwordEncoder = passwordEncoder;
     this.jwtEncoder = jwtEncoder;
     this.sessions = sessions;
@@ -68,8 +78,12 @@ public class AuthService {
     this.tokenTtlSeconds = tokenTtlSeconds;
   }
 
+  private static final int CODE_VALIDITY_MINUTES = 10;
+  private static final Duration RESEND_INTERVAL = Duration.ofSeconds(30);
+  private static final SecureRandom RANDOM = new SecureRandom();
+
   @Transactional
-  public IssuedAuthentication register(RegisterUserCommand command) {
+  public void startRegistration(RegisterUserCommand command) {
     String email = User.normalizeEmail(command.email());
     if (passwordBytes(command.password()) > MAX_BCRYPT_PASSWORD_BYTES) {
       throw new InvalidOperationException(
@@ -83,8 +97,109 @@ public class AuthService {
           "Email already registered",
           "A user already exists for this email.");
     }
-    User user = users.save(new User(email, passwordEncoder.encode(command.password())));
+
+    Instant now = Instant.now();
+    Optional<PendingRegistration> existing = pendingRegistrations.findByEmail(email);
+    if (existing.isPresent() && !existing.get().canResend(now, RESEND_INTERVAL)) {
+      throw new TooManyRequestsException(
+          "CODE_RESEND_TOO_SOON",
+          "Too many requests",
+          "Wait a moment before requesting a new code.");
+    }
+
+    UserName name = UserName.fromFullName(command.fullName());
+    String code = generateCode();
+    String codeHash = passwordEncoder.encode(code);
+    String passwordHash = passwordEncoder.encode(command.password());
+    Instant expiresAt = now.plus(Duration.ofMinutes(CODE_VALIDITY_MINUTES));
+
+    PendingRegistration pending =
+        existing
+            .map(
+                p -> {
+                  p.restart(name, passwordHash, codeHash, expiresAt);
+                  return p;
+                })
+            .orElseGet(
+                () -> new PendingRegistration(name, email, passwordHash, codeHash, expiresAt));
+    pendingRegistrations.save(pending);
+
+    mailProvider.sendVerificationCodeEmail(email, name.firstName(), code, CODE_VALIDITY_MINUTES);
+  }
+
+  @Transactional(noRollbackFor = InvalidOperationException.class)
+  public IssuedAuthentication verifyRegistration(VerifyRegistrationCommand command) {
+    String email = User.normalizeEmail(command.email());
+    PendingRegistration pending =
+        pendingRegistrations.findByEmailForUpdate(email).orElseThrow(this::invalidCode);
+    if (pending.isExpired(Instant.now())) {
+      pendingRegistrations.delete(pending);
+      throw new InvalidOperationException(
+          "VERIFICATION_CODE_EXPIRED",
+          "Code expired",
+          "The verification code has expired. Start the registration again.");
+    }
+
+    if (!passwordEncoder.matches(command.code(), pending.getCodeHash())) {
+      pending.registerFailedAttempt();
+      if (pending.hasExceededAttempts(MAX_VERIFICATION_ATTEMPTS)) {
+        pendingRegistrations.delete(pending);
+        throw new InvalidOperationException(
+            "TOO_MANY_VERIFICATION_ATTEMPTS",
+            "Too many attempts",
+            "Too many invalid codes. Start the registration again.");
+      }
+      pendingRegistrations.save(pending);
+      throw invalidCode();
+    }
+
+    if (users.existsByEmail(email)) {
+      throw new ResourceConflictException(
+          "EMAIL_ALREADY_REGISTERED",
+          "Email already registered",
+          "A user already exists for this email.");
+    }
+
+    User user =
+        users.save(
+            new User(
+                new UserName(pending.getFirstName(), pending.getLastName()),
+                pending.getEmail(),
+                pending.getPasswordHash(),
+                null));
+    pendingRegistrations.delete(pending);
     return issueSession(user);
+  }
+
+  @Transactional
+  public void resendVerificationCode(ResendVerificationCommand command) {
+    String email = User.normalizeEmail(command.email());
+    Optional<PendingRegistration> found = pendingRegistrations.findByEmailForUpdate(email);
+    if (found.isEmpty()) {
+      return;
+    }
+
+    PendingRegistration pending = found.get();
+    Instant now = Instant.now();
+    if (!pending.canResend(now, RESEND_INTERVAL)) {
+      throw new TooManyRequestsException(
+          "CODE_RESEND_TOO_SOON",
+          "Too many requests",
+          "Wait a moment before requesting a new code.");
+    }
+
+    String code = generateCode();
+    pending.renewCode(
+        passwordEncoder.encode(code), now.plus(Duration.ofMinutes(CODE_VALIDITY_MINUTES)));
+    pendingRegistrations.save(pending);
+
+    mailProvider.sendVerificationCodeEmail(
+        email, pending.getFirstName(), code, CODE_VALIDITY_MINUTES);
+  }
+
+  private InvalidOperationException invalidCode() {
+    return new InvalidOperationException(
+        "INVALID_VERIFICATION_CODE", "Invalid code", "The verification code is invalid.");
   }
 
   @Transactional
@@ -245,5 +360,9 @@ public class AuthService {
   private InvalidCredentialsException invalidCredentials() {
     return new InvalidCredentialsException(
         "INVALID_CREDENTIALS", "Invalid credentials", "Email or password is incorrect.");
+  }
+
+  private String generateCode() {
+    return "%06d".formatted(RANDOM.nextInt(1_000_000));
   }
 }

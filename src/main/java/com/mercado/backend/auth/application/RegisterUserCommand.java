@@ -1,3 +1,6 @@
 package com.mercado.backend.auth.application;
 
-public record RegisterUserCommand(String email, String password) {}
+import java.math.BigDecimal;
+
+public record RegisterUserCommand(
+    String fullName, String email, String password, BigDecimal defaultBudgetAmount) {}

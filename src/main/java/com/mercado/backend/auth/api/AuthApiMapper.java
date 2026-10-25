@@ -4,13 +4,24 @@ import com.mercado.backend.auth.application.ForgotPasswordCommand;
 import com.mercado.backend.auth.application.IssuedAuthentication;
 import com.mercado.backend.auth.application.LoginCommand;
 import com.mercado.backend.auth.application.RegisterUserCommand;
+import com.mercado.backend.auth.application.ResendVerificationCommand;
 import com.mercado.backend.auth.application.ResetPasswordCommand;
+import com.mercado.backend.auth.application.VerifyRegistrationCommand;
 import org.springframework.stereotype.Component;
 
 @Component
 public class AuthApiMapper {
   public RegisterUserCommand toCommand(AuthDtos.RegisterRequest request) {
-    return new RegisterUserCommand(request.email(), request.password());
+    return new RegisterUserCommand(
+        request.fullName(), request.email(), request.password(), request.defaultBudgetAmount());
+  }
+
+  public VerifyRegistrationCommand toCommand(AuthDtos.VerifyRegistrationRequest request) {
+    return new VerifyRegistrationCommand(request.email(), request.code());
+  }
+
+  public ResendVerificationCommand toCommand(AuthDtos.ResendVerificationRequest request) {
+    return new ResendVerificationCommand(request.email());
   }
 
   public LoginCommand toCommand(AuthDtos.LoginRequest request) {

@@ -66,6 +66,8 @@ app:
     enabled: ${SEED_ENABLED:false}
     email: ${SEED_USER_EMAIL:}
     password: ${SEED_USER_PASSWORD:}
+    first-name: ${SEED_USER_FIRST_NAME:}
+    last-name: ${SEED_USER_LAST_NAME:}
   mail:
     provider: ${MAIL_PROVIDER:none}
     brevo:

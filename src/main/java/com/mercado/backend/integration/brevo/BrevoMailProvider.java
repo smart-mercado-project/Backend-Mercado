@@ -12,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.util.HtmlUtils;
 
 @Slf4j
 @Component
@@ -79,5 +80,48 @@ public class BrevoMailProvider implements MailProvider {
     } catch (Exception exception) {
       log.error("Failed to send password reset email via Brevo to '{}'", recipientEmail, exception);
     }
+  }
+
+  @Override
+  public void sendVerificationCodeEmail(
+      String recipientEmail, String firstName, String code, int validForMinutes) {
+    String htmlContent =
+        """
+          <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+            <h2>Confirme seu e-mail - Mercadô</h2>
+            <p>Olá, %s!</p>
+            <p>Use o código abaixo para concluir o seu cadastro (válido por %d minutos):</p>
+            <p style="font-size: 32px; font-weight: bold; letter-spacing: 8px;">%s</p>
+            <p>Se você não criou uma conta no Mercadô, ignore este e-mail.</p>
+            <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;" />
+            <p style="color: #666; font-size: 12px;">Equipe Mercadô</p>
+          </div>
+          """
+            .formatted(HtmlUtils.htmlEscape(firstName), validForMinutes, code);
+    try {
+      send(recipientEmail, "Redefinição de Senha - Mercadô", htmlContent);
+      log.info("Password reset email dispatched successfully via Brevo to '{}'", recipientEmail);
+    } catch (Exception exception) {
+      log.error("Failed to send password reset email via Brevo to '{}'", recipientEmail, exception);
+    }
+  }
+
+  private void send(String recipientEmail, String subject, String htmlContent) {
+    Map<String, Object> payload =
+        Map.of(
+            "sender",
+            Map.of("name", properties.senderName(), "email", properties.senderEmail()),
+            "to",
+            List.of(Map.of("email", recipientEmail)),
+            "subject",
+            subject,
+            "htmlContent",
+            htmlContent);
+    http.post()
+        .uri(BREVO_API_URL)
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(payload)
+        .retrieve()
+        .toBodilessEntity();
   }
 }

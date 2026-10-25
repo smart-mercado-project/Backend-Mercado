@@ -3,6 +3,8 @@
 
 import json
 import os
+import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -10,6 +12,8 @@ import urllib.request
 from pathlib import Path
 
 BASE_URL = os.getenv("BASE_URL", "http://localhost:18080")
+# Container whose logs contain the verification code when MAIL_PROVIDER=none.
+API_CONTAINER = os.getenv("API_CONTAINER", "backend-mercado-api")
 
 
 def configured_value(name, default):
@@ -32,6 +36,8 @@ def configured_value(name, default):
 
 SEED_USER_EMAIL = configured_value("SEED_USER_EMAIL", "developer@example.test")
 SEED_USER_PASSWORD = configured_value("SEED_USER_PASSWORD", "password123@")
+SEED_USER_FIRST_NAME = configured_value("SEED_USER_FIRST_NAME", "Developer")
+SEED_USER_LAST_NAME = configured_value("SEED_USER_LAST_NAME", "User")
 
 
 def request(path, method="GET", body=None, token=None, expected=200):
@@ -51,6 +57,10 @@ def request(path, method="GET", body=None, token=None, expected=200):
     if status != expected:
         raise AssertionError(f"{method} {path}: expected HTTP {expected}, got {status}: {payload.decode(errors='replace')}")
     return payload
+
+
+def patch_profile(token, body):
+    return json.loads(request("/api/users/me", "PATCH", body, token=token))
 
 
 def main():
@@ -81,6 +91,13 @@ def main():
     assert refreshed["refreshToken"] != refresh_token, "Refresh token was not rotated"
     token = refreshed["accessToken"]
     refresh_token = refreshed["refreshToken"]
+
+    me = json.loads(request("/api/users/me", token=token))
+    assert me["email"] == SEED_USER_EMAIL, "GET /api/users/me returned the wrong user"
+    seed_full_name = f"{SEED_USER_FIRST_NAME} {SEED_USER_LAST_NAME}".strip()
+    assert me["fullName"] == seed_full_name, f"Seed user fullName mismatch: expected {seed_full_name!r}, got {me!r}"
+    profile_update_flow(token, me)
+
     metrics = request("/actuator/prometheus", token=token).decode()
     assert "# HELP" in metrics, "Prometheus metrics endpoint did not return metrics"
     request("/api/authentication/logout", "POST", {"refreshToken": refresh_token}, expected=204)
@@ -88,14 +105,83 @@ def main():
     print("Compose API smoke test passed.")
 
 
+def profile_update_flow(token, original):
+    """Both profile fields are optional: omitted keeps the value, explicit null clears the budget."""
+    original_name = original["fullName"]
+    original_budget = original.get("defaultBudgetAmount")
+    try:
+        updated = patch_profile(token, {"fullName": "Updated Name"})
+        assert updated["fullName"] == "Updated Name", "PATCH /api/users/me did not update the name"
+        assert updated.get("defaultBudgetAmount") == original_budget, f"Budget changed when only the name was sent: {updated}"
+
+        updated = patch_profile(token, {"defaultBudgetAmount": 150.5})
+        assert updated["fullName"] == "Updated Name", f"Name changed when only the budget was sent: {updated}"
+        assert float(updated["defaultBudgetAmount"]) == 150.5, f"Budget was not updated: {updated}"
+
+        updated = patch_profile(token, {"fullName": "Updated Name Again"})
+        assert float(updated["defaultBudgetAmount"]) == 150.5, f"Budget was not kept when omitted: {updated}"
+
+        updated = patch_profile(token, {"defaultBudgetAmount": None})
+        assert updated.get("defaultBudgetAmount") is None, f"Budget was not cleared by an explicit null: {updated}"
+        me = json.loads(request("/api/users/me", token=token))
+        assert me.get("defaultBudgetAmount") is None, f"GET still returns the cleared budget: {me}"
+    finally:
+        # Leave the seed user as we found it so the script can be run again locally.
+        patch_profile(token, {"fullName": original_name, "defaultBudgetAmount": original_budget})
+
+
+def read_verification_code(email):
+    """With MAIL_PROVIDER=none the code is only written to the API container log."""
+    pattern = re.compile(rf"Verification code for '{re.escape(email)}': (\d{{6}})")
+    for _ in range(15):
+        try:
+            result = subprocess.run(
+                ["docker", "logs", "--tail", "500", API_CONTAINER],
+                capture_output=True, text=True, timeout=30)
+        except FileNotFoundError:
+            raise RuntimeError("docker CLI not found; it is needed to read the verification code from the logs")
+        matches = pattern.findall(result.stdout + result.stderr)
+        if matches:
+            return matches[-1]
+        time.sleep(1)
+    raise AssertionError(f"Verification code for {email} not found in the logs of {API_CONTAINER}")
+
+
+def register_and_verify(email, password):
+    """Two-step registration: register sends the code, verify creates the user and issues tokens."""
+    request("/api/authentication/register", "POST", {
+        "fullName": "Smoke Tester",
+        "email": email,
+        "password": password,
+    }, expected=202)
+    request("/api/authentication/login", "POST", {"email": email, "password": password}, expected=401)
+
+    resend = json.loads(request("/api/authentication/register/resend", "POST", {"email": email}, expected=429))
+    assert resend["code"] == "CODE_RESEND_TOO_SOON", f"Unexpected resend response: {resend}"
+
+    code = read_verification_code(email)
+    wrong_code = "111111" if code == "000000" else "000000"
+    rejected = json.loads(request("/api/authentication/register/verify", "POST", {
+        "email": email,
+        "code": wrong_code,
+    }, expected=400))
+    assert rejected["code"] == "INVALID_VERIFICATION_CODE", f"Unexpected response for a wrong code: {rejected}"
+
+    return json.loads(request("/api/authentication/register/verify", "POST", {
+        "email": email,
+        "code": code,
+    }, expected=201))
+
+
 def shopping_flow():
     """Start a budgeted trip, add a manual item, complete it, and find it in the history."""
     email = f"smoke-{time.time_ns()}@example.test"
-    user = json.loads(request("/api/authentication/register", "POST", {
-        "email": email,
-        "password": "smoke-test-password",
-    }, expected=201))
+    user = register_and_verify(email, "smoke-test-password")
     token = user["accessToken"]
+    me = json.loads(request("/api/users/me", token=token))
+    assert "updatedAt" not in me, f"updatedAt should be omitted for a user that was never edited: {me}"
+    edited = patch_profile(token, {"fullName": "Smoke Edited"})
+    assert edited.get("updatedAt"), f"updatedAt should be present after an edit: {edited}"
     units = json.loads(request("/api/measurement-units", token=token))
     assert any(unit["code"] == "PACKAGE" for unit in units["items"]), "PACKAGE unit is missing"
 

@@ -16,4 +16,14 @@ public class LoggingMailProvider implements MailProvider {
         resetToken,
         resetToken);
   }
+
+  @Override
+  public void sendVerificationCodeEmail(
+      String recipientEmail, String firstName, String code, int validForMinutes) {
+    log.info(
+        "[MAIL=none] Verification code for '{}': {} (valid for {} min)",
+        recipientEmail,
+        code,
+        validForMinutes);
+  }
 }

@@ -1,15 +1,23 @@
 package com.mercado.backend.auth.api;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 
 public final class AuthDtos {
   private AuthDtos() {}
 
-  @Schema(name = "RegisterRequest", description = "Credentials for creating a user.")
+  @Schema(name = "RegisterRequest", description = "Information for registering a new user.")
   public record RegisterRequest(
+      @Schema(description = "User's full name.", example = "Developer User")
+          @NotBlank
+          @Size(min = 1, max = 200)
+          String fullName,
       @Schema(description = "User email address.", example = "developer@example.test")
           @NotBlank
           @Email
@@ -18,7 +26,31 @@ public final class AuthDtos {
       @Schema(description = "Password with at least 12 characters and no more than 72 UTF-8 bytes.")
           @NotBlank
           @Size(min = 12, max = 72)
-          String password) {}
+          String password,
+      @Schema(
+              description = "Optional default budget for new shopping sessions.",
+              example = "200.50")
+          @DecimalMin("0.00")
+          @Digits(integer = 12, fraction = 2)
+          BigDecimal defaultBudgetAmount) {}
+
+  @Schema(name = "VerifyRegistrationRequest", description = "Verifies a new user registration.")
+  public record VerifyRegistrationRequest(
+      @Schema(description = "Email used in the registration.", example = "developer@example.test")
+          @NotBlank
+          @Email
+          String email,
+      @Schema(description = "6-digit code sent by email.", example = "483920")
+          @NotBlank
+          @Pattern(regexp = "\\d{6}")
+          String code) {}
+
+  @Schema(name = "ResendVerificationRequest", description = "Resends the verification code.")
+  public record ResendVerificationRequest(
+      @Schema(description = "Email used in the registration.", example = "developer@example.test")
+          @NotBlank
+          @Email
+          String email) {}
 
   @Schema(name = "LoginRequest", description = "Credentials for an existing user.")
   public record LoginRequest(

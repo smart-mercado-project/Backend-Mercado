@@ -52,7 +52,7 @@ historical reads. Catalog lookup is optional; the domain pages explain each rela
 
 | Concept | Meaning in Mercadô |
 | --- | --- |
-| User | Authenticated identity that owns a profile and personal shopping data. |
+| User | Authenticated identity with a name and default-budget preference that owns personal shopping data. |
 | Product | Commercial concept that may group multiple sellable presentations. |
 | SKU (Stock Keeping Unit) | The catalog record for one specific, selectable product presentation. A Product is the broader commercial concept; the SKU distinguishes the form the shopper can choose. A barcode is a separate identifier that can resolve to it. |
 | GTIN (Global Trade Item Number) | A standardized trade-item identifier commonly encoded in a retail barcode. Mercadô uses it to look up a catalog presentation; it is not a product description or price. |
@@ -71,7 +71,7 @@ historical reads. Catalog lookup is optional; the domain pages explain each rela
 
 | Domain | Entities and role | Main connections |
 | --- | --- | --- |
-| Identity and access | User, profile, authentication sessions, and refresh tokens | The user owns lists, shopping sessions, and purchases. Price authorship has its own privacy rule. |
+| Identity and access | User, pending registrations, authentication sessions, and refresh tokens | The user owns lists, shopping sessions, and purchases. Price authorship has its own privacy rule. |
 | Reference data | Dimensions, units, stores, and the seeded category taxonomy | Units give quantities meaning. Categories classify products. Stores contextualize prices and purchases. |
 | Catalog and pricing | Products, SKUs, identifiers, comparison groups and measures, price observations, external catalog sources and lookups | Product groups SKUs; identifiers resolve SKUs. Comparison measures express a presentation-specific equivalence within a shared basis; observations record dated price evidence. |
 | Planning and active shopping | Lists, planned items, sessions, checklist, cart, and substitutions | A reusable list seeds trip-specific checklist intent; cart lines record selected items and may link to checklist entries. Substitutions connect two lines in the same trip. |
@@ -104,7 +104,6 @@ the business meaning, validation responsibilities, and data movement for each re
 
 | Source | Cardinality | Relationship | Target | Interpretation |
 | --- | --- | --- | --- | --- |
-| User | 1 → 0..1 | has | Profile | The user may have no profile or one profile; a profile belongs to exactly one user. |
 | User | 1 → 0..N | owns | Shopping sessions | Each session has one user owner. |
 | User | 1 → 0..N | owns | Shopping lists | Each list has one user owner. |
 | Category | 1 → 0..N | classifies | Products | A Product has zero or one direct category. |

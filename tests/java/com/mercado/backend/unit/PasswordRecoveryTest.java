@@ -17,9 +17,11 @@ import com.mercado.backend.auth.model.PasswordResetToken;
 import com.mercado.backend.auth.model.User;
 import com.mercado.backend.auth.repository.AuthSessionRepository;
 import com.mercado.backend.auth.repository.PasswordResetTokenRepository;
+import com.mercado.backend.auth.repository.PendingRegistrationRepository;
 import com.mercado.backend.auth.repository.RefreshTokenRepository;
 import com.mercado.backend.auth.repository.UserRepository;
 import com.mercado.backend.common.application.InvalidOperationException;
+import com.mercado.backend.common.model.UserName;
 import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +37,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 class PasswordRecoveryTest {
 
   @Mock private UserRepository users;
+  @Mock private PendingRegistrationRepository pendingRegistrations;
   @Mock private PasswordEncoder passwordEncoder;
   @Mock private JwtEncoder jwtEncoder;
   @Mock private AuthSessionRepository sessions;
@@ -50,6 +53,7 @@ class PasswordRecoveryTest {
     authService =
         new AuthService(
             users,
+            pendingRegistrations,
             passwordEncoder,
             jwtEncoder,
             sessions,
@@ -66,7 +70,7 @@ class PasswordRecoveryTest {
   @DisplayName("forgotPassword sends email when user exists")
   void forgotPasswordSendsEmailWhenUserExists() {
     String email = "registered@example.com";
-    User user = new User(email, "existing_encoded_hash");
+    User user = new User(new UserName("Test", "User"), email, "existing_encoded_hash", null);
 
     when(users.findByEmail(email)).thenReturn(Optional.of(user));
 
@@ -95,7 +99,7 @@ class PasswordRecoveryTest {
     String newPassword = "brand-new-secure-password";
     String newHash = "encoded-brand-new-hash";
 
-    User user = new User("user@example.com", "old-hash");
+    User user = new User(new UserName("Test", "User"), "user@example.com", "old-hash", null);
     Instant now = Instant.now();
     Instant expiresAt = now.plusSeconds(1800);
     PasswordResetToken resetToken = new PasswordResetToken(user, "stored-hash", now, expiresAt);
@@ -131,7 +135,7 @@ class PasswordRecoveryTest {
   void resetPasswordThrowsWhenTokenExpired() {
     String rawToken = "expired-token";
 
-    User user = new User("user@example.com", "old-hash");
+    User user = new User(new UserName("Test", "User"), "user@example.com", "old-hash", null);
     Instant past = Instant.now().minusSeconds(3600);
     Instant expiredAt = Instant.now().minusSeconds(1800);
     PasswordResetToken resetToken = new PasswordResetToken(user, "stored-hash", past, expiredAt);
@@ -150,7 +154,7 @@ class PasswordRecoveryTest {
   void resetPasswordThrowsWhenTokenAlreadyConsumed() {
     String rawToken = "already-used-token";
 
-    User user = new User("user@example.com", "old-hash");
+    User user = new User(new UserName("Test", "User"), "user@example.com", "old-hash", null);
     Instant now = Instant.now();
     Instant expiresAt = now.plusSeconds(1800);
     PasswordResetToken resetToken = new PasswordResetToken(user, "stored-hash", now, expiresAt);
