@@ -31,4 +31,16 @@ public class ComparisonGroup {
 
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt;
+
+  public static ComparisonGroup create(
+      UUID id, String name, UUID comparisonUnitId, Instant createdAt) {
+    ComparisonGroup group = new ComparisonGroup();
+    group.id = id == null ? UUID.randomUUID() : id;
+    group.name = name;
+    group.comparisonUnitId = comparisonUnitId;
+    group.active = true;
+    group.createdAt = createdAt;
+    group.updatedAt = createdAt;
+    return group;
+  }
 }

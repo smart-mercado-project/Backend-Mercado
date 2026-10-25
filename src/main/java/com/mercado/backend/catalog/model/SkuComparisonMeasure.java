@@ -34,4 +34,28 @@ public class SkuComparisonMeasure {
 
   @Column(name = "comparison_unit_id", nullable = false)
   private UUID comparisonUnitId;
+
+  public static SkuComparisonMeasure declare(
+      UUID skuId,
+      UUID comparisonGroupId,
+      BigDecimal referenceQuantity,
+      UUID referenceUnitId,
+      BigDecimal comparisonQuantity,
+      UUID comparisonUnitId) {
+    if (referenceQuantity == null || referenceQuantity.signum() <= 0) {
+      throw new IllegalArgumentException("referenceQuantity must be positive");
+    }
+    if (comparisonQuantity == null || comparisonQuantity.signum() <= 0) {
+      throw new IllegalArgumentException("comparisonQuantity must be positive");
+    }
+    SkuComparisonMeasure measure = new SkuComparisonMeasure();
+    measure.id = UUID.randomUUID();
+    measure.skuId = skuId;
+    measure.comparisonGroupId = comparisonGroupId;
+    measure.referenceQuantity = referenceQuantity;
+    measure.referenceUnitId = referenceUnitId;
+    measure.comparisonQuantity = comparisonQuantity;
+    measure.comparisonUnitId = comparisonUnitId;
+    return measure;
+  }
 }
