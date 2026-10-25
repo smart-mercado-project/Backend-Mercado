@@ -121,7 +121,7 @@ budget, optional list, and optional store describe this trip, not a recurring pr
 ### Relationships and rules
 
 - A session may refer to one of the user's lists and an optional store.
-- The session budget is its own trip value; it may be initialized from the profile preference or
+- The session budget is its own trip value; it may be initialized from the user's default-budget preference or
   supplied for this trip.
 - ACTIVE, COMPLETED, and CANCELLED are domain states. REVIEW is not a fourth state.
 - The budget is informational. It may be exceeded; remaining budget may be negative.

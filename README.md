@@ -88,13 +88,18 @@ The container includes Docker tooling for running the project’s Compose servic
 
 ### Authentication
 
-- `POST /api/authentication/register` creates a user and starts a device session.
+- `POST /api/authentication/register` starts a sign-up with `fullName`, `email`, and `password` and emails a six-digit code (`202`, no tokens yet).
+- `POST /api/authentication/register/verify` confirms the code, creates the user, and starts a device session (`201` with tokens).
+- `POST /api/authentication/register/resend` sends a new code; it is rate limited and does not reveal whether the email has a pending sign-up.
 - `POST /api/authentication/login` starts a new device session.
 - `POST /api/authentication/refresh` rotates the refresh token and returns a new access and refresh token.
 - `POST /api/authentication/logout` revokes the device session identified by a refresh token in the request body.
 - `POST /api/authentication/logout-all` revokes every session for the authenticated user.
 - `POST /api/authentication/forgot-password` generates a time-limited reset token (TTL: 30 minutes) and dispatches an email if the account exists.
 - `POST /api/authentication/reset-password` validates the token, updates the password hash, and invalidates active sessions.
+- `GET /api/users/me` returns the authenticated user's name, email, and default budget; `PATCH /api/users/me` updates the name or the default budget (`null` clears it).
+
+Sign-up codes and password-reset links are sent by email. Set `MAIL_PROVIDER=brevo` with `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` in any environment where people register; with the default `MAIL_PROVIDER=none`, the code is only written to the application log, which is meant for local development.
 
 This API uses one HTTP JSON contract for native and web clients. Login and registration return
 both tokens in the response body; no user ID is returned separately because the user ID is in
@@ -212,7 +217,7 @@ lookups do, and stops when it finishes. Running it again updates the same produc
 
 ### Domain model
 
-The database schema includes user profiles, reference dimensions and units, stores and categories, products and sellable SKUs, external catalog sources and lookups, identifiers, comparison measures, private price observations, reusable shopping lists, one-active-session-per-user enforcement, cart snapshots, substitutions, and immutable purchase snapshots.
+The database schema includes users with their name and default budget, pending sign-ups, reference dimensions and units, stores and categories, products and sellable SKUs, external catalog sources and lookups, identifiers, comparison measures, private price observations, reusable shopping lists, one-active-session-per-user enforcement, cart snapshots, substitutions, and immutable purchase snapshots.
 
 The baseline seeds base conversions for mass, volume, length, unit count, package count, washes, and servings; Mercadô's product category taxonomy (12 roots, 58 subcategories); and the per-kilogram and per-litre comparison groups. It does not seed products.
 
@@ -268,7 +273,7 @@ src/main/java/com/mercado/backend/
   shopping/       shopping sessions, cart, pricing, and substitutions
   planning/model/ reusable shopping lists and list items
   pricing/        private price observations and normalized product comparisons
-  profile/model/  user profile
+  user/           the authenticated user's profile (name and default budget)
   store/model/    store references
   integration/    replaceable external-catalog adapters: openfacts/ and none/
 src/main/resources/db/migration/
