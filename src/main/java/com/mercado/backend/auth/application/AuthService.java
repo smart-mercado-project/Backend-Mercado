@@ -2,12 +2,12 @@ package com.mercado.backend.auth.application;
 
 import com.mercado.backend.auth.config.RefreshTokenProperties;
 import com.mercado.backend.auth.model.AuthSession;
-import com.mercado.backend.auth.model.PasswordResetToken;
+import com.mercado.backend.auth.model.PasswordResetCode;
 import com.mercado.backend.auth.model.PendingRegistration;
 import com.mercado.backend.auth.model.RefreshToken;
 import com.mercado.backend.auth.model.User;
 import com.mercado.backend.auth.repository.AuthSessionRepository;
-import com.mercado.backend.auth.repository.PasswordResetTokenRepository;
+import com.mercado.backend.auth.repository.PasswordResetCodeRepository;
 import com.mercado.backend.auth.repository.PendingRegistrationRepository;
 import com.mercado.backend.auth.repository.RefreshTokenRepository;
 import com.mercado.backend.auth.repository.UserRepository;
@@ -18,6 +18,7 @@ import com.mercado.backend.common.application.TooManyRequestsException;
 import com.mercado.backend.common.model.UserName;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -35,7 +36,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthService {
   private static final int MAX_BCRYPT_PASSWORD_BYTES = 72;
-  private static final Duration RESET_TOKEN_TTL = Duration.ofMinutes(30);
   private static final int MAX_VERIFICATION_ATTEMPTS = 5;
 
   private final UserRepository users;
@@ -44,12 +44,16 @@ public class AuthService {
   private final JwtEncoder jwtEncoder;
   private final AuthSessionRepository sessions;
   private final RefreshTokenRepository refreshTokens;
-  private final PasswordResetTokenRepository passwordResetTokens;
+  private final PasswordResetCodeRepository passwordResetCodes;
   private final MailProvider mailProvider;
   private final RefreshTokenProperties refreshTokenProperties;
+  private final Clock clock;
   private final String issuer;
   private final String audience;
   private final long tokenTtlSeconds;
+
+  /** Checked when no code exists, so an unknown email takes as long as a wrong code. */
+  private final String unusableCodeHash;
 
   public AuthService(
       UserRepository users,
@@ -58,9 +62,10 @@ public class AuthService {
       JwtEncoder jwtEncoder,
       AuthSessionRepository sessions,
       RefreshTokenRepository refreshTokens,
-      PasswordResetTokenRepository passwordResetTokens,
+      PasswordResetCodeRepository passwordResetCodes,
       MailProvider mailProvider,
       RefreshTokenProperties refreshTokenProperties,
+      Clock clock,
       @Value("${app.security.jwt.issuer}") String issuer,
       @Value("${app.security.jwt.audience}") String audience,
       @Value("${app.security.jwt.access-token-ttl}") long tokenTtlSeconds) {
@@ -70,12 +75,14 @@ public class AuthService {
     this.jwtEncoder = jwtEncoder;
     this.sessions = sessions;
     this.refreshTokens = refreshTokens;
-    this.passwordResetTokens = passwordResetTokens;
+    this.passwordResetCodes = passwordResetCodes;
     this.mailProvider = mailProvider;
     this.refreshTokenProperties = refreshTokenProperties;
+    this.clock = clock;
     this.issuer = issuer;
     this.audience = audience;
     this.tokenTtlSeconds = tokenTtlSeconds;
+    this.unusableCodeHash = passwordEncoder.encode(generateCode());
   }
 
   private static final int CODE_VALIDITY_MINUTES = 10;
@@ -296,27 +303,49 @@ public class AuthService {
     return token;
   }
 
+  /**
+   * Emails a password-reset code when the account exists. Returns silently when it does not, when a
+   * code was sent too recently, or when the hourly limit is reached, so callers cannot tell these
+   * cases apart.
+   */
   @Transactional
   public void forgotPassword(ForgotPasswordCommand command) {
-    if (command.email() == null || command.email().isBlank()) {
+    Optional<User> found = users.findByEmailForUpdate(User.normalizeEmail(command.email()));
+    if (found.isEmpty()) {
       return;
     }
-    String email = User.normalizeEmail(command.email());
-    users
-        .findByEmail(email)
-        .ifPresent(
-            user -> {
-              Instant now = Instant.now();
-              Instant expiresAt = now.plus(RESET_TOKEN_TTL);
-              String rawToken = RefreshTokenSecrets.generate();
-              String tokenHash = RefreshTokenSecrets.hash(rawToken);
 
-              passwordResetTokens.save(new PasswordResetToken(user, tokenHash, now, expiresAt));
-              mailProvider.sendPasswordResetEmail(user.getEmail(), rawToken);
-            });
+    User user = found.get();
+    Instant now = clock.instant();
+    Optional<PasswordResetCode> existing = passwordResetCodes.findById(user.getId());
+    if (existing.isPresent() && !existing.get().canSend(now, RESEND_INTERVAL)) {
+      return;
+    }
+
+    String code = generateCode();
+    String codeHash = passwordEncoder.encode(code);
+    Instant expiresAt = now.plus(Duration.ofMinutes(CODE_VALIDITY_MINUTES));
+    PasswordResetCode resetCode =
+        existing
+            .map(
+                c -> {
+                  c.renew(codeHash, now, expiresAt);
+                  return c;
+                })
+            .orElseGet(() -> new PasswordResetCode(user.getId(), codeHash, now, expiresAt));
+    passwordResetCodes.save(resetCode);
+
+    mailProvider.sendPasswordResetCodeEmail(
+        user.getEmail(), user.getFirstName(), code, CODE_VALIDITY_MINUTES);
   }
 
-  @Transactional
+  /** Checks a password-reset code without consuming it; a wrong code uses up one attempt. */
+  @Transactional(noRollbackFor = InvalidOperationException.class)
+  public void verifyPasswordResetCode(VerifyResetCodeCommand command) {
+    checkPasswordResetCode(command.email(), command.code(), clock.instant());
+  }
+
+  @Transactional(noRollbackFor = InvalidOperationException.class)
   public void resetPassword(ResetPasswordCommand command) {
     if (passwordBytes(command.newPassword()) > MAX_BCRYPT_PASSWORD_BYTES) {
       throw new InvalidOperationException(
@@ -325,32 +354,38 @@ public class AuthService {
           "Password must be at most 72 bytes when encoded as UTF-8.");
     }
 
-    String tokenHash = RefreshTokenSecrets.hash(command.token());
-    PasswordResetToken resetToken =
-        passwordResetTokens
-            .findByTokenHashWithUser(tokenHash)
-            .orElseThrow(
-                () ->
-                    new InvalidOperationException(
-                        "INVALID_RESET_TOKEN",
-                        "Invalid reset token",
-                        "The reset token is invalid or has already been used."));
-
-    Instant now = Instant.now();
-    if (!resetToken.isValid(now)) {
-      throw new InvalidOperationException(
-          "EXPIRED_RESET_TOKEN",
-          "Reset token expired or consumed",
-          "The reset token has expired or has already been used.");
-    }
-
-    resetToken.markConsumed(now);
-    User user = resetToken.getUser();
+    Instant now = clock.instant();
+    User user = checkPasswordResetCode(command.email(), command.code(), now);
+    passwordResetCodes.deleteById(user.getId());
     user.changePassword(passwordEncoder.encode(command.newPassword()));
     users.save(user);
 
     // Revoke existing active sessions for security after password reset
     sessions.revokeActiveSessionsForUser(user.getId(), now);
+  }
+
+  private User checkPasswordResetCode(String email, String code, Instant now) {
+    Optional<User> user = users.findByEmailForUpdate(User.normalizeEmail(email));
+    Optional<PasswordResetCode> resetCode =
+        user.flatMap(u -> passwordResetCodes.findById(u.getId()))
+            .filter(c -> c.isUsable(now, MAX_VERIFICATION_ATTEMPTS));
+    if (resetCode.isEmpty()) {
+      passwordEncoder.matches(code, unusableCodeHash);
+      throw invalidResetCode();
+    }
+    if (!passwordEncoder.matches(code, resetCode.get().getCodeHash())) {
+      resetCode.get().registerFailedAttempt();
+      passwordResetCodes.save(resetCode.get());
+      throw invalidResetCode();
+    }
+    return user.get();
+  }
+
+  private InvalidOperationException invalidResetCode() {
+    return new InvalidOperationException(
+        "INVALID_RESET_CODE",
+        "Invalid code",
+        "The code is invalid or has expired. Request a new code.");
   }
 
   private static int passwordBytes(String password) {

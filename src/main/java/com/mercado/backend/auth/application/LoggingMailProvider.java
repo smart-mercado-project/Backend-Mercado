@@ -9,12 +9,13 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "app.mail.provider", havingValue = "none", matchIfMissing = true)
 public class LoggingMailProvider implements MailProvider {
   @Override
-  public void sendPasswordResetEmail(String recipientEmail, String resetToken) {
+  public void sendPasswordResetCodeEmail(
+      String recipientEmail, String firstName, String code, int validForMinutes) {
     log.info(
-        "[Transactional Email] Password reset requested for '{}'. Reset token: '{}'. Link: 'https://mercadobackend.app/reset-password?token={}'",
+        "[MAIL=none] Password reset code for '{}': {} (valid for {} min)",
         recipientEmail,
-        resetToken,
-        resetToken);
+        code,
+        validForMinutes);
   }
 
   @Override

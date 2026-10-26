@@ -89,6 +89,7 @@ public class SecurityConfig {
                         "/api/authentication/refresh",
                         "/api/authentication/logout",
                         "/api/authentication/forgot-password",
+                        "/api/authentication/verify-reset-code",
                         "/api/authentication/reset-password")
                     .permitAll()
                     .requestMatchers("/docs/**", "/api", "/actuator/health/**", "/actuator/info")

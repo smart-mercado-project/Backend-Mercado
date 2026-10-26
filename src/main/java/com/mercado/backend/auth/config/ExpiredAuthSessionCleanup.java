@@ -1,7 +1,8 @@
 package com.mercado.backend.auth.config;
 
+import com.mercado.backend.auth.model.PasswordResetCode;
 import com.mercado.backend.auth.repository.AuthSessionRepository;
-import com.mercado.backend.auth.repository.PasswordResetTokenRepository;
+import com.mercado.backend.auth.repository.PasswordResetCodeRepository;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -12,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ExpiredAuthSessionCleanup {
   private final AuthSessionRepository sessions;
-  private final PasswordResetTokenRepository passwordResetTokens;
+  private final PasswordResetCodeRepository passwordResetCodes;
   private final RefreshTokenProperties properties;
 
   @Scheduled(cron = "${app.security.refresh-token.cleanup-cron:0 20 3 * * *}", zone = "UTC")
@@ -20,6 +21,7 @@ public class ExpiredAuthSessionCleanup {
   public void removeExpiredSessionHistory() {
     Instant cutoff = Instant.now().minusSeconds(properties.cleanupRetentionSeconds());
     sessions.deleteExpiredSessions(cutoff);
-    passwordResetTokens.deleteExpiredTokens(Instant.now());
+    Instant now = Instant.now();
+    passwordResetCodes.deleteExpired(now, now.minus(PasswordResetCode.SEND_WINDOW));
   }
 }
