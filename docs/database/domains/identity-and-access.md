@@ -3,7 +3,7 @@
 [Back to the database overview](../mercado-database.md)
 
 This domain represents who uses Mercadô, their name and default-budget preference, sign-ups
-waiting for email confirmation, and authenticated access by device. An authentication session is
+waiting for email confirmation, password-reset codes, and authenticated access by device. An authentication session is
 not a shopping session. Users own their personal shopping data; authentication records control
 access.
 
@@ -13,6 +13,7 @@ access.
 | --- | --- | --- |
 | users | Authenticated user with name and default-budget preference | Owns personal shopping data |
 | pending_registrations | Sign-up waiting for its emailed code | Becomes a user once confirmed |
+| password_reset_codes | A user's current password-reset code and hourly send count | One row per user |
 | auth_sessions | Access from a device | A user may have independent access sessions |
 | auth_refresh_tokens | Access renewal chain | Each token belongs to an access session |
 
@@ -80,6 +81,35 @@ only when the code is confirmed, so an unconfirmed email never becomes an accoun
 - Confirming the code creates the user and deletes the pending registration in one operation.
 - Code expiry, attempt limits, and resend intervals are application responsibilities.
 
+## password_reset_codes — password recovery
+
+Password recovery emails a six-digit code. The user enters it in the app, which checks it and then
+sends it again with the new password.
+
+**One row represents:** the current reset code of one user and how many codes were sent in the
+current hour. A new request replaces the code in the same row.
+
+| Field | Stored form | Meaning |
+| --- | --- | --- |
+| user_id | UUID<br>required<br>PK, FK → users.id / delete CASCADE | User recovering the password. |
+| code_hash | VARCHAR(100)<br>required | Protected code; the code itself is never stored. |
+| failed_attempts | INTEGER<br>required | Wrong codes entered for the current code; cannot be negative. |
+| expires_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time after which the code is no longer accepted. |
+| last_sent_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the current code was emailed; limits how often a new one can be sent. |
+| send_window_started_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Start of the one-hour window that limits how many codes are sent. |
+| send_count | INTEGER<br>required | Codes sent in the current window; at least one. |
+
+### Relationships and rules
+
+- The primary key allows one code per user: requesting a new code invalidates the previous one.
+- A code is valid for 10 minutes and five attempts. An exhausted or expired code stays in the row,
+  so failing does not reset the hourly limit; the row is deleted when the password is reset, or by
+  the scheduled cleanup once the code has expired and the hour has passed.
+- At most one code every 30 seconds and five codes per hour are sent. Requests over these limits,
+  and requests for unknown emails, receive the same response and send nothing.
+- Code expiry, attempt and send limits, and the matching of a code to its hash are application
+  responsibilities. Resetting the password revokes the user's active access sessions.
+
 ## auth_sessions — access session
 
 An access session represents renewable authorization for a device. It records expiry and
@@ -136,6 +166,7 @@ authentication session.
 | Unique user email | Two user rows cannot store the same email value. Normalization rules such as trimming or case folding still belong to the identity flow. |
 | Non-negative default budget | A user's default budget cannot be negative. |
 | Unique pending email | Only one pending registration can exist per email. |
+| One reset code per user | A user has at most one password-reset row; its attempt count cannot be negative and its send count is at least one. |
 | Unique refresh-token hash | A stored token hash cannot be repeated. |
 | Session and token references | Each access session belongs to a user; each refresh token belongs to an access session. |
 | Token successor reference | A non-null successor must point to an existing token. Deleting that successor sets the pointer to null. |

@@ -95,11 +95,12 @@ The container includes Docker tooling for running the project’s Compose servic
 - `POST /api/authentication/refresh` rotates the refresh token and returns a new access and refresh token.
 - `POST /api/authentication/logout` revokes the device session identified by a refresh token in the request body.
 - `POST /api/authentication/logout-all` revokes every session for the authenticated user.
-- `POST /api/authentication/forgot-password` generates a time-limited reset token (TTL: 30 minutes) and dispatches an email if the account exists.
-- `POST /api/authentication/reset-password` validates the token, updates the password hash, and invalidates active sessions.
+- `POST /api/authentication/forgot-password` emails a six-digit reset code (valid for 10 minutes) if the account exists. It always returns `200`; calling it again sends a new code, at most once every 30 seconds and five times per hour.
+- `POST /api/authentication/verify-reset-code` checks the code without consuming it (`204`), so the app can ask for the new password.
+- `POST /api/authentication/reset-password` takes `email`, `code`, and `newPassword`, replaces the password, consumes the code, and revokes active sessions (`204`). A wrong, expired, or unknown code returns `400 INVALID_RESET_CODE`; five wrong attempts invalidate the code.
 - `GET /api/users/me` returns the authenticated user's name, email, and default budget; `PATCH /api/users/me` updates the name or the default budget (`null` clears it).
 
-Sign-up codes and password-reset links are sent by email. Set `MAIL_PROVIDER=brevo` with `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` in any environment where people register; with the default `MAIL_PROVIDER=none`, the code is only written to the application log, which is meant for local development.
+Sign-up and password-reset codes are sent by email. Set `MAIL_PROVIDER=brevo` with `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` in any environment where people register; with the default `MAIL_PROVIDER=none`, codes are only written to the application log, which is meant for local development only: anyone who can read the log can reset any password.
 
 This API uses one HTTP JSON contract for native and web clients. Login and registration return
 both tokens in the response body; no user ID is returned separately because the user ID is in
