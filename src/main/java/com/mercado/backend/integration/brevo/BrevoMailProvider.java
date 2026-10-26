@@ -99,10 +99,10 @@ public class BrevoMailProvider implements MailProvider {
           """
             .formatted(HtmlUtils.htmlEscape(firstName), validForMinutes, code);
     try {
-      send(recipientEmail, "Redefinição de Senha - Mercadô", htmlContent);
-      log.info("Password reset email dispatched successfully via Brevo to '{}'", recipientEmail);
+      send(recipientEmail, "Confirme seu e-mail - Mercadô", htmlContent);
+      log.info("Verification email dispatched successfully via Brevo to '{}'", recipientEmail);
     } catch (Exception exception) {
-      log.error("Failed to send password reset email via Brevo to '{}'", recipientEmail, exception);
+      log.error("Failed to send verification email via Brevo to '{}'", recipientEmail, exception);
     }
   }
 
