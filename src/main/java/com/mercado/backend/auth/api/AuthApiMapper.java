@@ -7,6 +7,7 @@ import com.mercado.backend.auth.application.RegisterUserCommand;
 import com.mercado.backend.auth.application.ResendVerificationCommand;
 import com.mercado.backend.auth.application.ResetPasswordCommand;
 import com.mercado.backend.auth.application.VerifyRegistrationCommand;
+import com.mercado.backend.auth.application.VerifyResetCodeCommand;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -32,8 +33,12 @@ public class AuthApiMapper {
     return new ForgotPasswordCommand(request.email());
   }
 
+  public VerifyResetCodeCommand toCommand(AuthDtos.VerifyResetCodeRequest request) {
+    return new VerifyResetCodeCommand(request.email(), request.code());
+  }
+
   public ResetPasswordCommand toCommand(AuthDtos.ResetPasswordRequest request) {
-    return new ResetPasswordCommand(request.token(), request.newPassword());
+    return new ResetPasswordCommand(request.email(), request.code(), request.newPassword());
   }
 
   public AuthDtos.TokenResponse toResponse(IssuedAuthentication authentication) {

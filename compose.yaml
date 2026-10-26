@@ -53,6 +53,9 @@ services:
       CATALOG_PROVIDER: ${CATALOG_PROVIDER:-none}
       OPEN_FACTS_USER_AGENT: ${OPEN_FACTS_USER_AGENT:-Mercado/0.1 (mercado-dev@example.com)}
       MAIL_PROVIDER: ${MAIL_PROVIDER:-none}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-no-reply@mercadobackend.app}
+      BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-Mercadô}
     ports:
       - "${API_PORT:-18080}:8080"
     depends_on:
