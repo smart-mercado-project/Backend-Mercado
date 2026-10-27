@@ -23,7 +23,7 @@ public record GeminiProperties(
       thinkingLevel = "minimal";
     }
     if (mediaResolution == null || mediaResolution.isBlank()) {
-      mediaResolution = "MEDIA_RESOLUTION_MEDIUM";
+      mediaResolution = "MEDIA_RESOLUTION_LOW";
     }
   }
 }

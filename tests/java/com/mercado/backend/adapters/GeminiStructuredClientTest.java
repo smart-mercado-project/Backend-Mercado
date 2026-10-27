@@ -78,7 +78,7 @@ class GeminiStructuredClientTest {
     assertThat(generation.path("maxOutputTokens").intValue()).isEqualTo(512);
     assertThat(generation.path("thinkingConfig").path("thinkingLevel").asString())
         .isEqualTo("minimal");
-    assertThat(generation.path("mediaResolution").asString()).isEqualTo("MEDIA_RESOLUTION_MEDIUM");
+    assertThat(generation.path("mediaResolution").asString()).isEqualTo("MEDIA_RESOLUTION_LOW");
 
     assertThat(result.json())
         .startsWith("{\"notALabel\":false")

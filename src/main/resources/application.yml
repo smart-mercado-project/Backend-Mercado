@@ -95,8 +95,9 @@ app:
         model: ${CAPTURE_GEMINI_MODEL:gemini-3.5-flash-lite}
         base-url: https://generativelanguage.googleapis.com
         thinking-level: minimal
-        # Image tokens on Gemini 3: LOW 280, MEDIUM 560, HIGH 1120 (the default when unset).
-        media-resolution: ${CAPTURE_GEMINI_MEDIA_RESOLUTION:MEDIA_RESOLUTION_MEDIUM}
+        # Image tokens on Gemini 3: LOW 280, MEDIUM 560, HIGH 1120 (the default when unset). LOW read
+        # a test label as well as MEDIUM at about half the image cost.
+        media-resolution: ${CAPTURE_GEMINI_MEDIA_RESOLUTION:MEDIA_RESOLUTION_LOW}
 
 management:
   endpoints:
