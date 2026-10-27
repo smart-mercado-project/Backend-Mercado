@@ -331,7 +331,9 @@ copies the selected line price and its base of one unit into the observation.
   the CartItem and later on the PurchaseLine snapshot.
 - Purchase completion records a dated observation for each SKU-linked cart line. Reading history
   does not create a new observation.
-- `OCR_CONFIRMED` records that an observation was confirmed through an OCR-based source.
+- `OCR_CONFIRMED` records a price read from a shelf label and confirmed by the shopper: completion
+  writes it for an SKU-linked line whose `cart_items.price_source` is SHELF_LABEL. Every other
+  completed line records `USER_INPUT`.
 - Any comparison using an observation must validate dimensional compatibility; foreign keys alone
   do not establish mathematical equivalence.
 - Mercadô must not invent a price from an external average or promise current savings from stale or

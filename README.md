@@ -11,6 +11,7 @@ The repository includes the JWT authentication API, the shopping API (budgeted s
 - JWT access-token authentication and BCrypt password hashing.
 - Shopping API with server-side totals, unit conversion, and idempotent purchase completion.
 - Barcode lookup and catalog search, with an Open Facts adapter behind a catalog port.
+- Shelf-label and produce-sign reading from on-device OCR text, with deterministic rules and an optional language model (Gemini) behind a validated port.
 - Scalar API reference backed by an OpenAPI specification.
 - Spring Boot Actuator health checks and Prometheus metrics.
 - Docker Compose for local API and database development.
@@ -185,11 +186,19 @@ presentation; it does not contain the product description or price. Leading zero
 | GET, POST | `/api/comparisons` | Compare N products on a normalized unit-price basis (read-only) |
 | GET | `/api/comparison-groups` | Active comparison groups (`KG`, `L`, ...) |
 | GET, POST | `/api/price-observations` | List or record private price observations for catalog SKUs |
+| POST | `/api/capture/label-readings` | Read a shelf label or produce sign from OCR lines; stores nothing |
 
 Every session change returns the whole session with a `summary` (`totalAmount`,
 `remainingAmount`, `budgetUsedPercent`, `overBudget`). The budget is informational: it never
 blocks a change, and the remaining amount may be negative. Starting from a shopping list is not
 available yet and returns 400 `SHOPPING_LISTS_NOT_SUPPORTED`.
+
+Each cart line records how it was filled in: `entryMethod` (`MANUAL`, `BARCODE`, `CATALOG_SEARCH`,
+`HISTORY`, `SHELF_LABEL`, `PRODUCE_SIGN`) for its identity and `priceSource` (`MANUAL`,
+`SHELF_LABEL`, `PRODUCE_SIGN`) for its price. Both default to `MANUAL`; `entryMethod` never changes,
+and a `PATCH` that changes the price without `priceSource` records a correction (`MANUAL`).
+Completing a trip records a catalog line's price read from a shelf label as an `OCR_CONFIRMED`
+observation.
 
 ### External product catalog
 
@@ -215,6 +224,29 @@ java -jar build/libs/*-SNAPSHOT.jar --spring.profiles.active=import \
 
 The import needs the same environment variables as a normal start, stores products exactly as
 lookups do, and stops when it finishes. Running it again updates the same products.
+
+### Label reading
+
+`POST /api/capture/label-readings` receives the lines the device's OCR read from one photographed
+shelf label (`SHELF_LABEL`) or produce sign (`PRODUCE_SIGN`), each with its box, and optionally a
+crop of the label (JPEG or WebP, base64, up to 400 KB). It answers candidate prices (at most one
+`selected`), the printed unit price, the product name, brand and contents, the printed GTIN, a
+`confidence`, and warnings. Nothing read is stored or logged, and nothing read creates a catalog
+product.
+
+Deterministic rules always run. With `CAPTURE_INTERPRETER=llm`, a language model also reads the
+label through a provider-neutral layer (`integration/llm`); the provider is chosen by
+`CAPTURE_LLM_PROVIDER` (`gemini`, with `GEMINI_API_KEY` and `CAPTURE_GEMINI_MODEL`, default
+`gemini-3.5-flash-lite`). The model's reading is checked against the OCR text: a price the text does
+not show is never preselected (`PRICE_NOT_IN_TEXT`), a value printed as a unit or loyalty price
+keeps that role, and confidence is computed by the server. Timeouts (`CAPTURE_LLM_TIMEOUT`, 4 s),
+provider errors, a circuit breaker, and the limits `CAPTURE_LLM_USER_HOURLY` (20),
+`CAPTURE_LLM_USER_DAILY` (60) and `CAPTURE_LLM_GLOBAL_DAILY` (400) all fall back to the rules
+(`interpreter: RULES`) instead of failing.
+
+Use Gemini only on a Google Cloud project with billing enabled (the paid tier does not use prompts
+to improve Google products), and set a daily request quota on the Generative Language API as the
+hard spending cap; budget alerts only notify.
 
 ### Domain model
 
@@ -275,8 +307,10 @@ src/main/java/com/mercado/backend/
   planning/model/ reusable shopping lists and list items
   pricing/        private price observations and normalized product comparisons
   user/           the authenticated user's profile (name and default budget)
+  capture/        label reading: rules, model validation, checks, and the interpreter port
   store/model/    store references
-  integration/    replaceable external-catalog adapters: openfacts/ and none/
+  integration/    replaceable adapters: openfacts/ and none/ (catalog), brevo/ (mail),
+                  llm/ (provider-neutral label prompt) and gemini/ (its Gemini client)
 src/main/resources/db/migration/
 src/main/resources/integration/openfacts/categories.yml  Open Facts tags to Mercadô categories
 tests/                     tests grouped by kind (see Build and tests)
@@ -300,14 +334,23 @@ Tests live in `tests/`, grouped by kind rather than by production package:
 ```text
 tests/java/com/mercado/backend/
   architecture/  ArchUnit dependency rules (layers and the external-catalog boundary)
-  unit/          pure domain logic: GTINs, unit conversion, cart pricing, Open Facts mapping
-  adapters/      the Open Facts adapter over real HTTP against a local server
+  unit/          pure domain logic: GTINs, unit conversion, cart pricing, Open Facts mapping,
+                 label reading rules, model validation, and usage limits
+  adapters/      the Open Facts and Gemini adapters over real HTTP against a local server
+  evaluation/    the manual label-reading evaluation (`./gradlew captureEval`)
+  migrations/    upgrades of databases that already ran earlier migrations
   flows/         HTTP flows against PostgreSQL (Testcontainers), one class per user journey
   support/       shared base class, request helpers, GTIN generator, fake external catalog
 tests/resources/openfacts/  responses recorded from the real Open Facts databases
+tests/resources/gemini/     Gemini-shaped responses for the Gemini client tests
+tests/resources/capture/labels/  recorded labels for the label-reading evaluation
 ```
 
 The flow tests start PostgreSQL with Testcontainers and exercise Flyway migrations, Hibernate schema validation, authentication, the shopping session and cart, catalog lookups through the catalog port, purchase completion, history, and substitutions. `PurchaseJourneyFlowTest` replays the prototype's screens request by request. Docker must be available to run these tests.
+
+To compare the rules and the language model on recorded labels, run `./gradlew captureEval`
+(with `GEMINI_API_KEY` set to include the model). It writes `build/reports/capture-eval.md` and is
+not part of `check`.
 
 Apply the configured Java formatter with:
 

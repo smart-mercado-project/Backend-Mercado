@@ -90,7 +90,7 @@
           <li><strong>User ownership:</strong> users own lists, shopping sessions, and purchases. Price observations have a required author and remain private to that user.</li>
           <li><strong>Product identity:</strong> one Product groups zero or more sellable presentations. Each SKU (Stock Keeping Unit) identifies one specific catalog presentation. Comparison measures express a SKU's declared equivalence to a shared basis; price observations preserve dated price evidence.</li>
           <li><strong>Planning:</strong> ShoppingList and ShoppingListItem store reusable intent. Starting a trip from a list creates SessionListItem snapshots so later edits to the reusable list do not rewrite the trip's plan.</li>
-          <li><strong>Cart:</strong> an active ShoppingSession contains CartItems. A line can reference a SKU or be manual, and may link to the checklist item it addresses.</li>
+          <li><strong>Cart:</strong> an active ShoppingSession contains CartItems. A line can reference a SKU or be manual, and may link to the checklist item it addresses. Each line records how its identity (<code>entryMethod</code>) and its price (<code>priceSource</code>) were filled in, for example from a barcode or read from a shelf label.</li>
           <li><strong>Substitution:</strong> a CartItemSubstitution links source and replacement lines in the same session. The accepted replacement is active in the cart; the event's estimate is not proof of realized savings.</li>
           <li><strong>Completion:</strong> one completed session produces at most one Purchase. PurchaseLines preserve the recorded values as history; a SKU-linked line also creates a private PriceObservation in the same transaction.</li>
         </ol>
