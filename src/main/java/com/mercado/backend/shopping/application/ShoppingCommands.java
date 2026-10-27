@@ -1,5 +1,7 @@
 package com.mercado.backend.shopping.application;
 
+import com.mercado.backend.shopping.model.CartPriceSource;
+import com.mercado.backend.shopping.model.EntryMethod;
 import java.math.BigDecimal;
 import java.util.UUID;
 
@@ -19,7 +21,8 @@ public final class ShoppingCommands {
    * Adds a line from one of four origins: manual entry (name only), a catalog SKU ({@code skuId}),
    * a scanned barcode ({@code barcode}), or a history or comparison suggestion. A recognized
    * catalog presentation supplies the identity. An unknown barcode remains a private manual line.
-   * The price always comes from the shopper.
+   * The price always comes from the shopper. {@code entryMethod} and {@code priceSource} record how
+   * the client filled the line in; null means {@code MANUAL}.
    */
   public record AddCartItem(
       UUID skuId,
@@ -32,9 +35,23 @@ public final class ShoppingCommands {
       BigDecimal quantity,
       String unit,
       BigDecimal priceAmount,
-      String priceUnit) {}
+      String priceUnit,
+      EntryMethod entryMethod,
+      CartPriceSource priceSource) {
 
-  /** Null leaves a field unchanged; descriptive fields are editable only on manual lines. */
+    public EntryMethod entryMethodOrDefault() {
+      return entryMethod == null ? EntryMethod.MANUAL : entryMethod;
+    }
+
+    public CartPriceSource priceSourceOrDefault() {
+      return priceSource == null ? CartPriceSource.MANUAL : priceSource;
+    }
+  }
+
+  /**
+   * Null leaves a field unchanged; descriptive fields are editable only on manual lines. A null
+   * {@code priceSource} with a changed price records a shopper correction ({@code MANUAL}).
+   */
   public record UpdateCartItem(
       String name,
       String brand,
@@ -43,5 +60,6 @@ public final class ShoppingCommands {
       BigDecimal quantity,
       String unit,
       BigDecimal priceAmount,
-      String priceUnit) {}
+      String priceUnit,
+      CartPriceSource priceSource) {}
 }

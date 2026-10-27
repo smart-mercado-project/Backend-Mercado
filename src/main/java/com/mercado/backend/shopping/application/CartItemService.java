@@ -42,7 +42,12 @@ public class CartItemService {
       checklist.requireLinkable(sessionId, command.sessionListItemId());
     items.save(
         CartItem.create(
-            session.getId(), command.sessionListItemId(), resolve(command), Instant.now(clock)));
+            session.getId(),
+            command.sessionListItemId(),
+            resolve(command),
+            command.entryMethodOrDefault(),
+            command.priceSourceOrDefault(),
+            Instant.now(clock)));
     return views.assemble(session);
   }
 
@@ -51,7 +56,7 @@ public class CartItemService {
       UUID userId, UUID sessionId, UUID itemId, ShoppingCommands.UpdateCartItem command) {
     ShoppingSession session = sessions.lockActive(userId, sessionId);
     CartItem item = activeItem(session, itemId);
-    item.update(merge(item.details(), command), Instant.now(clock));
+    item.update(merge(item.details(), command), command.priceSource(), Instant.now(clock));
     return views.assemble(session);
   }
 

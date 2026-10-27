@@ -52,6 +52,8 @@ public class SubstitutionService {
                 session.getId(),
                 source.getSessionListItemId(),
                 cartItems.resolve(replacement),
+                replacement.entryMethodOrDefault(),
+                replacement.priceSourceOrDefault(),
                 now));
     source.replace(now);
     substitutions.save(
