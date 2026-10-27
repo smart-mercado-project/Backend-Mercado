@@ -1,0 +1,10 @@
+{
+  "kind": "SHELF_LABEL",
+  "lines": [
+    { "text": "CAFE PILAO TRAD 500G", "box": { "left": 10, "top": 5, "width": 280, "height": 16 } },
+    { "text": "DE R$ 15,90 POR", "box": { "left": 10, "top": 30, "width": 200, "height": 20 } },
+    { "text": "R$ 13,90", "box": { "left": 60, "top": 55, "width": 160, "height": 44 } },
+    { "text": "CLUBE R$ 12,49", "box": { "left": 10, "top": 105, "width": 180, "height": 18 } }
+  ],
+  "expected": { "price": "13.90", "brand": "Pilão" }
+}

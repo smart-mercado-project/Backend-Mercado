@@ -61,6 +61,31 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform()
 }
 
+tasks.test {
+    useJUnitPlatform { excludeTags("capture-eval") }
+}
+
+// Manual evaluation of label reading on tests/resources/capture/labels; calls the real model when
+// GEMINI_API_KEY is set. Not part of check: it costs money and its results vary.
+val captureEval by tasks.registering(Test::class) {
+    group = "verification"
+    description = "Compares rule-based and LLM label reading on recorded labels."
+    testClassesDirs =
+        sourceSets.test
+            .get()
+            .output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { includeTags("capture-eval") }
+    outputs.upToDateWhen { false }
+    environment(
+        "CAPTURE_EVAL_REPORT",
+        layout.buildDirectory
+            .file("reports/capture-eval.md")
+            .get()
+            .asFile.path,
+    )
+}
+
 tasks.register("resolveAllDependencies") {
     group = "build setup"
     description = "Downloads artifacts for every resolvable project configuration."

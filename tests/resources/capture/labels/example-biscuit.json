@@ -1,0 +1,9 @@
+{
+  "kind": "SHELF_LABEL",
+  "lines": [
+    { "text": "BISC AMANT TRIPLO VITARELLA 200G", "box": { "left": 12, "top": 8, "width": 300, "height": 18 } },
+    { "text": "R$ 4,79", "box": { "left": 90, "top": 40, "width": 140, "height": 44 } },
+    { "text": "R$ 23,95/kg 7896213004576", "box": { "left": 10, "top": 96, "width": 310, "height": 14 } }
+  ],
+  "expected": { "price": "4.79", "unitPrice": "23.95", "name": "Biscoito Amanteigado Triplo", "brand": "Vitarella" }
+}
