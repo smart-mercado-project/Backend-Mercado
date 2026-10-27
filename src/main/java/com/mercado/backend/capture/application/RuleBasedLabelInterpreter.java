@@ -80,9 +80,6 @@ public final class RuleBasedLabelInterpreter {
         .filter(c -> !c.isUnitPrice() && c.role() == OfferRole.TO)
         .forEach(c -> add(prices, c.amount(), PriceType.PROMOTIONAL));
     money.stream()
-        .filter(c -> !c.isUnitPrice() && c.role() == OfferRole.FROM)
-        .forEach(c -> add(prices, c.amount(), PriceType.REGULAR));
-    money.stream()
         .filter(c -> !c.isUnitPrice() && c.member() && c.role() == OfferRole.NONE)
         .forEach(c -> add(prices, c.amount(), PriceType.MEMBER));
     List<MoneyCandidate> regular =
@@ -91,6 +88,10 @@ public final class RuleBasedLabelInterpreter {
             .sorted(Comparator.comparingDouble(MoneyCandidate::relHeight).reversed())
             .toList();
     regular.forEach(c -> add(prices, c.amount(), PriceType.REGULAR));
+    // The "de" price of an offer is regular but never preferred over another regular price.
+    money.stream()
+        .filter(c -> !c.isUnitPrice() && c.role() == OfferRole.FROM)
+        .forEach(c -> add(prices, c.amount(), PriceType.REGULAR));
 
     boolean promotion = prices.stream().anyMatch(p -> p.type() == PriceType.PROMOTIONAL);
     boolean ambiguous =

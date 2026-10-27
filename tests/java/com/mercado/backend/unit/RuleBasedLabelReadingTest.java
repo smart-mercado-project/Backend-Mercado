@@ -52,6 +52,28 @@ class RuleBasedLabelReadingTest {
   }
 
   @Test
+  void anOfferSplitAcrossLinesStillSelectsTheOfferPrice() {
+    LabelReading reading =
+        shelf(
+            line("CAFE PILAO TRAD 500G", 5, 16),
+            line("DE R$ 15,90 POR", 30, 20),
+            line("R$ 13,90", 55, 44),
+            line("CLUBE R$ 12,49", 105, 18));
+
+    assertThat(selected(reading)).isEqualByComparingTo("13.90");
+    assertThat(reading.prices())
+        .extracting(LabelReading.Price::amount)
+        .containsExactly(new BigDecimal("13.90"), new BigDecimal("12.49"), new BigDecimal("15.90"));
+  }
+
+  @Test
+  void aNameEndingInDeDoesNotMakeAnOffer() {
+    LabelReading reading = shelf(line("DOCE DE", 0, 18), line("R$ 8,90", 30, 44));
+
+    assertThat(selected(reading)).isEqualByComparingTo("8.90");
+  }
+
+  @Test
   void aLoyaltyPriceIsShownButNeverSelected() {
     LabelReading reading = shelf(line("R$ 13,90", 0, 44), line("CLUBE R$ 12,49", 50, 20));
 

@@ -161,7 +161,7 @@ public final class LabelCandidates {
                 basis.unit(),
                 basis.per100(),
                 MEMBER.matcher(before).find() || (spans.size() == 1 && MEMBER.matcher(text).find()),
-                role(before),
+                i == 0 && offerContinues(line, lines) ? OfferRole.TO : role(before),
                 false,
                 false));
       }
@@ -285,6 +285,20 @@ public final class LabelCandidates {
 
   private static boolean onlyMarkerAfter(String text, int start, String after) {
     return text.substring(0, start).isBlank() && afterBasis(after) != null;
+  }
+
+  /** A line such as "DE R$ 15,90 POR" makes the first amount of the next line the offer price. */
+  private static boolean offerContinues(TextLine line, List<TextLine> lines) {
+    if (line.index() == 0 || !line.text().substring(0, firstMoney(line.text())).isBlank()) {
+      return false;
+    }
+    String previous = lines.get(line.index() - 1).text();
+    return TO.matcher(previous).find() && MONEY.matcher(previous).find();
+  }
+
+  private static int firstMoney(String text) {
+    Matcher money = MONEY.matcher(text);
+    return money.find() ? money.start() : 0;
   }
 
   private static OfferRole role(String before) {
