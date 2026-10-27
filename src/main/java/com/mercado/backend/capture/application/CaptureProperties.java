@@ -1,0 +1,29 @@
+package com.mercado.backend.capture.application;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import java.time.Duration;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.validation.annotation.Validated;
+
+/**
+ * Label reading settings. {@code interpreter} is {@code rules} (deterministic, no external call) or
+ * {@code llm} (a language model, with the rules as fallback). The limits only gate the model: a
+ * reading over a limit is answered by the rules.
+ */
+@Validated
+@ConfigurationProperties("app.capture")
+public record CaptureProperties(
+    @NotNull @Pattern(regexp = "rules|llm") @DefaultValue("rules") String interpreter,
+    @NotNull @Valid @DefaultValue Limits limits) {
+
+  public record Limits(
+      @Positive @DefaultValue("20") int userHourly,
+      @Positive @DefaultValue("60") int userDaily,
+      @Positive @DefaultValue("400") int globalDaily,
+      @Positive @DefaultValue("5") int failureThreshold,
+      @NotNull @DefaultValue("60s") Duration openFor) {}
+}

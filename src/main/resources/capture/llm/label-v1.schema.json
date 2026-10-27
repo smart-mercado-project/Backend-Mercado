@@ -1,0 +1,33 @@
+{
+  "type": "object",
+  "properties": {
+    "notALabel": { "type": "boolean" },
+    "prices": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "properties": {
+          "amount": { "type": "string" },
+          "type": { "type": "string", "enum": ["REGULAR", "PROMOTIONAL", "MEMBER"] }
+        },
+        "required": ["amount", "type"]
+      }
+    },
+    "unitPrice": {
+      "type": "object",
+      "properties": {
+        "amount": { "type": "string" },
+        "unit": { "type": "string", "enum": ["KG", "L", "UNIT"] }
+      },
+      "required": ["amount", "unit"]
+    },
+    "name": { "type": "string" },
+    "brand": { "type": "string" },
+    "packageQuantity": { "type": "string" },
+    "packageUnit": { "type": "string", "enum": ["G", "KG", "ML", "L", "UNIT"] },
+    "barcode": { "type": "string" },
+    "multibuy": { "type": "boolean" }
+  },
+  "required": ["notALabel", "prices", "multibuy"]
+}
