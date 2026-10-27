@@ -50,6 +50,11 @@ public class CatalogQueryService {
         .map(sku -> describeSkus(List.of(sku)).get(sku.getId()));
   }
 
+  /** Distinct brands of products a shopper can select, for reading brands on shelf labels. */
+  public List<String> activeBrands() {
+    return products.findBrandsOfSelectableProducts();
+  }
+
   public Optional<SkuView> findActiveSkuByGtin(Gtin gtin) {
     return identifiers
         .findByNormalizedValue(gtin.normalized())
