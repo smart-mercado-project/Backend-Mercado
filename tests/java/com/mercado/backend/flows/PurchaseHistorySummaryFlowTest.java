@@ -44,7 +44,7 @@ class PurchaseHistorySummaryFlowTest extends FakeCatalogTestSupport {
             "Itambé",
             "1",
             "L",
-            "dairy-and-eggs-milk");
+            "dairy-and-deli-milk");
 
     String coffeeSku =
         get("/api/catalog/lookup?barcode=" + coffeeBarcode, shopper).string("sku.id");
@@ -128,6 +128,9 @@ class PurchaseHistorySummaryFlowTest extends FakeCatalogTestSupport {
     assertThat(withinReceipt.at("budgetResult.overBudget")).isEqualTo(false);
     assertThat(withinReceipt.string("budgetResult.amount")).isEqualTo("72.20");
     assertThat(withinReceipt.list("categoryComposition")).hasSize(2);
+    assertThat(withinReceipt.string("categoryComposition.1.categoryName")).isEqualTo("Milk");
+    assertThat(withinReceipt.string("categoryComposition.1.categoryPath"))
+        .isEqualTo("Dairy & Deli > Milk");
     assertThat(withinReceipt.body()).doesNotContainKeys("storeId", "storeName");
 
     Json overReceipt = get("/api/purchases/" + overBudgetPurchaseId, shopper);
@@ -181,8 +184,14 @@ class PurchaseHistorySummaryFlowTest extends FakeCatalogTestSupport {
     assertThat(summary30d.string("monthlySeries.0.month")).isEqualTo(oldestMonthExpected);
     assertThat(summary30d.string("monthlySeries.0.totalSpent")).isEqualTo("9.00");
 
-    // Rule-based insights: Coffee increased from 15.00 to 16.90 in 30D (+1.90, +12.67%)
+    // Rule-based insights: Coffee & Tea (46.90), Uncategorized (24.00), Milk (10.50);
+    // Coffee increased from 15.00 to 16.90 in 30D (+1.90, +12.67%)
     assertThat(summary30d.list("insights.topCategories")).hasSize(3);
+    assertThat(summary30d.string("insights.topCategories.0.categoryName"))
+        .isEqualTo("Coffee & Tea");
+    assertThat(summary30d.string("insights.topCategories.1.categoryName"))
+        .isEqualTo("Uncategorized");
+    assertThat(summary30d.string("insights.topCategories.2.categoryName")).isEqualTo("Milk");
     assertThat(summary30d.string("insights.largestPriceIncrease.skuId")).isEqualTo(coffeeSku);
     assertThat(summary30d.string("insights.largestPriceIncrease.earlierPriceAmount"))
         .isEqualTo("15.00");
