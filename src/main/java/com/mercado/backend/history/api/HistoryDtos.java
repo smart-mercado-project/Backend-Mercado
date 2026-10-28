@@ -11,8 +11,9 @@ public final class HistoryDtos {
   @Schema(
       name = "Purchase",
       description =
-          "Immutable record of a completed shopping session. `remainingAmount` is budget minus "
-              + "total at completion; it is not savings.")
+          "Immutable record of a completed shopping session acting as a digital receipt. "
+              + "`totalAmount` is derived from recorded purchase lines; `remainingAmount` is "
+              + "budget minus total at completion (not savings).")
   public record PurchaseResponse(
       UUID id,
       UUID sessionId,
@@ -21,13 +22,46 @@ public final class HistoryDtos {
       @Schema(example = "200.50") String budgetAmount,
       @Schema(example = "111.20") String totalAmount,
       @Schema(example = "89.30") String remainingAmount,
+      @Schema(
+              description =
+                  "Present when the purchase had a budget. Indicates whether the purchase finished "
+                      + "within or over the budget and by what non-negative amount.")
+          BudgetResultResponse budgetResult,
       @Schema(example = "2") int lineCount,
+      @Schema(
+              description =
+                  "Cart composition grouped by category snapshot; lines without a category are "
+                      + "grouped explicitly under `Uncategorized`.")
+          List<CategoryShareResponse> categoryComposition,
       @Schema(description = "Present when a single purchase is requested.")
           List<LineResponse> lines,
       UUID shoppingListId,
       String shoppingListName,
       @Schema(description = "Final manual checklist snapshot, present in purchase detail.")
           List<ChecklistItemResponse> checklist) {}
+
+  @Schema(name = "PurchaseBudgetResult")
+  public record BudgetResultResponse(
+      @Schema(
+              allowableValues = {"WITHIN_BUDGET", "OVER_BUDGET"},
+              example = "WITHIN_BUDGET")
+          String status,
+      @Schema(example = "false") boolean overBudget,
+      @Schema(
+              example = "89.30",
+              description = "Non-negative difference between the budget and the purchase total.")
+          String amount) {}
+
+  @Schema(name = "PurchaseCategoryShare")
+  public record CategoryShareResponse(
+      @Schema(description = "Category snapshot ID; omitted for uncategorized lines.")
+          UUID categoryId,
+      @Schema(example = "Coffee & Tea") String categoryName,
+      @Schema(example = "Pantry > Coffee & Tea") String categoryPath,
+      @Schema(example = "false") boolean uncategorized,
+      @Schema(example = "1") int itemCount,
+      @Schema(example = "55.60") String amount,
+      @Schema(example = "50.00") String sharePercent) {}
 
   @Schema(name = "PurchaseLine")
   public record LineResponse(
@@ -67,6 +101,94 @@ public final class HistoryDtos {
   @Schema(name = "PurchaseQuantity")
   public record QuantityResponse(
       @Schema(example = "500") String quantity, @Schema(example = "G") String unit) {}
+
+  @Schema(
+      name = "PurchaseHistorySummary",
+      description =
+          "Smart History overview for a selected period: totals derived from purchase lines, "
+              + "comparison against the preceding period of equal length, a 6-month UTC spending "
+              + "series, and rule-based insights.")
+  public record PurchaseHistorySummaryResponse(
+      PeriodWindowResponse period,
+      @Schema(example = "BRL") String currency,
+      @Schema(example = "191.80") String totalSpent,
+      @Schema(example = "95.90") String averagePerPurchase,
+      @Schema(example = "2") long purchaseCount,
+      @Schema(example = "4") long totalItems,
+      PeriodChangeResponse changeFromPreviousPeriod,
+      @Schema(
+              description =
+                  "Six chronological UTC calendar months ending at the period's anchor month.")
+          List<MonthlySpendResponse> monthlySeries,
+      InsightsResponse insights) {}
+
+  @Schema(name = "HistoryPeriodWindow")
+  public record PeriodWindowResponse(
+      @Schema(
+              allowableValues = {"7D", "30D", "3M", "6M", "1Y", "CUSTOM"},
+              example = "30D")
+          String preset,
+      Instant from,
+      Instant to,
+      Instant previousFrom,
+      Instant previousTo) {}
+
+  @Schema(name = "HistoryPeriodChange")
+  public record PeriodChangeResponse(
+      @Schema(example = "191.80") String currentTotalSpent,
+      @Schema(example = "100.00") String previousTotalSpent,
+      @Schema(
+              example = "91.80",
+              description = "Signed difference: current period total minus previous period total.")
+          String differenceAmount,
+      @Schema(
+              example = "91.80",
+              nullable = true,
+              description =
+                  "Signed percentage change against the previous period; omitted when the previous "
+                      + "period total is 0.00.")
+          String changePercent,
+      @Schema(
+              allowableValues = {"INCREASED", "DECREASED", "UNCHANGED"},
+              example = "INCREASED")
+          String direction) {}
+
+  @Schema(name = "MonthlySpend")
+  public record MonthlySpendResponse(
+      @Schema(example = "2026-10", description = "UTC calendar month in YYYY-MM format.")
+          String month,
+      @Schema(example = "191.80") String totalSpent,
+      @Schema(example = "2") long purchaseCount,
+      @Schema(example = "4") long totalItems) {}
+
+  @Schema(
+      name = "PurchaseHistoryInsights",
+      description = "Rule-based insights derived from stored purchases in the period (no ML).")
+  public record InsightsResponse(
+      PeriodChangeResponse spendingChange,
+      @Schema(description = "Up to 3 categories with the largest share of spending in the period.")
+          List<CategoryShareResponse> topCategories,
+      @Schema(
+              nullable = true,
+              description =
+                  "Item bought in at least two purchases during the period with the largest "
+                      + "observed unit-price increase; omitted when no item increased in price.")
+          PriceIncreaseInsightResponse largestPriceIncrease) {}
+
+  @Schema(name = "PriceIncreaseInsight")
+  public record PriceIncreaseInsightResponse(
+      UUID skuId,
+      String name,
+      String brand,
+      String variant,
+      QuantityResponse packageContent,
+      @Schema(example = "PACKAGE") String priceUnit,
+      @Schema(example = "13.90") String earlierPriceAmount,
+      Instant earlierObservedAt,
+      @Schema(example = "16.90") String laterPriceAmount,
+      Instant laterObservedAt,
+      @Schema(example = "3.00") String increaseAmount,
+      @Schema(example = "21.58", nullable = true) String increasePercent) {}
 
   @Schema(
       name = "HistoryItem",

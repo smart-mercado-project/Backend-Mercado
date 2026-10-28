@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.Query;
 public interface PurchaseLineRepository extends JpaRepository<PurchaseLine, UUID> {
   List<PurchaseLine> findByPurchaseIdOrderByNameSnapshotAscIdAsc(UUID purchaseId);
 
+  List<PurchaseLine> findByPurchaseIdInOrderByNameSnapshotAscIdAsc(Collection<UUID> purchaseIds);
+
   @Query(
       "select l.purchaseId as purchaseId, count(l) as lineCount from PurchaseLine l"
           + " where l.purchaseId in :purchaseIds group by l.purchaseId")
