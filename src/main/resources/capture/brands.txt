@@ -1,0 +1,46 @@
+# Common Brazilian grocery brands, one per line, as they should be displayed. The catalog's own
+# brands are added at runtime; this list covers brands not yet in the local catalog.
+Aurora
+Bauducco
+Camil
+Coca-Cola
+Danone
+Dona Benta
+Elegê
+Fleischmann
+Garoto
+Guaraná Antarctica
+Heinz
+Hellmann's
+Italac
+Itambé
+Kicaldo
+Knorr
+Lacta
+Leite Moça
+Limpol
+Maggi
+Marilan
+Melitta
+Mococa
+Nescafé
+Nestlé
+Omo
+Parmalat
+Perdigão
+Piracanjuba
+Pilão
+Qualy
+Quaker
+Sadia
+Santa Amália
+Seara
+Sococo
+Tio João
+Toddy
+Três Corações
+Tirol
+Vigor
+Vitarella
+Ypê
+Yoki

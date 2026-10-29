@@ -196,6 +196,8 @@ quantity and price basis along with display snapshots, whether the line has a ca
 | price_basis_quantity | NUMERIC(18, 6)<br>required | Positive quantity to which price_amount applies. |
 | price_basis_unit_id | UUID<br>required<br>FK → measurement_units.id / delete RESTRICT | Unit for the price basis. |
 | status | VARCHAR(16)<br>required<br>default 'ACTIVE' | ACTIVE, REPLACED, or REMOVED. Only ACTIVE contributes to the current cart total. |
+| entry_method | VARCHAR(16)<br>required<br>default 'MANUAL'<br>CHECK | How the line's identity was filled in: MANUAL, BARCODE, CATALOG_SEARCH, HISTORY, SHELF_LABEL, or PRODUCE_SIGN. Set when the line is added and never changed. |
+| price_source | VARCHAR(16)<br>required<br>default 'MANUAL'<br>CHECK | How the price was filled in: MANUAL, SHELF_LABEL, or PRODUCE_SIGN. |
 | added_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the line was added. |
 | updated_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the line was last changed. |
 | version | BIGINT<br>required<br>default 0 | Concurrency marker used to detect conflicting updates. |
@@ -215,6 +217,13 @@ quantity and price basis along with display snapshots, whether the line has a ca
 - Only ACTIVE lines contribute to the current subtotal and are copied into PurchaseLine records.
 - A session-list reference and any price/SKU reference must remain consistent with the same
   shopping context.
+- `entry_method` and `price_source` are reported by the client, which alone knows how a field was
+  filled in; they feed product metrics and never affect totals or access. Lines added before they
+  existed are MANUAL. The defaults stay in the schema so that an older application version can
+  still insert lines; the application always writes both.
+- Changing `price_amount` without a new `price_source` makes the line MANUAL (the shopper corrected
+  the read price); sending the same price keeps the source. A replacement line carries its own
+  values, and the replaced line keeps its own.
 
 ShoppingListItem is the reusable plan; CartItem is a selected item in one active trip. A CartItem
 may link to a SessionListItem when it fulfills that trip's checklist, but it is never a replacement

@@ -68,6 +68,14 @@ public class CartItem {
   @Column(nullable = false, length = 16)
   private CartItemStatus status;
 
+  @Enumerated(EnumType.STRING)
+  @Column(name = "entry_method", nullable = false, length = 16)
+  private EntryMethod entryMethod;
+
+  @Enumerated(EnumType.STRING)
+  @Column(name = "price_source", nullable = false, length = 16)
+  private CartPriceSource priceSource;
+
   @Column(name = "added_at", nullable = false)
   private Instant addedAt;
 
@@ -79,11 +87,18 @@ public class CartItem {
   private long version;
 
   public static CartItem create(
-      UUID shoppingSessionId, UUID sessionListItemId, CartItemDetails details, Instant now) {
+      UUID shoppingSessionId,
+      UUID sessionListItemId,
+      CartItemDetails details,
+      EntryMethod entryMethod,
+      CartPriceSource priceSource,
+      Instant now) {
     CartItem item = new CartItem();
     item.id = UUID.randomUUID();
     item.shoppingSessionId = Objects.requireNonNull(shoppingSessionId, "session is required");
     item.sessionListItemId = sessionListItemId;
+    item.entryMethod = Objects.requireNonNull(entryMethod, "entry method is required");
+    item.priceSource = Objects.requireNonNull(priceSource, "price source is required");
     item.status = CartItemStatus.ACTIVE;
     item.addedAt = now;
     item.apply(details, now);
@@ -112,10 +127,20 @@ public class CartItem {
         priceBasisUnitId);
   }
 
-  public void update(CartItemDetails details, Instant now) {
+  /**
+   * Applies edited details. A requested price source wins; otherwise a changed price counts as a
+   * shopper correction and becomes {@link CartPriceSource#MANUAL}, while an unchanged price keeps
+   * its source.
+   */
+  public void update(CartItemDetails details, CartPriceSource requestedPriceSource, Instant now) {
     requireActive();
     if (!Objects.equals(details.skuId(), skuId)) {
       throw new IllegalArgumentException("The catalog SKU of a cart item cannot change");
+    }
+    if (requestedPriceSource != null) {
+      priceSource = requestedPriceSource;
+    } else if (details.priceAmount().compareTo(priceAmount) != 0) {
+      priceSource = CartPriceSource.MANUAL;
     }
     apply(details, now);
   }

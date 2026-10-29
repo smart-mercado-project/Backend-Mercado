@@ -1,0 +1,9 @@
+{
+  "kind": "PRODUCE_SIGN",
+  "lines": [
+    { "text": "BANANA PRATA", "box": { "left": 10, "top": 0, "width": 260, "height": 20 } },
+    { "text": "5,99", "box": { "left": 40, "top": 30, "width": 160, "height": 50 } },
+    { "text": "KG", "box": { "left": 210, "top": 70, "width": 40, "height": 14 } }
+  ],
+  "expected": { "price": "5.99", "unitPrice": "5.99", "name": "Banana Prata" }
+}

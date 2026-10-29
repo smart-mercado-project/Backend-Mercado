@@ -119,6 +119,8 @@ public class ShoppingSessionViews {
         units.byId(details.quantityUnitId()).code(),
         details.priceAmount(),
         units.byId(details.priceUnitId()).code(),
+        item.getEntryMethod(),
+        item.getPriceSource(),
         lineTotal,
         pricing.comparablePrice(details).orElse(null),
         sku == null ? null : sku.source(),

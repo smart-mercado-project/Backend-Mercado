@@ -243,4 +243,48 @@ class PurchaseFlowTest extends FakeCatalogTestSupport {
     assertThat(post("/api/shopping-sessions/" + sessionId + "/complete", null, user).status())
         .isEqualTo(HttpStatus.CREATED);
   }
+
+  @Test
+  void aConfirmedShelfLabelPriceBecomesAnOcrConfirmedObservation() {
+    TestUser user = registerUser();
+    String labelled = lookUp(user, "Café Pilão Rótulo");
+    String typed = lookUp(user, "Café Pilão Digitado");
+    String sessionId = startSession(user, null);
+    String items = "/api/shopping-sessions/" + sessionId + "/cart-items";
+    post(
+        items,
+        Map.of(
+            "skuId", labelled,
+            "quantity", "1",
+            "unit", "PACKAGE",
+            "priceAmount", "13.90",
+            "entryMethod", "BARCODE",
+            "priceSource", "SHELF_LABEL"),
+        user);
+    post(
+        items,
+        Map.of("skuId", typed, "quantity", "1", "unit", "PACKAGE", "priceAmount", "14.90"),
+        user);
+    Map<String, Object> manual = item("Biscoito da feira", "1", "PACKAGE", "4.79");
+    manual.put("priceSource", "SHELF_LABEL");
+    post(items, manual, user);
+
+    assertThat(post("/api/shopping-sessions/" + sessionId + "/complete", null, user).status())
+        .isEqualTo(HttpStatus.CREATED);
+
+    assertThat(get("/api/price-observations?skuId=" + labelled, user).string("items.0.source"))
+        .isEqualTo("OCR_CONFIRMED");
+    assertThat(get("/api/price-observations?skuId=" + typed, user).string("items.0.source"))
+        .isEqualTo("USER_INPUT");
+    assertThat(get("/api/price-observations", user).list("items"))
+        .as("a line without a SKU records no observation")
+        .hasSize(2);
+  }
+
+  private String lookUp(TestUser user, String name) {
+    String barcode =
+        externalProduct(
+            FakeProductCatalogProvider.FOOD, name, "Pilão", "500", "G", "pantry-coffee-and-tea");
+    return get("/api/catalog/lookup?barcode=" + barcode, user).string("sku.id");
+  }
 }

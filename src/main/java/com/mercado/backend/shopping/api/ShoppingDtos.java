@@ -8,6 +8,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -19,6 +20,10 @@ import java.util.UUID;
  * quantities as strings. Units are identified by code, such as {@code KG} or {@code PACKAGE}.
  */
 public final class ShoppingDtos {
+  static final String ENTRY_METHODS =
+      "MANUAL|BARCODE|CATALOG_SEARCH|HISTORY|SHELF_LABEL|PRODUCE_SIGN";
+  static final String PRICE_SOURCES = "MANUAL|SHELF_LABEL|PRODUCE_SIGN";
+
   private ShoppingDtos() {}
 
   @Schema(name = "StartShoppingSessionRequest")
@@ -129,14 +134,38 @@ public final class ShoppingDtos {
           @DecimalMin("0.00")
           @Digits(integer = 12, fraction = 2)
           BigDecimal priceAmount,
-      @Schema(example = "PACKAGE") @Size(max = 32) String priceUnit) {}
+      @Schema(example = "PACKAGE") @Size(max = 32) String priceUnit,
+      @Schema(
+              description =
+                  "How the client filled in the line's identity. Defaults to MANUAL and never "
+                      + "changes afterwards.",
+              allowableValues = {
+                "MANUAL",
+                "BARCODE",
+                "CATALOG_SEARCH",
+                "HISTORY",
+                "SHELF_LABEL",
+                "PRODUCE_SIGN"
+              },
+              example = "BARCODE")
+          @Pattern(regexp = ENTRY_METHODS)
+          String entryMethod,
+      @Schema(
+              description =
+                  "How the client filled in the price: typed by the shopper or read from a shelf "
+                      + "label or produce sign. Defaults to MANUAL.",
+              allowableValues = {"MANUAL", "SHELF_LABEL", "PRODUCE_SIGN"},
+              example = "SHELF_LABEL")
+          @Pattern(regexp = PRICE_SOURCES)
+          String priceSource) {}
 
   @Schema(
       name = "UpdateCartItemRequest",
       description =
           "Absent fields stay unchanged. Name, brand, variant and package contents are editable "
               + "only for manual lines without a SKU; catalog lines accept quantity and price "
-              + "updates only. An empty `brand` or `variant` clears it on a manual line.")
+              + "updates only. An empty `brand` or `variant` clears it on a manual line. A changed "
+              + "`priceAmount` without `priceSource` records a shopper correction (MANUAL).")
   public record UpdateCartItemRequest(
       @Size(max = 200) String name,
       @Size(max = 120) String brand,
@@ -151,7 +180,13 @@ public final class ShoppingDtos {
           @DecimalMin("0.00")
           @Digits(integer = 12, fraction = 2)
           BigDecimal priceAmount,
-      @Size(max = 32) String priceUnit) {}
+      @Size(max = 32) String priceUnit,
+      @Schema(
+              description = "How the new price was filled in; absent keeps or resets it.",
+              allowableValues = {"MANUAL", "SHELF_LABEL", "PRODUCE_SIGN"},
+              example = "MANUAL")
+          @Pattern(regexp = PRICE_SOURCES)
+          String priceSource) {}
 
   @Schema(name = "SubstituteCartItemRequest")
   public record SubstituteRequest(@NotNull @Valid AddCartItemRequest replacement) {}
@@ -219,6 +254,10 @@ public final class ShoppingDtos {
       @Schema(example = "PACKAGE") String unit,
       @Schema(example = "13.90") String priceAmount,
       @Schema(example = "PACKAGE") String priceUnit,
+      @Schema(example = "BARCODE", description = "How the line's identity was filled in.")
+          String entryMethod,
+      @Schema(example = "SHELF_LABEL", description = "How the line's price was filled in.")
+          String priceSource,
       @Schema(example = "55.60") String lineTotal,
       @Schema(description = "Price per KG or L when it can be derived.")
           PriceResponse comparablePrice,

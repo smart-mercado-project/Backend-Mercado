@@ -1,6 +1,8 @@
 package com.mercado.backend.shopping.application;
 
 import com.mercado.backend.catalog.application.SkuView;
+import com.mercado.backend.shopping.model.CartPriceSource;
+import com.mercado.backend.shopping.model.EntryMethod;
 import com.mercado.backend.shopping.model.ShoppingSessionStatus;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -34,6 +36,8 @@ public record ShoppingSessionView(
       String unitCode,
       BigDecimal priceAmount,
       String priceUnitCode,
+      EntryMethod entryMethod,
+      CartPriceSource priceSource,
       BigDecimal lineTotal,
       CartPricing.ComparablePrice comparablePrice,
       SkuView.ExternalSourceView source,

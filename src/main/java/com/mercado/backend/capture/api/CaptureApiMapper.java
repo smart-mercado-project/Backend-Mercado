@@ -1,0 +1,72 @@
+package com.mercado.backend.capture.api;
+
+import com.mercado.backend.capture.application.InvalidLabelImageException;
+import com.mercado.backend.capture.application.LabelImage;
+import com.mercado.backend.capture.application.LabelKind;
+import com.mercado.backend.capture.application.LabelReading;
+import com.mercado.backend.capture.application.RawLine;
+import com.mercado.backend.capture.application.ReadLabel;
+import com.mercado.backend.common.api.Decimals;
+import java.util.Base64;
+import org.springframework.stereotype.Component;
+
+@Component
+public class CaptureApiMapper {
+  public ReadLabel toCommand(CaptureDtos.LabelReadingRequest request) {
+    return new ReadLabel(
+        LabelKind.valueOf(request.kind()),
+        request.lines().stream()
+            .map(
+                line ->
+                    new RawLine(
+                        line.text(),
+                        line.box().left(),
+                        line.box().top(),
+                        line.box().width(),
+                        line.box().height()))
+            .toList(),
+        request.image() == null ? null : image(request.image()),
+        request.context() == null ? null : request.context().skuId());
+  }
+
+  public CaptureDtos.LabelReadingResponse toResponse(LabelReading reading) {
+    CaptureDtos.ProductResponse product =
+        reading.name() == null && reading.brand() == null && reading.packageQuantity() == null
+            ? null
+            : new CaptureDtos.ProductResponse(
+                reading.name(),
+                reading.brand(),
+                reading.packageQuantity() == null
+                    ? null
+                    : new CaptureDtos.ContentResponse(
+                        Decimals.quantity(reading.packageQuantity()), reading.packageUnit()));
+    return new CaptureDtos.LabelReadingResponse(
+        reading.kind().name(),
+        reading.interpreter().name(),
+        reading.interpreterVersion(),
+        reading.confidence().name(),
+        reading.prices().stream()
+            .map(
+                price ->
+                    new CaptureDtos.PriceResponse(
+                        Decimals.money(price.amount()), price.type().name(), price.selected()))
+            .toList(),
+        reading.unitPrice() == null
+            ? null
+            : new CaptureDtos.UnitPriceResponse(
+                Decimals.money(reading.unitPrice().amount()), reading.unitPrice().unit().name()),
+        product,
+        reading.gtin(),
+        reading.priceConsistency().name(),
+        reading.productMatch() == null ? null : reading.productMatch().name(),
+        reading.warnings().stream().map(Enum::name).toList());
+  }
+
+  private static LabelImage image(CaptureDtos.ImageRequest image) {
+    try {
+      return new LabelImage(image.mediaType(), Base64.getDecoder().decode(image.data()));
+    } catch (IllegalArgumentException notBase64) {
+      throw new InvalidLabelImageException();
+    }
+  }
+}

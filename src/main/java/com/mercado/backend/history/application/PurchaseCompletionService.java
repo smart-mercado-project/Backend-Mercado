@@ -7,6 +7,7 @@ import com.mercado.backend.history.model.PurchaseLine;
 import com.mercado.backend.history.repository.PurchaseLineRepository;
 import com.mercado.backend.history.repository.PurchaseRepository;
 import com.mercado.backend.pricing.model.PriceObservation;
+import com.mercado.backend.pricing.model.PriceSource;
 import com.mercado.backend.pricing.repository.PriceObservationRepository;
 import com.mercado.backend.shopping.application.CartItemService;
 import com.mercado.backend.shopping.application.CartMoneyCalculator;
@@ -14,6 +15,7 @@ import com.mercado.backend.shopping.application.CartPricing;
 import com.mercado.backend.shopping.application.ShoppingSessionNotActiveException;
 import com.mercado.backend.shopping.application.ShoppingSessionService;
 import com.mercado.backend.shopping.model.CartItem;
+import com.mercado.backend.shopping.model.CartPriceSource;
 import com.mercado.backend.shopping.model.ShoppingSession;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -108,7 +110,10 @@ public class PurchaseCompletionService {
                 item.getPriceBasisQuantity(),
                 item.getPriceBasisUnitId(),
                 userId,
-                now));
+                now,
+                item.getPriceSource() == CartPriceSource.SHELF_LABEL
+                    ? PriceSource.OCR_CONFIRMED
+                    : PriceSource.USER_INPUT));
       }
     }
     lines.saveAll(recorded);

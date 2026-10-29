@@ -74,6 +74,30 @@ app:
       api-key: ${BREVO_API_KEY:}
       sender-email: ${BREVO_SENDER_EMAIL:no-reply@mercadobackend.app}
       sender-name: ${BREVO_SENDER_NAME:Mercadô}
+  capture:
+    # Label interpreter: rules (deterministic, no external call) or llm (rules as fallback).
+    interpreter: ${CAPTURE_INTERPRETER:rules}
+    limits:
+      # Only model calls count; a reading over a limit is answered by the rules. The defaults keep
+      # the spend within US$ 10 a month; the provider's daily quota is the hard cap.
+      user-hourly: ${CAPTURE_LLM_USER_HOURLY:20}
+      user-daily: ${CAPTURE_LLM_USER_DAILY:60}
+      global-daily: ${CAPTURE_LLM_GLOBAL_DAILY:400}
+      failure-threshold: 5
+      open-for: 60s
+    llm:
+      # Structured-generation provider used by the llm interpreter.
+      provider: ${CAPTURE_LLM_PROVIDER:gemini}
+      timeout: ${CAPTURE_LLM_TIMEOUT:4s}
+      max-output-tokens: 512
+      gemini:
+        api-key: ${GEMINI_API_KEY:}
+        model: ${CAPTURE_GEMINI_MODEL:gemini-3.5-flash-lite}
+        base-url: https://generativelanguage.googleapis.com
+        thinking-level: minimal
+        # Image tokens on Gemini 3: LOW 280, MEDIUM 560, HIGH 1120 (the default when unset). LOW read
+        # a test label as well as MEDIUM at about half the image cost.
+        media-resolution: ${CAPTURE_GEMINI_MEDIA_RESOLUTION:MEDIA_RESOLUTION_LOW}
 
 management:
   endpoints:
