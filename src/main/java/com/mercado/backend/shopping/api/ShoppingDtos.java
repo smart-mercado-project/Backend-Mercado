@@ -21,7 +21,7 @@ import java.util.UUID;
  */
 public final class ShoppingDtos {
   static final String ENTRY_METHODS =
-      "MANUAL|BARCODE|CATALOG_SEARCH|HISTORY|SHELF_LABEL|PRODUCE_SIGN";
+      "MANUAL|BARCODE|CATALOG_SEARCH|HISTORY|SHELF_LABEL|PRODUCE_SIGN|PRODUCE_LIST|PRODUCE_CAMERA";
   static final String PRICE_SOURCES = "MANUAL|SHELF_LABEL|PRODUCE_SIGN";
 
   private ShoppingDtos() {}
@@ -145,7 +145,9 @@ public final class ShoppingDtos {
                 "CATALOG_SEARCH",
                 "HISTORY",
                 "SHELF_LABEL",
-                "PRODUCE_SIGN"
+                "PRODUCE_SIGN",
+                "PRODUCE_LIST",
+                "PRODUCE_CAMERA"
               },
               example = "BARCODE")
           @Pattern(regexp = ENTRY_METHODS)
@@ -157,7 +159,14 @@ public final class ShoppingDtos {
               allowableValues = {"MANUAL", "SHELF_LABEL", "PRODUCE_SIGN"},
               example = "SHELF_LABEL")
           @Pattern(regexp = PRICE_SOURCES)
-          String priceSource) {}
+          String priceSource,
+      @Schema(
+              description =
+                  "Produce item this line names (`slug` from GET /api/capture/produce). Only for "
+                      + "lines without `skuId` or `barcode`; its name is used when `name` is absent.",
+              example = "tomate-italiano")
+          @Size(max = 60)
+          String produceSlug) {}
 
   @Schema(
       name = "UpdateCartItemRequest",
@@ -186,7 +195,14 @@ public final class ShoppingDtos {
               allowableValues = {"MANUAL", "SHELF_LABEL", "PRODUCE_SIGN"},
               example = "MANUAL")
           @Pattern(regexp = PRICE_SOURCES)
-          String priceSource) {}
+          String priceSource,
+      @Schema(
+              description =
+                  "Names a manual line after a produce item; its name replaces the line's name "
+                      + "unless `name` is sent. Not allowed on catalog lines.",
+              example = "tomate-italiano")
+          @Size(max = 60)
+          String produceSlug) {}
 
   @Schema(name = "SubstituteCartItemRequest")
   public record SubstituteRequest(@NotNull @Valid AddCartItemRequest replacement) {}
@@ -263,6 +279,8 @@ public final class ShoppingDtos {
           PriceResponse comparablePrice,
       @Schema(description = "External catalog attribution for catalog products.")
           SourceResponse source,
+      @Schema(description = "Produce item the line names; absent for other lines.")
+          ProduceResponse produce,
       @Schema(description = "True for products registered by shoppers; absent for manual items.")
           Boolean contributedByShoppers,
       Instant addedAt,
@@ -289,6 +307,12 @@ public final class ShoppingDtos {
   @Schema(name = "ComparablePrice")
   public record PriceResponse(
       @Schema(example = "35.19") String amount, @Schema(example = "KG") String unit) {}
+
+  @Schema(name = "CartItemProduce")
+  public record ProduceResponse(
+      @Schema(example = "tomate-italiano") String slug,
+      @Schema(example = "Tomate italiano") String name,
+      @Schema(example = "tomate") String species) {}
 
   @Schema(name = "CartItemSource")
   public record SourceResponse(

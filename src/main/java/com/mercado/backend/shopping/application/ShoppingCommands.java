@@ -37,7 +37,8 @@ public final class ShoppingCommands {
       BigDecimal priceAmount,
       String priceUnit,
       EntryMethod entryMethod,
-      CartPriceSource priceSource) {
+      CartPriceSource priceSource,
+      String produceSlug) {
 
     public EntryMethod entryMethodOrDefault() {
       return entryMethod == null ? EntryMethod.MANUAL : entryMethod;
@@ -61,5 +62,6 @@ public final class ShoppingCommands {
       String unit,
       BigDecimal priceAmount,
       String priceUnit,
-      CartPriceSource priceSource) {}
+      CartPriceSource priceSource,
+      String produceSlug) {}
 }

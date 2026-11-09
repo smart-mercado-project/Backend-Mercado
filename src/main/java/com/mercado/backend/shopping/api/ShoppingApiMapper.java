@@ -34,7 +34,8 @@ public class ShoppingApiMapper {
         request.priceAmount(),
         request.priceUnit(),
         request.entryMethod() == null ? null : EntryMethod.valueOf(request.entryMethod()),
-        priceSource(request.priceSource()));
+        priceSource(request.priceSource()),
+        request.produceSlug());
   }
 
   public ShoppingCommands.UpdateCartItem toCommand(ShoppingDtos.UpdateCartItemRequest request) {
@@ -47,7 +48,8 @@ public class ShoppingApiMapper {
         request.unit(),
         request.priceAmount(),
         request.priceUnit(),
-        priceSource(request.priceSource()));
+        priceSource(request.priceSource()),
+        request.produceSlug());
   }
 
   public ShoppingDtos.SessionResponse toResponse(ShoppingSessionView view) {
@@ -106,6 +108,10 @@ public class ShoppingApiMapper {
             : new ShoppingDtos.PriceResponse(
                 Decimals.money(item.comparablePrice().amount()), item.comparablePrice().unitCode()),
         toResponse(item.source()),
+        item.produce() == null
+            ? null
+            : new ShoppingDtos.ProduceResponse(
+                item.produce().slug(), item.produce().name(), item.produce().species()),
         item.skuId() == null ? null : item.contributedByShoppers(),
         item.addedAt(),
         item.updatedAt());
