@@ -112,6 +112,8 @@ cart line, but both its source cart link and its catalog SKU are optional to pre
   do not rewrite the past.
 - Category snapshots preserve the classification used for historical analysis when a hierarchy is
   reorganized. When present, `category_path_snapshot` records the displayed path at purchase time.
+  A catalog line takes its product's category; a produce line (no SKU, linked to a produce item)
+  takes the produce item's category, such as "Produce > Fruits".
 - source_cart_item_id is optional because not every historical line must originate from a
   catalog-resolved cart row.
 - A source cart line may appear at most once in a given purchase.

@@ -197,6 +197,17 @@ def shopping_flow():
     assert selected and selected[0]["amount"] == "13.90", f"Unexpected label reading: {reading}"
     assert reading["priceConsistency"] == "MATCHES", f"Unexpected label check: {reading}"
 
+    produce = json.loads(request("/api/capture/produce", token=token))
+    mandioca = next(item for item in produce["items"] if item["slug"] == "mandioca")
+    assert "macaxeira" in mandioca["aliases"], f"Produce synonyms missing: {mandioca}"
+    sign = json.loads(request("/api/capture/label-readings", "POST", {
+        "kind": "AUTO",
+        "lines": [{"text": "TOMATE ITALIANO R$ 7,49 KG",
+                   "box": {"left": 10, "top": 0, "width": 300, "height": 30}}],
+    }, token=token))
+    assert sign["kind"] == "PRODUCE_SIGN", f"Sign not recognized: {sign}"
+    assert sign["produceMatch"]["slug"] == "tomate-italiano", f"Unexpected produce match: {sign}"
+
     session = json.loads(request("/api/shopping-sessions", "POST", {"budgetAmount": "200.50"},
                                  token=token, expected=201))
     cart = json.loads(request(f"/api/shopping-sessions/{session['id']}/cart-items", "POST", {

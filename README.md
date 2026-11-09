@@ -187,6 +187,7 @@ presentation; it does not contain the product description or price. Leading zero
 | GET | `/api/comparison-groups` | Active comparison groups (`KG`, `L`, ...) |
 | GET, POST | `/api/price-observations` | List or record private price observations for catalog SKUs |
 | POST | `/api/capture/label-readings` | Read a shelf label or produce sign from OCR lines; stores nothing |
+| GET | `/api/capture/produce` | Produce reference list: species, varieties, synonyms, category, unit |
 
 Every session change returns the whole session with a `summary` (`totalAmount`,
 `remainingAmount`, `budgetUsedPercent`, `overBudget`). The budget is informational: it never
@@ -194,7 +195,7 @@ blocks a change, and the remaining amount may be negative. Starting from a shopp
 available yet and returns 400 `SHOPPING_LISTS_NOT_SUPPORTED`.
 
 Each cart line records how it was filled in: `entryMethod` (`MANUAL`, `BARCODE`, `CATALOG_SEARCH`,
-`HISTORY`, `SHELF_LABEL`, `PRODUCE_SIGN`) for its identity and `priceSource` (`MANUAL`,
+`HISTORY`, `SHELF_LABEL`, `PRODUCE_SIGN`, `PRODUCE_LIST`, `PRODUCE_CAMERA`) for its identity and `priceSource` (`MANUAL`,
 `SHELF_LABEL`, `PRODUCE_SIGN`) for its price. Both default to `MANUAL`; `entryMethod` never changes,
 and a `PATCH` that changes the price without `priceSource` records a correction (`MANUAL`).
 Completing a trip records a catalog line's price read from a shelf label as an `OCR_CONFIRMED`
@@ -229,10 +230,12 @@ lookups do, and stops when it finishes. Running it again updates the same produc
 
 `POST /api/capture/label-readings` receives the lines the device's OCR read from one photographed
 shelf label (`SHELF_LABEL`) or produce sign (`PRODUCE_SIGN`), each with its box, and optionally a
-crop of the label (JPEG or WebP, base64, up to 400 KB). It answers candidate prices (at most one
-`selected`), the printed unit price, the product name, brand and contents, the printed GTIN, a
-`confidence`, and warnings. Nothing read is stored or logged, and nothing read creates a catalog
-product.
+crop of the label. With `kind: AUTO` (one photograph button in the app), the server tells a shelf
+label from a produce sign and reports its choice in the answer's `kind`; a produce sign also
+returns `produceMatch`, the produce item it names. The crop is JPEG or WebP, base64, up to
+400 KB. The answer holds candidate prices (at most one `selected`), the printed unit price, the
+product name, brand and contents, the printed GTIN, a `confidence`, and warnings. Nothing read is
+stored or logged, and nothing read creates a catalog product.
 
 Deterministic rules always run. With `CAPTURE_INTERPRETER=llm`, a language model also reads the
 label through a provider-neutral layer (`integration/llm`); the provider is chosen by
@@ -243,6 +246,15 @@ keeps that role, and confidence is computed by the server. Timeouts (`CAPTURE_LL
 provider errors, a circuit breaker, and the limits `CAPTURE_LLM_USER_HOURLY` (20),
 `CAPTURE_LLM_USER_DAILY` (60) and `CAPTURE_LLM_GLOBAL_DAILY` (400) all fall back to the rules
 (`interpreter: RULES`) instead of failing.
+
+### Produce
+
+Loose fruits and vegetables are named from a reference list, not from the catalog:
+`GET /api/capture/produce` returns about 30 species and their varieties, with regional synonyms
+(macaxeira and aipim for mandioca), a category and the unit they are usually sold by. Send an item's
+`slug` as `produceSlug` when adding a line without `skuId` or `barcode`: the line takes the item's
+name unless `name` is sent, shows it under `produce`, and keeps its category in purchase history.
+An unknown slug returns 400 `UNKNOWN_PRODUCE_ITEM`.
 
 Use Gemini only on a Google Cloud project with billing enabled (the paid tier does not use prompts
 to improve Google products), and set a daily request quota on the Generative Language API as the
@@ -307,7 +319,8 @@ src/main/java/com/mercado/backend/
   planning/model/ reusable shopping lists and list items
   pricing/        private price observations and normalized product comparisons
   user/           the authenticated user's profile (name and default budget)
-  capture/        label reading: rules, model validation, checks, and the interpreter port
+  capture/        label reading (rules, model validation, checks, interpreter port) and the
+                  produce reference list
   store/model/    store references
   integration/    replaceable adapters: openfacts/ and none/ (catalog), brevo/ (mail),
                   llm/ (provider-neutral label prompt) and gemini/ (its Gemini client)
