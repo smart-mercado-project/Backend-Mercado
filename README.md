@@ -89,8 +89,8 @@ The container includes Docker tooling for running the project’s Compose servic
 
 ### Authentication
 
-- `POST /api/authentication/register` starts a sign-up with `fullName`, `email`, and `password` and emails a six-digit code (`202`, no tokens yet).
-- `POST /api/authentication/register/verify` confirms the code, creates the user, and starts a device session (`201` with tokens).
+- `POST /api/authentication/register` starts a sign-up with `fullName`, `email`, `password`, and `acceptedTermsVersion` (the version of the terms of use and privacy policy the user accepted, stored as received) and emails a six-digit code (`202`, no tokens yet). Without the acceptance it answers `400`.
+- `POST /api/authentication/register/verify` confirms the code, creates the user with the accepted terms version and the confirmation time, and starts a device session (`201` with tokens).
 - `POST /api/authentication/register/resend` sends a new code; it is rate limited and does not reveal whether the email has a pending sign-up.
 - `POST /api/authentication/login` starts a new device session.
 - `POST /api/authentication/refresh` rotates the refresh token and returns a new access and refresh token.
