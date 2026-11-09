@@ -1,6 +1,7 @@
 package com.mercado.backend.capture.api;
 
 import com.mercado.backend.capture.application.LabelReadingService;
+import com.mercado.backend.capture.application.ProduceCatalogService;
 import com.mercado.backend.common.api.ApiProblemDetail;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -11,12 +12,15 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.time.Duration;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -43,6 +47,7 @@ public class CaptureController {
       "priceConsistency":"MATCHES","warnings":[]}""";
 
   private final LabelReadingService readings;
+  private final ProduceCatalogService produce;
   private final CaptureApiMapper mapper;
 
   @PostMapping("/label-readings")
@@ -86,5 +91,30 @@ public class CaptureController {
         .body(
             mapper.toResponse(
                 readings.read(UUID.fromString(jwt.getSubject()), mapper.toCommand(request))));
+  }
+
+  @GetMapping("/produce")
+  @Operation(
+      summary = "List produce items",
+      description =
+          "The reference list of loose fruits and vegetables: species and their varieties, with "
+              + "regional synonyms for search, category and default unit. Send an item's `slug` "
+              + "as `produceSlug` when adding it to the cart. The list changes rarely; clients "
+              + "may keep it for offline use.")
+  @ApiResponses({
+    @ApiResponse(
+        responseCode = "200",
+        description = "Active produce items.",
+        content =
+            @Content(schema = @Schema(implementation = CaptureDtos.ProduceListResponse.class))),
+    @ApiResponse(
+        responseCode = "401",
+        description = "Unauthenticated request.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
+  })
+  public ResponseEntity<CaptureDtos.ProduceListResponse> produce() {
+    return ResponseEntity.ok()
+        .cacheControl(CacheControl.maxAge(Duration.ofMinutes(10)).cachePrivate())
+        .body(mapper.toResponse(produce.list()));
   }
 }

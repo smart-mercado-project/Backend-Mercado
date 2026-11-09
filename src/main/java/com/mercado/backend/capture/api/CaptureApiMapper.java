@@ -4,10 +4,12 @@ import com.mercado.backend.capture.application.InvalidLabelImageException;
 import com.mercado.backend.capture.application.LabelImage;
 import com.mercado.backend.capture.application.LabelKind;
 import com.mercado.backend.capture.application.LabelReading;
+import com.mercado.backend.capture.application.ProduceItemView;
 import com.mercado.backend.capture.application.RawLine;
 import com.mercado.backend.capture.application.ReadLabel;
 import com.mercado.backend.common.api.Decimals;
 import java.util.Base64;
+import java.util.List;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -68,5 +70,22 @@ public class CaptureApiMapper {
     } catch (IllegalArgumentException notBase64) {
       throw new InvalidLabelImageException();
     }
+  }
+
+  public CaptureDtos.ProduceListResponse toResponse(List<ProduceItemView> items) {
+    return new CaptureDtos.ProduceListResponse(items.stream().map(this::toResponse).toList());
+  }
+
+  CaptureDtos.ProduceItemResponse toResponse(ProduceItemView item) {
+    return new CaptureDtos.ProduceItemResponse(
+        item.slug(),
+        item.name(),
+        item.species(),
+        item.aliases(),
+        item.category() == null
+            ? null
+            : new CaptureDtos.ProduceCategoryResponse(
+                item.category().slug(), item.category().name(), item.category().path()),
+        item.defaultUnitCode());
   }
 }

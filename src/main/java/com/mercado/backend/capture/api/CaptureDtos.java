@@ -141,4 +141,32 @@ public final class CaptureDtos {
   @Schema(name = "LabelContent")
   public record ContentResponse(
       @Schema(example = "200") String quantity, @Schema(example = "G") String unit) {}
+
+  @Schema(
+      name = "ProduceList",
+      description = "Produce items, each species followed by its varieties.")
+  public record ProduceListResponse(List<ProduceItemResponse> items) {}
+
+  @Schema(
+      name = "ProduceItem",
+      description =
+          "A loose fruit or vegetable to name a cart line: a species, or one of its varieties "
+              + "(same `species`). Reference data, not a catalog product.")
+  public record ProduceItemResponse(
+      @Schema(example = "banana-prata") String slug,
+      @Schema(example = "Banana prata") String name,
+      @Schema(description = "Species shared by its varieties.", example = "banana") String species,
+      @Schema(
+              description = "Regional synonyms, lowercase and accent-free, for search.",
+              example = "[\"macaxeira\", \"aipim\"]")
+          List<String> aliases,
+      ProduceCategoryResponse category,
+      @Schema(description = "Unit the item is usually sold by.", example = "KG")
+          String defaultUnit) {}
+
+  @Schema(name = "ProduceCategory")
+  public record ProduceCategoryResponse(
+      @Schema(example = "produce-fruits") String slug,
+      @Schema(example = "Fruits") String name,
+      @Schema(example = "Produce > Fruits") String path) {}
 }

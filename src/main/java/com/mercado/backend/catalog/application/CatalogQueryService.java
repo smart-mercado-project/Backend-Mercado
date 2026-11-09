@@ -50,6 +50,19 @@ public class CatalogQueryService {
         .map(sku -> describeSkus(List.of(sku)).get(sku.getId()));
   }
 
+  /** Describes categories by id, each with its full path such as "Produce > Fruits". */
+  public Map<UUID, SkuView.CategoryView> describeCategories(Collection<UUID> categoryIds) {
+    Map<UUID, Category> categoriesById = categoriesWithAncestors(new HashSet<>(categoryIds));
+    Map<UUID, SkuView.CategoryView> views = new HashMap<>();
+    for (UUID id : categoryIds) {
+      SkuView.CategoryView view = categoryView(id, categoriesById);
+      if (view != null) {
+        views.put(id, view);
+      }
+    }
+    return views;
+  }
+
   /** Distinct brands of products a shopper can select, for reading brands on shelf labels. */
   public List<String> activeBrands() {
     return products.findBrandsOfSelectableProducts();
