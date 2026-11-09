@@ -61,6 +61,40 @@ class LabelReadingRulesFlowTest extends IntegrationTestSupport {
   }
 
   @Test
+  void autoTellsAShelfLabelFromAProduceSignAndNamesTheProduce() {
+    TestUser user = registerUser();
+    Map<String, Object> shelf = biscuitLabel();
+    shelf.put("kind", "AUTO");
+
+    Json label = post(READINGS, shelf, user);
+    Json sign =
+        post(
+            READINGS,
+            Map.of("kind", "AUTO", "lines", List.of(line("TOMATE ITALIANO R$ 7,49 KG", 0, 30))),
+            user);
+
+    assertThat(label.string("kind")).isEqualTo("SHELF_LABEL");
+    assertThat(label.body()).doesNotContainKey("produceMatch");
+    assertThat(sign.string("kind")).isEqualTo("PRODUCE_SIGN");
+    assertThat(sign.at("produceMatch"))
+        .isEqualTo(
+            Map.of("slug", "tomate-italiano", "name", "Tomate italiano", "species", "tomate"));
+  }
+
+  @Test
+  void aSignWithoutAUnitUsesTheUnitTheProduceIsSoldBy() {
+    Json sign =
+        post(
+            READINGS,
+            Map.of("kind", "PRODUCE_SIGN", "lines", List.of(line("ALFACE CRESPA R$ 3,49", 0, 30))),
+            registerUser());
+
+    assertThat(sign.string("produceMatch.slug")).isEqualTo("alface-crespa");
+    assertThat(sign.at("unitPrice")).isEqualTo(Map.of("amount", "3.49", "unit", "UNIT"));
+    assertThat(sign.string("confidence")).isEqualTo("MEDIUM");
+  }
+
+  @Test
   void nothingReadableIsAnAnswerNotAnError() {
     Json reading =
         post(

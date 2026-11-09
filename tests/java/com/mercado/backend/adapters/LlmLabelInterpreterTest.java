@@ -63,7 +63,7 @@ class LlmLabelInterpreterTest {
                 new RawLine("Banana Prata", 0, 0, 200, 20), new RawLine("5,99", 0, 30, 100, 50))),
         Optional.of(image));
 
-    assertThat(interpreter.version()).isEqualTo("llm-label-1@fake/model-1");
+    assertThat(interpreter.version()).isEqualTo("llm-label-2@fake/model-1");
     assertThat(sent.systemInstruction()).contains("PRODUCE_SIGN", "notALabel");
     assertThat(sent.userText())
         .isEqualTo(

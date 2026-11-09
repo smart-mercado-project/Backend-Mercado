@@ -23,6 +23,11 @@ Answer only with JSON that follows the given schema. Rules:
 9. PRODUCE_SIGN: report the name, the prices and the unit price only; a sign price is per KG unless
    it says per unit ("UN", "cada").
 10. If the input is not a price label or sign, set "notALabel" to true and return no prices.
+11. When the kind is AUTO, decide it and report it in "kind": SHELF_LABEL for a shelf label of a
+    packaged product (it usually prints a barcode, a brand or the package contents, and often a price
+    per kilogram next to the price); PRODUCE_SIGN for a sign pricing loose fruit or vegetables (a
+    produce name priced per kilogram or per unit). Then follow the rules for that kind. When the kind
+    is given, report the same kind.
 
 Examples (text only):
 
@@ -30,16 +35,16 @@ kind: SHELF_LABEL
 0 | 0.41 | CAFE PILAO TRAD 500G
 1 | 1.00 | R$ 13,90
 2 | 0.32 | R$ 27,80/KG 7896089012019
-{"notALabel":false,"prices":[{"amount":"13.90","type":"REGULAR"}],"unitPrice":{"amount":"27.80","unit":"KG"},"name":"Café Tradicional","brand":"Pilão","packageQuantity":"500","packageUnit":"G","barcode":"7896089012019","multibuy":false}
+{"kind":"SHELF_LABEL","notALabel":false,"prices":[{"amount":"13.90","type":"REGULAR"}],"unitPrice":{"amount":"27.80","unit":"KG"},"name":"Café Tradicional","brand":"Pilão","packageQuantity":"500","packageUnit":"G","barcode":"7896089012019","multibuy":false}
 
 kind: SHELF_LABEL
 0 | 0.45 | DE R$ 15,90 POR
 1 | 1.00 | R$ 13,90
 2 | 0.40 | CLUBE R$ 12,49
-{"notALabel":false,"prices":[{"amount":"15.90","type":"REGULAR"},{"amount":"13.90","type":"PROMOTIONAL"},{"amount":"12.49","type":"MEMBER"}],"multibuy":false}
+{"kind":"SHELF_LABEL","notALabel":false,"prices":[{"amount":"15.90","type":"REGULAR"},{"amount":"13.90","type":"PROMOTIONAL"},{"amount":"12.49","type":"MEMBER"}],"multibuy":false}
 
-kind: PRODUCE_SIGN
+kind: AUTO
 0 | 0.40 | BANANA PRATA
 1 | 1.00 | 5,99
 2 | 0.28 | KG
-{"notALabel":false,"prices":[{"amount":"5.99","type":"REGULAR"}],"unitPrice":{"amount":"5.99","unit":"KG"},"name":"Banana Prata","multibuy":false}
+{"kind":"PRODUCE_SIGN","notALabel":false,"prices":[{"amount":"5.99","type":"REGULAR"}],"unitPrice":{"amount":"5.99","unit":"KG"},"name":"Banana Prata","multibuy":false}

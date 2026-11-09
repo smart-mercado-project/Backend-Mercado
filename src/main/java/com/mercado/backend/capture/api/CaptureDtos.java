@@ -26,11 +26,13 @@ public final class CaptureDtos {
               + "pixels, and optionally the crop of the label. Nothing is stored.")
   public record LabelReadingRequest(
       @Schema(
-              description = "What was photographed.",
-              allowableValues = {"SHELF_LABEL", "PRODUCE_SIGN"},
-              example = "SHELF_LABEL")
+              description =
+                  "What was photographed. AUTO lets the server tell a shelf label from a produce "
+                      + "sign; the answer's `kind` says which it chose.",
+              allowableValues = {"AUTO", "SHELF_LABEL", "PRODUCE_SIGN"},
+              example = "AUTO")
           @NotBlank
-          @Pattern(regexp = "SHELF_LABEL|PRODUCE_SIGN")
+          @Pattern(regexp = "AUTO|SHELF_LABEL|PRODUCE_SIGN")
           String kind,
       @Schema(description = "Lines in any order; the server sorts them by position.")
           @NotNull
@@ -83,7 +85,7 @@ public final class CaptureDtos {
           String interpreter,
       @Schema(
               description = "Version of the rules or of the prompt and model.",
-              example = "llm-label-1@gemini/gemini-3.5-flash-lite")
+              example = "llm-label-2@gemini/gemini-3.5-flash-lite")
           String interpreterVersion,
       @Schema(
               description =
@@ -112,7 +114,18 @@ public final class CaptureDtos {
               description =
                   "PRODUCT_MISMATCH, PRICE_INCONSISTENT, PRICE_NOT_IN_TEXT, MULTIBUY_NOT_APPLIED, "
                       + "MEMBER_PRICE_PRESENT.")
-          List<String> warnings) {}
+          List<String> warnings,
+      @Schema(
+              description =
+                  "Produce item a sign names, from GET /api/capture/produce; send its slug as "
+                      + "`produceSlug`. Only on produce signs.")
+          ProduceMatchResponse produceMatch) {}
+
+  @Schema(name = "LabelProduceMatch")
+  public record ProduceMatchResponse(
+      @Schema(example = "tomate-italiano") String slug,
+      @Schema(example = "Tomate italiano") String name,
+      @Schema(example = "tomate") String species) {}
 
   @Schema(name = "LabelPrice")
   public record PriceResponse(

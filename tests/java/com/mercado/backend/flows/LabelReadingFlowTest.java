@@ -62,7 +62,7 @@ class LabelReadingFlowTest extends IntegrationTestSupport {
     Json reading = post(READINGS, body, registerUser());
 
     assertThat(reading.string("interpreter")).isEqualTo("LLM");
-    assertThat(reading.string("interpreterVersion")).isEqualTo("llm-label-1@fake/test-model");
+    assertThat(reading.string("interpreterVersion")).isEqualTo("llm-label-2@fake/test-model");
     assertThat(reading.at("prices"))
         .as("23.95 is printed as the price per kg, so it is not a product price")
         .isEqualTo(List.of(Map.of("amount", "4.79", "type", "REGULAR", "selected", true)));
@@ -77,6 +77,30 @@ class LabelReadingFlowTest extends IntegrationTestSupport {
     assertThat(sent.userText()).contains("kind: SHELF_LABEL", "1 | 1.00 | R$ 4,79");
     assertThat(sent.systemInstruction()).contains("Brazilian supermarkets");
     assertThat(sent.schema().path("required").toString()).contains("prices");
+  }
+
+  @Test
+  void askedToDecideTheModelsKindWins() {
+    String marker = marker();
+    model.answer(
+        marker,
+        """
+        {"kind":"PRODUCE_SIGN","notALabel":false,
+         "prices":[{"amount":"9.99","type":"REGULAR"}],
+         "unitPrice":{"amount":"9.99","unit":"KG"},"name":"Tomate italiano","multibuy":false}
+        """);
+
+    Json reading =
+        post(
+            READINGS,
+            Map.of("kind", "AUTO", "lines", List.of(line("R$ 9,99", 0, 40), line(marker, 50, 6))),
+            registerUser());
+
+    assertThat(model.lastRequest(marker).userText()).startsWith("kind: AUTO");
+    assertThat(reading.string("interpreter")).isEqualTo("LLM");
+    assertThat(reading.string("kind")).isEqualTo("PRODUCE_SIGN");
+    assertThat(reading.string("produceMatch.slug")).isEqualTo("tomate-italiano");
+    assertThat(reading.at("unitPrice")).isEqualTo(Map.of("amount", "9.99", "unit", "KG"));
   }
 
   @Test

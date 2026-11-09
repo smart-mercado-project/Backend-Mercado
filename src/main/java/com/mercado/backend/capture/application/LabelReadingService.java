@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 public class LabelReadingService {
   private final CatalogQueryService catalog;
   private final BrandDictionary brands;
+  private final ProduceDictionary produce;
   private final AbbreviationDictionary abbreviations;
   private final LabelChecks checks;
   private final ModelReadingValidator validator = new ModelReadingValidator();
@@ -39,12 +40,14 @@ public class LabelReadingService {
   public LabelReadingService(
       CatalogQueryService catalog,
       BrandDictionary brands,
+      ProduceDictionary produce,
       MeasurementUnitCatalog units,
       ObjectProvider<LabelInterpreter> model,
       CaptureUsageLimiter limiter,
       MeterRegistry meters) {
     this.catalog = catalog;
     this.brands = brands;
+    this.produce = produce;
     this.abbreviations = AbbreviationDictionary.load();
     this.checks = new LabelChecks(units, abbreviations);
     this.model = model.getIfAvailable();
@@ -58,31 +61,36 @@ public class LabelReadingService {
         command.skuId() == null
             ? null
             : catalog.findActiveSku(command.skuId()).orElseThrow(SkuNotFoundException::new);
-    LabelKind kind = command.kind();
     List<TextLine> lines = LabelText.normalize(command.lines());
-    LabelCandidates candidates = LabelCandidates.from(lines, kind);
-    ResolvedLabel rules =
-        new RuleBasedLabelInterpreter(abbreviations, brands.current()).interpret(kind, candidates);
+    Brands brandSnapshot = brands.current();
+    ProduceMatcher produceMatcher = produce.current();
+    LabelKind kind =
+        command.kind() != null
+            ? command.kind()
+            : LabelKindClassifier.classify(lines, brandSnapshot, produceMatcher);
+    RuleReading rules = rules(kind, lines, brandSnapshot);
 
     LabelReading reading =
         model == null
-            ? checks.assemble(
-                kind, rules, sku, Interpreter.RULES, RuleBasedLabelInterpreter.VERSION)
-            : withModel(userId, command, lines, candidates, rules, sku);
+            ? assemble(
+                kind, rules.label(), sku, Interpreter.RULES, RuleBasedLabelInterpreter.VERSION)
+            : withModel(userId, command, lines, rules, sku, brandSnapshot);
 
     meters
         .counter(
             "capture.readings",
             "kind",
-            kind.name(),
+            reading.kind().name(),
             "interpreter",
             reading.interpreter().name(),
             "confidence",
             reading.confidence().name())
         .increment();
     log.info(
-        "Label read: kind={} interpreter={} confidence={} lines={} image={} durationMs={}",
-        kind,
+        "Label read: kind={} requested={} interpreter={} confidence={} lines={} image={}"
+            + " durationMs={}",
+        reading.kind(),
+        command.kind() == null ? "AUTO" : command.kind(),
         reading.interpreter(),
         reading.confidence(),
         lines.size(),
@@ -91,42 +99,94 @@ public class LabelReadingService {
     return reading;
   }
 
+  /** What the rules read for one kind, with the candidates the model is checked against. */
+  private record RuleReading(LabelKind kind, LabelCandidates candidates, ResolvedLabel label) {}
+
+  private RuleReading rules(LabelKind kind, List<TextLine> lines, Brands brandSnapshot) {
+    LabelCandidates candidates = LabelCandidates.from(lines, kind);
+    return new RuleReading(
+        kind,
+        candidates,
+        new RuleBasedLabelInterpreter(abbreviations, brandSnapshot).interpret(kind, candidates));
+  }
+
   private LabelReading withModel(
       UUID userId,
       ReadLabel command,
       List<TextLine> lines,
-      LabelCandidates candidates,
-      ResolvedLabel rules,
-      SkuView sku) {
-    LabelKind kind = command.kind();
+      RuleReading rules,
+      SkuView sku,
+      Brands brandSnapshot) {
     Optional<CaptureUsageLimiter.Denial> denial = limiter.tryAcquire(userId);
     if (denial.isPresent()) {
-      return fallback(kind, rules, sku, denial.get().name());
+      return fallback(rules, sku, denial.get().name());
     }
     Timer.Sample sample = Timer.start(meters);
     try {
       InterpretedLabel interpreted =
-          model.interpret(kind, lines, Optional.ofNullable(command.image()));
+          model.interpret(command.kind(), lines, Optional.ofNullable(command.image()));
+      // Asked to decide, the model also sees the image, so its kind wins over the rules' guess.
+      RuleReading checked =
+          command.kind() == null && interpreted.kind() != null && interpreted.kind() != rules.kind()
+              ? rules(interpreted.kind(), lines, brandSnapshot)
+              : rules;
       ModelReadingValidator.Validation validation =
-          validator.validate(kind, interpreted, candidates, rules);
+          validator.validate(checked.kind(), interpreted, checked.candidates(), checked.label());
       limiter.recordSuccess();
       sample.stop(latency("success"));
       validation
           .rejected()
           .forEach(
               field -> meters.counter("capture.validation.rejected", "field", field).increment());
-      return checks.assemble(kind, validation.label(), sku, Interpreter.LLM, model.version());
+      return assemble(checked.kind(), validation.label(), sku, Interpreter.LLM, model.version());
     } catch (InterpreterUnavailableException failure) {
       limiter.recordFailure(failure.reason(), failure.retryAfter());
       sample.stop(latency("failure"));
       log.warn("Label model unavailable: reason={} ({})", failure.reason(), failure.getMessage());
-      return fallback(kind, rules, sku, failure.reason().name());
+      return fallback(rules, sku, failure.reason().name());
     }
   }
 
-  private LabelReading fallback(LabelKind kind, ResolvedLabel rules, SkuView sku, String reason) {
+  /**
+   * Grades the reading and, for a produce sign, names the produce item it shows. A sign without a
+   * printed unit takes the unit the item is usually sold by instead of assuming kilograms.
+   */
+  private LabelReading assemble(
+      LabelKind kind,
+      ResolvedLabel label,
+      SkuView sku,
+      Interpreter interpreter,
+      String interpreterVersion) {
+    if (kind != LabelKind.PRODUCE_SIGN) {
+      return checks.assemble(kind, label, sku, interpreter, interpreterVersion);
+    }
+    Optional<ProduceItemView> match = produce.current().match(label.name());
+    ResolvedLabel adjusted = label;
+    if (match.isPresent() && label.unitAssumed() && label.unitPrice() != null) {
+      PriceUnit unit = PriceUnit.valueOf(match.get().defaultUnitCode());
+      adjusted =
+          new ResolvedLabel(
+              label.prices(),
+              new ResolvedLabel.UnitPrice(label.unitPrice().amount(), unit),
+              label.name(),
+              label.brand(),
+              label.packageQuantity(),
+              label.packageUnit(),
+              label.gtin(),
+              label.multibuy(),
+              label.ambiguous(),
+              label.inferredCents(),
+              true);
+    }
+    return checks
+        .assemble(kind, adjusted, sku, interpreter, interpreterVersion)
+        .withProduceMatch(match.orElse(null));
+  }
+
+  private LabelReading fallback(RuleReading rules, SkuView sku, String reason) {
     meters.counter("capture.fallbacks", "reason", reason).increment();
-    return checks.assemble(kind, rules, sku, Interpreter.RULES, RuleBasedLabelInterpreter.VERSION);
+    return assemble(
+        rules.kind(), rules.label(), sku, Interpreter.RULES, RuleBasedLabelInterpreter.VERSION);
   }
 
   private Timer latency(String outcome) {

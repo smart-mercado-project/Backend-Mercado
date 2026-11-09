@@ -39,7 +39,7 @@ public class CaptureController {
   static final String READING_EXAMPLE =
       """
       {"kind":"SHELF_LABEL","interpreter":"LLM",\
-      "interpreterVersion":"llm-label-1@gemini/gemini-3.5-flash-lite","confidence":"HIGH",\
+      "interpreterVersion":"llm-label-2@gemini/gemini-3.5-flash-lite","confidence":"HIGH",\
       "prices":[{"amount":"4.79","type":"REGULAR","selected":true}],\
       "unitPrice":{"amount":"23.95","unit":"KG"},\
       "product":{"name":"Biscoito Amanteigado Triplo","brand":"Vitarella",\

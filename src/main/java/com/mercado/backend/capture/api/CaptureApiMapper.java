@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 public class CaptureApiMapper {
   public ReadLabel toCommand(CaptureDtos.LabelReadingRequest request) {
     return new ReadLabel(
-        LabelKind.valueOf(request.kind()),
+        "AUTO".equals(request.kind()) ? null : LabelKind.valueOf(request.kind()),
         request.lines().stream()
             .map(
                 line ->
@@ -61,7 +61,13 @@ public class CaptureApiMapper {
         reading.gtin(),
         reading.priceConsistency().name(),
         reading.productMatch() == null ? null : reading.productMatch().name(),
-        reading.warnings().stream().map(Enum::name).toList());
+        reading.warnings().stream().map(Enum::name).toList(),
+        reading.produceMatch() == null
+            ? null
+            : new CaptureDtos.ProduceMatchResponse(
+                reading.produceMatch().slug(),
+                reading.produceMatch().name(),
+                reading.produceMatch().species()));
   }
 
   private static LabelImage image(CaptureDtos.ImageRequest image) {
