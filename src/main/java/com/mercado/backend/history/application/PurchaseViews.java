@@ -3,37 +3,42 @@ package com.mercado.backend.history.application;
 import com.mercado.backend.history.model.Purchase;
 import com.mercado.backend.history.model.PurchaseLine;
 import com.mercado.backend.measurement.application.MeasurementUnitCatalog;
+import com.mercado.backend.shopping.model.ShoppingSession;
 import com.mercado.backend.shopping.repository.SessionListItemRepository;
 import com.mercado.backend.shopping.repository.ShoppingSessionRepository;
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-class PurchaseViews {
+public class PurchaseViews {
   private final MeasurementUnitCatalog units;
   private final SessionListItemRepository checklist;
   private final ShoppingSessionRepository sessions;
 
-  PurchaseView summary(Purchase purchase, int lineCount) {
-    var session = sessions.findById(purchase.getSourceSessionId()).orElseThrow();
+  public PurchaseView summary(
+      Purchase purchase, List<PurchaseLine> lines, ShoppingSession session) {
+    ShoppingSession resolvedSession =
+        session != null ? session : sessions.findById(purchase.getSourceSessionId()).orElseThrow();
     return view(
         purchase,
-        lineCount,
+        lines,
         null,
-        session.getShoppingListId(),
-        session.getShoppingListNameSnapshot(),
+        resolvedSession.getShoppingListId(),
+        resolvedSession.getShoppingListNameSnapshot(),
         null);
   }
 
-  PurchaseView detail(Purchase purchase, List<PurchaseLine> lines) {
-    var session = sessions.findById(purchase.getSourceSessionId()).orElseThrow();
+  public PurchaseView detail(Purchase purchase, List<PurchaseLine> lines) {
+    ShoppingSession session = sessions.findById(purchase.getSourceSessionId()).orElseThrow();
     var checklistItems =
         checklist.findByShoppingSessionIdOrderByPositionIndexSnapshotAscIdAsc(session.getId());
     return view(
         purchase,
-        lines.size(),
+        lines,
         lines.stream().map(this::line).toList(),
         session.getShoppingListId(),
         session.getShoppingListNameSnapshot(),
@@ -66,23 +71,25 @@ class PurchaseViews {
 
   private PurchaseView view(
       Purchase purchase,
-      int lineCount,
-      List<PurchaseView.Line> lines,
-      java.util.UUID shoppingListId,
+      List<PurchaseLine> rawLines,
+      List<PurchaseView.Line> detailLines,
+      UUID shoppingListId,
       String shoppingListName,
       List<PurchaseView.ChecklistItem> checklist) {
+    BigDecimal derivedTotal = PurchaseAnalytics.sumLineTotals(rawLines);
+    BigDecimal budgetAmount = purchase.getBudgetAmount();
     return new PurchaseView(
         purchase.getId(),
         purchase.getSourceSessionId(),
         purchase.getCompletedAt(),
         purchase.getCurrency(),
-        purchase.getBudgetAmount(),
-        purchase.getTotalAmount(),
-        purchase.getBudgetAmount() == null
-            ? null
-            : purchase.getBudgetAmount().subtract(purchase.getTotalAmount()),
-        lineCount,
-        lines,
+        budgetAmount,
+        derivedTotal,
+        budgetAmount == null ? null : budgetAmount.subtract(derivedTotal),
+        PurchaseAnalytics.budgetResult(budgetAmount, derivedTotal),
+        rawLines.size(),
+        PurchaseAnalytics.categoryComposition(rawLines, derivedTotal),
+        detailLines,
         shoppingListId,
         shoppingListName,
         checklist);
