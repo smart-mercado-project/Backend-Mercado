@@ -23,6 +23,8 @@ import com.mercado.backend.history.repository.PurchaseRepository;
 import com.mercado.backend.shopping.application.CartPricing;
 import com.mercado.backend.shopping.model.CartItem;
 import com.mercado.backend.shopping.model.CartItemDetails;
+import com.mercado.backend.shopping.model.CartPriceSource;
+import com.mercado.backend.shopping.model.EntryMethod;
 import com.mercado.backend.shopping.model.ShoppingSession;
 import com.mercado.backend.shopping.repository.SessionListItemRepository;
 import com.mercado.backend.shopping.repository.ShoppingSessionRepository;
@@ -570,7 +572,14 @@ class PurchaseHistorySummaryTest {
                 spec.qtyUnitId(),
                 new BigDecimal(spec.price()),
                 spec.priceUnitId());
-        CartItem item = CartItem.create(session.getId(), null, details, completedAt);
+        CartItem item =
+            CartItem.create(
+                session.getId(),
+                null,
+                details,
+                EntryMethod.MANUAL,
+                CartPriceSource.MANUAL,
+                completedAt);
         items.add(item);
         totals.add(PRICING.lineTotal(details));
       }
