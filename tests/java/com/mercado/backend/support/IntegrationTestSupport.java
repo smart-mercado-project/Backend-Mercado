@@ -60,7 +60,15 @@ public abstract class IntegrationTestSupport {
     ResponseEntity<Map> started =
         http.postForEntity(
             url("/api/authentication/register"),
-            Map.of("fullName", "Test User", "email", email, "password", password),
+            Map.of(
+                "fullName",
+                "Test User",
+                "email",
+                email,
+                "password",
+                password,
+                "acceptedTermsVersion",
+                "2026-11-07"),
             Map.class);
     assertThat(started.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
 
