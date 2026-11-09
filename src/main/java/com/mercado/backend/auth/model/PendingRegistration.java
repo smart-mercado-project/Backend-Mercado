@@ -43,23 +43,38 @@ public class PendingRegistration {
   @Column(name = "last_sent_at", nullable = false)
   private Instant lastSentAt;
 
+  @Column(name = "accepted_terms_version", nullable = false, length = 32)
+  private String acceptedTermsVersion;
+
   public PendingRegistration(
-      UserName name, String email, String passwordHash, String codeHash, Instant expiresAt) {
+      UserName name,
+      String email,
+      String passwordHash,
+      String acceptedTermsVersion,
+      String codeHash,
+      Instant expiresAt) {
     this.id = UUID.randomUUID();
     this.firstName = name.firstName();
     this.lastName = name.lastName();
     this.email = User.normalizeEmail(email);
     this.passwordHash = passwordHash;
+    this.acceptedTermsVersion = acceptedTermsVersion;
     this.codeHash = codeHash;
     this.validationAttempts = 0;
     this.expiresAt = expiresAt;
     this.lastSentAt = Instant.now();
   }
 
-  public void restart(UserName name, String passwordHash, String codeHash, Instant expiresAt) {
+  public void restart(
+      UserName name,
+      String passwordHash,
+      String acceptedTermsVersion,
+      String codeHash,
+      Instant expiresAt) {
     this.firstName = name.firstName();
     this.lastName = name.lastName();
     this.passwordHash = passwordHash;
+    this.acceptedTermsVersion = acceptedTermsVersion;
     renewCode(codeHash, expiresAt);
   }
 

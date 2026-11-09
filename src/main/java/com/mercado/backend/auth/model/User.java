@@ -42,6 +42,12 @@ public class User {
   @Column(name = "updated_at")
   private Instant updatedAt;
 
+  @Column(name = "accepted_terms_version", length = 32)
+  private String acceptedTermsVersion;
+
+  @Column(name = "accepted_terms_at")
+  private Instant acceptedTermsAt;
+
   public User(UserName name, String email, String passwordHash, BigDecimal defaultBudgetAmount) {
     this.id = UUID.randomUUID();
     this.firstName = name.firstName();
@@ -59,6 +65,15 @@ public class User {
   public String getDisplayName() {
     String last = lastName.isBlank() ? "" : lastName.substring(lastName.lastIndexOf(' ') + 1);
     return (firstName + " " + last).strip();
+  }
+
+  /** Records the version of the terms and privacy policy the user accepted, and when. */
+  public void acceptTerms(String version, Instant at) {
+    if (version == null || version.isBlank() || at == null) {
+      throw new IllegalArgumentException("A terms acceptance needs a version and a time.");
+    }
+    this.acceptedTermsVersion = version;
+    this.acceptedTermsAt = at;
   }
 
   public void changePassword(String newPasswordHash) {
