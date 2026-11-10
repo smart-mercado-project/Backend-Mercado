@@ -32,7 +32,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
       "app.security.jwt.audience=backend-api",
       "app.security.jwt.access-token-ttl=900"
     })
-@Import({TestMailConfig.class, TestPushConfig.class})
+@Import({TestMailConfig.class, TestPushConfig.class, TestClockConfig.class})
 @AutoConfigureTestRestTemplate
 public abstract class IntegrationTestSupport {
   @ServiceConnection
@@ -40,6 +40,7 @@ public abstract class IntegrationTestSupport {
 
   @Autowired protected CapturingMailProvider mail;
   @Autowired protected FakePushNotificationSender push;
+  @Autowired protected AdjustableClock clock;
 
   static {
     postgres.start();
