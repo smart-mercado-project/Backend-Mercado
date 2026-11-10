@@ -44,6 +44,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 
@@ -59,6 +60,7 @@ class PasswordRecoveryTest {
   @Mock private RefreshTokenRepository refreshTokens;
   @Mock private PasswordResetCodeRepository passwordResetCodes;
   @Mock private MailProvider mailProvider;
+  @Mock private ApplicationEventPublisher events;
 
   private final MutableClock clock = new MutableClock(Instant.parse("2026-10-26T12:00:00Z"));
   private final Map<UUID, PasswordResetCode> storedCodes = new HashMap<>();
@@ -97,6 +99,7 @@ class PasswordRecoveryTest {
             mailProvider,
             new RefreshTokenProperties(7776000L, 2592000L),
             clock,
+            events,
             "http://test-issuer",
             "backend-api",
             900L);

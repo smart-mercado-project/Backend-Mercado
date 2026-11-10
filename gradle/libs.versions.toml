@@ -5,6 +5,7 @@ spotless = "8.9.0"
 dependency-management = "1.1.7"
 testcontainers = "2.0.5"
 archunit = "1.4.1"
+firebase-admin = "9.11.0"
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
@@ -21,3 +22,4 @@ testcontainers-postgresql = { module = "org.testcontainers:testcontainers-postgr
 testcontainers-junit = { module = "org.testcontainers:testcontainers-junit-jupiter" }
 micrometer-prometheus = { module = "io.micrometer:micrometer-registry-prometheus" }
 archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
+firebase-admin = { module = "com.google.firebase:firebase-admin", version.ref = "firebase-admin" }

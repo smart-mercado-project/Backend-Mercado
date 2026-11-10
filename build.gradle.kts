@@ -27,6 +27,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-restclient")
+    implementation(libs.firebase.admin)
     implementation(libs.springdoc.scalar)
     implementation(libs.micrometer.prometheus)
     runtimeOnly(libs.postgresql)
