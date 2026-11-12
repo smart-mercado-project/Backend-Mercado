@@ -188,6 +188,8 @@ presentation; it does not contain the product description or price. Leading zero
 | GET, POST | `/api/price-observations` | List or record private price observations for catalog SKUs |
 | POST | `/api/capture/label-readings` | Read a shelf label or produce sign from OCR lines; stores nothing |
 | GET | `/api/capture/produce` | Produce reference list: species, varieties, synonyms, category, unit |
+| GET | `/api/capture/models/produce` | The on-device produce recognition model: version, SHA-256, labels, input, thresholds |
+| GET | `/api/capture/models/produce/{version}/download` | A short-lived, credential-free link to the model file |
 
 Every session change returns the whole session with a `summary` (`totalAmount`,
 `remainingAmount`, `budgetUsedPercent`, `overBudget`). The budget is informational: it never
@@ -255,6 +257,21 @@ Loose fruits and vegetables are named from a reference list, not from the catalo
 `slug` as `produceSlug` when adding a line without `skuId` or `barcode`: the line takes the item's
 name unless `name` is sent, shows it under `produce`, and keeps its category in purchase history.
 An unknown slug returns 400 `UNKNOWN_PRODUCE_ITEM`.
+
+The app recognizes produce from a photo on the device; the photo never reaches the server.
+`GET /api/capture/models/produce` describes the model to run: its version, SHA-256 and size, the
+labels in output order (produce species plus `other`, "not found"), the input tensor and the
+probability thresholds for preselecting and suggesting. The active model is the bundle metadata in
+`src/main/resources/capture/produce-model/` (`manifest.json` and `labels.json`, copied unchanged
+from a release of the Mercado-ML repository): changing the model is a change to those files.
+When the version differs from the one in use, the app asks
+`GET /api/capture/models/produce/{version}/download` for a signed link, downloads the file without
+an Authorization header, and checks the SHA-256 before switching. With
+`PRODUCE_MODEL_STORE=github`, the server asks GitHub for that link with `GITHUB_MODELS_TOKEN`, a
+fine-grained token with read-only Contents access to `smart-mercado-project/Mercado-ML`; the file
+goes from GitHub to the device and never through this server. With the default `none`, the model is
+described but its download returns 503 `PRODUCE_MODEL_UNAVAILABLE`. Only the active version can be
+downloaded (404 `PRODUCE_MODEL_NOT_FOUND` otherwise).
 
 Use Gemini only on a Google Cloud project with billing enabled (the paid tier does not use prompts
 to improve Google products), and set a daily request quota on the Generative Language API as the
