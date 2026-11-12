@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
@@ -23,6 +24,7 @@ public final class ShoppingDtos {
   static final String ENTRY_METHODS =
       "MANUAL|BARCODE|CATALOG_SEARCH|HISTORY|SHELF_LABEL|PRODUCE_SIGN|PRODUCE_LIST|PRODUCE_CAMERA";
   static final String PRICE_SOURCES = "MANUAL|SHELF_LABEL|PRODUCE_SIGN";
+  static final String SLUG = "^[a-z0-9]+(-[a-z0-9]+)*$";
 
   private ShoppingDtos() {}
 
@@ -166,7 +168,39 @@ public final class ShoppingDtos {
                       + "lines without `skuId` or `barcode`; its name is used when `name` is absent.",
               example = "tomate-italiano")
           @Size(max = 60)
-          String produceSlug) {}
+          String produceSlug,
+      @Schema(
+              description =
+                  "What the on-device produce model answered for the photo, sent with "
+                      + "`entryMethod` PRODUCE_CAMERA and `produceSlug`. Stored without the user "
+                      + "or the line to measure the model.")
+          @Valid
+          CaptureFeedbackRequest captureFeedback) {}
+
+  @Schema(
+      name = "CaptureFeedback",
+      description = "The produce model's top answer for the photo behind a cart line.")
+  public record CaptureFeedbackRequest(
+      @Schema(description = "Version of the model that ran.", example = "produce-v1")
+          @NotBlank
+          @Size(max = 40)
+          @Pattern(regexp = SLUG)
+          String modelVersion,
+      @Schema(
+              description = "The model's top label: a species, or `other` for \"not found\".",
+              example = "tomate")
+          @NotBlank
+          @Size(max = 60)
+          @Pattern(regexp = SLUG)
+          String suggestedLabel,
+      @Schema(
+              type = "string",
+              description = "Probability of `suggestedLabel`, from 0 to 1; kept to 4 decimals.",
+              example = "0.8731")
+          @NotNull
+          @DecimalMin("0")
+          @DecimalMax("1")
+          BigDecimal confidence) {}
 
   @Schema(
       name = "UpdateCartItemRequest",

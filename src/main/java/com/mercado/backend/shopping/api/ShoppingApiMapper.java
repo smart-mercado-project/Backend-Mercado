@@ -1,5 +1,6 @@
 package com.mercado.backend.shopping.api;
 
+import com.mercado.backend.capture.application.CaptureFeedback;
 import com.mercado.backend.catalog.application.SkuView;
 import com.mercado.backend.common.api.Decimals;
 import com.mercado.backend.shopping.application.ShoppingCommands;
@@ -35,7 +36,15 @@ public class ShoppingApiMapper {
         request.priceUnit(),
         request.entryMethod() == null ? null : EntryMethod.valueOf(request.entryMethod()),
         priceSource(request.priceSource()),
-        request.produceSlug());
+        request.produceSlug(),
+        toCommand(request.captureFeedback()));
+  }
+
+  private CaptureFeedback toCommand(ShoppingDtos.CaptureFeedbackRequest feedback) {
+    return feedback == null
+        ? null
+        : new CaptureFeedback(
+            feedback.modelVersion(), feedback.suggestedLabel(), feedback.confidence());
   }
 
   public ShoppingCommands.UpdateCartItem toCommand(ShoppingDtos.UpdateCartItemRequest request) {

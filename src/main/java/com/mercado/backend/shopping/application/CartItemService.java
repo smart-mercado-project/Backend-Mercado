@@ -1,5 +1,6 @@
 package com.mercado.backend.shopping.application;
 
+import com.mercado.backend.capture.application.CaptureEventService;
 import com.mercado.backend.capture.application.ProduceCatalogService;
 import com.mercado.backend.capture.application.ProduceItemView;
 import com.mercado.backend.capture.application.UnknownProduceItemException;
@@ -14,6 +15,7 @@ import com.mercado.backend.measurement.application.Unit;
 import com.mercado.backend.shopping.model.CartItem;
 import com.mercado.backend.shopping.model.CartItemDetails;
 import com.mercado.backend.shopping.model.CartItemStatus;
+import com.mercado.backend.shopping.model.EntryMethod;
 import com.mercado.backend.shopping.model.ShoppingSession;
 import com.mercado.backend.shopping.repository.CartItemRepository;
 import java.math.BigDecimal;
@@ -36,6 +38,7 @@ public class CartItemService {
   private final MeasurementUnitCatalog units;
   private final ChecklistService checklist;
   private final ProduceCatalogService produceCatalog;
+  private final CaptureEventService captureEvents;
   private final Clock clock;
 
   @Transactional
@@ -54,6 +57,7 @@ public class CartItemService {
             command.entryMethodOrDefault(),
             command.priceSourceOrDefault(),
             Instant.now(clock)));
+    recordCapture(command, line);
     return views.assemble(session);
   }
 
@@ -118,6 +122,11 @@ public class CartItemService {
 
   /** Builds a new line; shared with substitutions. A produce item supplies the default name. */
   NewLine resolveLine(ShoppingCommands.AddCartItem command) {
+    if (command.captureFeedback() != null
+        && (command.entryMethod() != EntryMethod.PRODUCE_CAMERA || command.produceSlug() == null)) {
+      throw new InvalidCartItemException(
+          "captureFeedback is only accepted with entryMethod PRODUCE_CAMERA and a produceSlug.");
+    }
     if (command.produceSlug() == null) {
       return new NewLine(resolve(command, command.name()), null);
     }
@@ -128,6 +137,13 @@ public class CartItemService {
     ProduceItemView produce = produce(command.produceSlug());
     String name = isBlank(command.name()) ? produce.name() : command.name();
     return new NewLine(resolve(command, name), produce.id());
+  }
+
+  /** Records what the produce model answered for a saved line; shared with substitutions. */
+  void recordCapture(ShoppingCommands.AddCartItem command, NewLine line) {
+    if (command.captureFeedback() != null) {
+      captureEvents.record(command.captureFeedback(), line.produceItemId());
+    }
   }
 
   private ProduceItemView produce(String slug) {

@@ -57,6 +57,7 @@ public class SubstitutionService {
                 replacement.entryMethodOrDefault(),
                 replacement.priceSourceOrDefault(),
                 now));
+    cartItems.recordCapture(replacement, line);
     source.replace(now);
     substitutions.save(
         CartItemSubstitution.apply(
