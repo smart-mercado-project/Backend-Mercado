@@ -273,6 +273,13 @@ goes from GitHub to the device and never through this server. With the default `
 described but its download returns 503 `PRODUCE_MODEL_UNAVAILABLE`. Only the active version can be
 downloaded (404 `PRODUCE_MODEL_NOT_FOUND` otherwise).
 
+A line recognized from a photo is added with `entryMethod: PRODUCE_CAMERA`, the confirmed
+`produceSlug`, and `captureFeedback` (`modelVersion`, the model's top `suggestedLabel`, and its
+`confidence` from 0 to 1). The server stores that answer in `capture_events`, apart from the user and
+the line and with only the day, to measure how often the model's first answer is accepted.
+`captureFeedback` with any other entry method or without a produce item returns 400
+`INVALID_CART_ITEM`.
+
 Use Gemini only on a Google Cloud project with billing enabled (the paid tier does not use prompts
 to improve Google products), and set a daily request quota on the Generative Language API as the
 hard spending cap; budget alerts only notify.

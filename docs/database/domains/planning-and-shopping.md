@@ -254,6 +254,29 @@ through `GET /api/capture/produce`; produce signs are matched against names and 
 - A line names either a SKU or a produce item (`ck_cart_items_sku_or_produce`).
 - Completion copies the produce item's category into the purchase line snapshot.
 
+## capture_events — produce model answers
+
+CaptureEvent records what the on-device produce model suggested for a photo and the produce item the
+shopper confirmed, to measure the model in real use (how often its top answer is accepted). The app
+sends it as `captureFeedback` with a cart line whose `entryMethod` is `PRODUCE_CAMERA`; it is
+written in the same transaction as the line, or the replacement line of a substitution.
+
+**One row represents:** one cart line added from a photo of produce.
+
+| Field | Stored form | Meaning |
+| --- | --- | --- |
+| id | UUID<br>required<br>PK | UUID identifying the event. |
+| model_version | VARCHAR(40)<br>required<br>CHECK | Version of the model that ran on the device, such as `produce-v1`. |
+| suggested_label | VARCHAR(60)<br>required<br>CHECK | The model's top label: a species, or `other` ("not found"). |
+| confidence | NUMERIC(5,4)<br>required<br>CHECK 0 to 1 | The model's probability for that label. |
+| chosen_produce_item_id | UUID<br>optional<br>FK → produce_items.id / delete SET NULL | Produce item the shopper confirmed; its species against `suggested_label` tells whether the top answer was accepted. |
+| recorded_on | DATE<br>required | UTC day of the line. |
+
+- No user, session, cart line, or photo is stored. Only the day is kept, so a row cannot be joined
+  back to a cart line by its time.
+- Application rule: `captureFeedback` requires `entryMethod = PRODUCE_CAMERA` and a `produceSlug`;
+  otherwise the line is rejected with 400 `INVALID_CART_ITEM`.
+
 ## cart_item_substitutions — substitution history
 
 CartItemSubstitution records an accepted replacement between two lines in the same shopping
