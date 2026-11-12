@@ -182,4 +182,62 @@ public final class CaptureDtos {
       @Schema(example = "produce-fruits") String slug,
       @Schema(example = "Fruits") String name,
       @Schema(example = "Produce > Fruits") String path) {}
+
+  @Schema(
+      name = "ProduceModel",
+      description =
+          "The produce recognition model the app should run on the device. Download it when "
+              + "`version` differs from the one in use, check `sha256`, and keep the current model "
+              + "on any failure.")
+  public record ProduceModelResponse(
+      @Schema(example = "produce-v1") String version,
+      @Schema(
+              description = "SHA-256 of the model file, lowercase hex.",
+              example = "834f8967eddea51037ecee4d61de309247a12db077385d63c1b046e8032db565")
+          String sha256,
+      @Schema(example = "101669370") long sizeBytes,
+      @Schema(
+              description = "Where to ask for a download link.",
+              example = "/api/capture/models/produce/produce-v1/download")
+          String downloadPath,
+      @Schema(
+              description =
+                  "Class slugs in the order of the model's output: produce species, plus "
+                      + "`notFoundLabel`.",
+              example = "[\"abacaxi\", \"abobora\", \"other\"]")
+          List<String> labels,
+      @Schema(description = "The class that means \"not found\".", example = "other")
+          String notFoundLabel,
+      ProduceModelInputResponse input,
+      ProduceModelThresholdsResponse thresholds) {}
+
+  @Schema(name = "ProduceModelInput", description = "The tensor the model reads.")
+  public record ProduceModelInputResponse(
+      @Schema(example = "image") String name,
+      @Schema(example = "uint8") String dtype,
+      @Schema(description = "One photo, without the batch dimension.", example = "[224, 224, 3]")
+          List<Integer> shape,
+      @Schema(example = "NHWC, RGB") String layout,
+      @Schema(example = "whole photo to 224x224 (bilinear, aspect ratio not kept, no crop)")
+          String resize) {}
+
+  @Schema(name = "ProduceModelThresholds")
+  public record ProduceModelThresholdsResponse(
+      @Schema(
+              description =
+                  "Preselect the top class when its probability reaches this and it is not "
+                      + "`notFoundLabel`.",
+              example = "0.2")
+          double preselect,
+      @Schema(description = "List the classes whose probability reaches this.", example = "0.2")
+          double suggest) {}
+
+  @Schema(
+      name = "ProduceModelDownload",
+      description =
+          "A signed link to the model file. Download it without an Authorization header; start "
+              + "within `expiresInSeconds`, or ask for a new link.")
+  public record ProduceModelDownloadResponse(
+      @Schema(example = "https://release-assets.githubusercontent.com/...") String url,
+      @Schema(example = "300") long expiresInSeconds) {}
 }

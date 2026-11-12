@@ -5,9 +5,12 @@ import com.mercado.backend.capture.application.LabelImage;
 import com.mercado.backend.capture.application.LabelKind;
 import com.mercado.backend.capture.application.LabelReading;
 import com.mercado.backend.capture.application.ProduceItemView;
+import com.mercado.backend.capture.application.ProduceModel;
+import com.mercado.backend.capture.application.ProduceModelService;
 import com.mercado.backend.capture.application.RawLine;
 import com.mercado.backend.capture.application.ReadLabel;
 import com.mercado.backend.common.api.Decimals;
+import java.net.URI;
 import java.util.Base64;
 import java.util.List;
 import org.springframework.stereotype.Component;
@@ -76,6 +79,29 @@ public class CaptureApiMapper {
     } catch (IllegalArgumentException notBase64) {
       throw new InvalidLabelImageException();
     }
+  }
+
+  public CaptureDtos.ProduceModelResponse toResponse(ProduceModel model) {
+    return new CaptureDtos.ProduceModelResponse(
+        model.version(),
+        model.sha256(),
+        model.sizeBytes(),
+        "/api/capture/models/produce/" + model.version() + "/download",
+        model.labels(),
+        model.notFoundLabel(),
+        new CaptureDtos.ProduceModelInputResponse(
+            model.input().name(),
+            model.input().dtype(),
+            model.input().shape(),
+            model.input().layout(),
+            model.input().resize()),
+        new CaptureDtos.ProduceModelThresholdsResponse(
+            model.thresholds().preselect(), model.thresholds().suggest()));
+  }
+
+  public CaptureDtos.ProduceModelDownloadResponse toDownloadResponse(URI link) {
+    return new CaptureDtos.ProduceModelDownloadResponse(
+        link.toString(), ProduceModelService.DOWNLOAD_LINK_VALIDITY.toSeconds());
   }
 
   public CaptureDtos.ProduceListResponse toResponse(List<ProduceItemView> items) {

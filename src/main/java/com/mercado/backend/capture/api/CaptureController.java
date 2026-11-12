@@ -2,6 +2,7 @@ package com.mercado.backend.capture.api;
 
 import com.mercado.backend.capture.application.LabelReadingService;
 import com.mercado.backend.capture.application.ProduceCatalogService;
+import com.mercado.backend.capture.application.ProduceModelService;
 import com.mercado.backend.common.api.ApiProblemDetail;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -21,6 +22,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,8 +35,9 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(
     name = "Capture",
     description =
-        "Reads shelf labels and produce signs from the text the device's OCR extracted, so the "
-            + "shopper types less when adding cart lines.")
+        "Reads shelf labels and produce signs from the text the device's OCR extracted, lists "
+            + "produce items, and describes the produce recognition model the app runs on the "
+            + "device, so the shopper types less when adding cart lines.")
 public class CaptureController {
   static final String READING_EXAMPLE =
       """
@@ -48,6 +51,7 @@ public class CaptureController {
 
   private final LabelReadingService readings;
   private final ProduceCatalogService produce;
+  private final ProduceModelService models;
   private final CaptureApiMapper mapper;
 
   @PostMapping("/label-readings")
@@ -116,5 +120,66 @@ public class CaptureController {
     return ResponseEntity.ok()
         .cacheControl(CacheControl.maxAge(Duration.ofMinutes(10)).cachePrivate())
         .body(mapper.toResponse(produce.list()));
+  }
+
+  @GetMapping("/models/produce")
+  @Operation(
+      summary = "Describe the produce recognition model",
+      description =
+          "The model the app runs on the device to recognize loose fruits and vegetables from a "
+              + "photo: version, SHA-256, size, output labels, input tensor and the probability "
+              + "thresholds for preselecting and suggesting. When `version` differs from the model "
+              + "in use, ask `downloadPath` for a link. The photo never leaves the device.")
+  @ApiResponses({
+    @ApiResponse(
+        responseCode = "200",
+        description = "The active model.",
+        content =
+            @Content(schema = @Schema(implementation = CaptureDtos.ProduceModelResponse.class))),
+    @ApiResponse(
+        responseCode = "401",
+        description = "Unauthenticated request.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
+  })
+  public ResponseEntity<CaptureDtos.ProduceModelResponse> produceModel() {
+    return ResponseEntity.ok()
+        .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate())
+        .body(mapper.toResponse(models.active()));
+  }
+
+  @GetMapping("/models/produce/{version}/download")
+  @Operation(
+      summary = "Get a download link for the produce model",
+      description =
+          "A signed link to the model file, valid for a short time: download it without an "
+              + "Authorization header and check the SHA-256 before using it. Only the active "
+              + "version can be downloaded.")
+  @ApiResponses({
+    @ApiResponse(
+        responseCode = "200",
+        description = "The link.",
+        content =
+            @Content(
+                schema = @Schema(implementation = CaptureDtos.ProduceModelDownloadResponse.class))),
+    @ApiResponse(
+        responseCode = "401",
+        description = "Unauthenticated request.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
+    @ApiResponse(
+        responseCode = "404",
+        description = "`PRODUCE_MODEL_NOT_FOUND`: `version` is not the active model.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
+    @ApiResponse(
+        responseCode = "503",
+        description =
+            "`PRODUCE_MODEL_UNAVAILABLE`: the model store cannot provide a link now; keep the "
+                + "model in use and try later.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
+  })
+  public ResponseEntity<CaptureDtos.ProduceModelDownloadResponse> produceModelDownload(
+      @PathVariable String version) {
+    return ResponseEntity.ok()
+        .header(HttpHeaders.CACHE_CONTROL, "no-store")
+        .body(mapper.toDownloadResponse(models.downloadLink(version)));
   }
 }
