@@ -77,6 +77,14 @@ app:
   capture:
     # Label interpreter: rules (deterministic, no external call) or llm (rules as fallback).
     interpreter: ${CAPTURE_INTERPRETER:rules}
+    produce-model:
+      # Where the app downloads the produce model from: none (described, not downloadable) or
+      # github (releases of the private Mercado-ML repository, through a read-only token).
+      store: ${PRODUCE_MODEL_STORE:none}
+      github:
+        token: ${GITHUB_MODELS_TOKEN:}
+        owner: ${PRODUCE_MODEL_GITHUB_OWNER:smart-mercado-project}
+        repository: ${PRODUCE_MODEL_GITHUB_REPOSITORY:Mercado-ML}
     limits:
       # Only model calls count; a reading over a limit is answered by the rules. The defaults keep
       # the spend within US$ 10 a month; the provider's daily quota is the hard cap.
