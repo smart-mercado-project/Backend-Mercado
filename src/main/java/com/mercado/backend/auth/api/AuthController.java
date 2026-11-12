@@ -49,12 +49,16 @@ public class AuthController {
       summary = "Register",
       description =
           "Starts the registration. Sends a 6-digit verification code to the given email. "
-              + "The user is only created after the code is confirmed in `/register/verify`.")
+              + "The user is only created after the code is confirmed in `/register/verify`. "
+              + "`acceptedTermsVersion` is required: it records which version of the terms of "
+              + "use and privacy policy the user accepted, and is stored as received.")
   @ApiResponses({
     @ApiResponse(responseCode = "202", description = "Verification code sent."),
     @ApiResponse(
         responseCode = "400",
-        description = "Request validation failed or the password exceeds the supported byte limit.",
+        description =
+            "Request validation failed (including a missing terms acceptance) or the password "
+                + "exceeds the supported byte limit.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
     @ApiResponse(
         responseCode = "409",

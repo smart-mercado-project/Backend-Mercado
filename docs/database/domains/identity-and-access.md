@@ -41,6 +41,8 @@ their owner.
 | default_budget_amount | NUMERIC(14, 2)<br>optional | Optional suggested initial ceiling for a shopping session; it cannot be negative. |
 | created_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the user was created. |
 | updated_at | TIMESTAMP(6) WITH TIME ZONE<br>optional | Time the name or default budget last changed. |
+| accepted_terms_version | VARCHAR(32)<br>optional | Version of the terms of use and privacy policy the user accepted, as sent by the app (a date, `YYYY-MM-DD`). Null when the user never accepted. |
+| accepted_terms_at | TIMESTAMP(6) WITH TIME ZONE<br>optional | Time of the acceptance; set together with the version. |
 
 ### Relationships and rules
 
@@ -55,6 +57,13 @@ their owner.
   interface material does not turn this field into an accounting period budget.
 - Accounts created before names existed received the email local part as first name and an empty
   last name during the V9 migration.
+- Sign-up requires accepting the terms. The version is recorded as the app sends it; the backend
+  does not check it against a list of known versions, so an outdated app can still sign up and the
+  record shows which text it displayed. The acceptance time is the moment the emailed code is
+  confirmed, when the account starts to exist, not the moment the sign-up was submitted.
+- Version and time are either both set or both null. Null means the account never accepted any
+  terms (for example, the development seed user). The accounts that existed before V12 were all
+  test accounts and were marked as accepting version `2026-11-07`.
 
 ## pending_registrations — sign-up waiting for confirmation
 
@@ -74,11 +83,13 @@ only when the code is confirmed, so an unconfirmed email never becomes an accoun
 | validation_attempts | INTEGER<br>required | Wrong codes entered; too many attempts delete the pending registration. |
 | expires_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time after which the code is no longer accepted. |
 | last_sent_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the code was last emailed; limits how often it can be resent. |
+| accepted_terms_version | VARCHAR(32)<br>required | Terms version accepted with the latest sign-up request; copied to the user on confirmation. |
 
 ### Relationships and rules
 
 - A pending registration has no foreign keys: it is not a user until confirmed.
 - Confirming the code creates the user and deletes the pending registration in one operation.
+- Repeating the sign-up for the same email replaces the name, password, and accepted terms version.
 - Code expiry, attempt limits, and resend intervals are application responsibilities.
 
 ## password_reset_codes — password recovery
@@ -165,6 +176,7 @@ authentication session.
 | --- | --- |
 | Unique user email | Two user rows cannot store the same email value. Normalization rules such as trimming or case folding still belong to the identity flow. |
 | Non-negative default budget | A user's default budget cannot be negative. |
+| Whole terms acceptance | A user stores both the accepted terms version and its time, or neither. |
 | Unique pending email | Only one pending registration can exist per email. |
 | One reset code per user | A user has at most one password-reset row; its attempt count cannot be negative and its send count is at least one. |
 | Unique refresh-token hash | A stored token hash cannot be repeated. |

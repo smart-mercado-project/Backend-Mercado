@@ -89,8 +89,8 @@ The container includes Docker tooling for running the project’s Compose servic
 
 ### Authentication
 
-- `POST /api/authentication/register` starts a sign-up with `fullName`, `email`, and `password` and emails a six-digit code (`202`, no tokens yet).
-- `POST /api/authentication/register/verify` confirms the code, creates the user, and starts a device session (`201` with tokens).
+- `POST /api/authentication/register` starts a sign-up with `fullName`, `email`, `password`, and `acceptedTermsVersion` (the version of the terms of use and privacy policy the user accepted, stored as received) and emails a six-digit code (`202`, no tokens yet). Without the acceptance it answers `400`.
+- `POST /api/authentication/register/verify` confirms the code, creates the user with the accepted terms version and the confirmation time, and starts a device session (`201` with tokens).
 - `POST /api/authentication/register/resend` sends a new code; it is rate limited and does not reveal whether the email has a pending sign-up.
 - `POST /api/authentication/login` starts a new device session.
 - `POST /api/authentication/refresh` rotates the refresh token and returns a new access and refresh token.
@@ -179,7 +179,8 @@ presentation; it does not contain the product description or price. Leading zero
 | POST | `/api/shopping-sessions/{id}/cart-items/{itemId}/substitutions` | Replace a line with another option |
 | POST | `/api/shopping-sessions/{id}/substitutions/{substitutionId}/revert` | Undo the latest replacement |
 | POST | `/api/shopping-sessions/{id}/complete` | Record the purchase; repeating returns the same purchase |
-| GET | `/api/purchases`, `/api/purchases/{id}` | Purchase history |
+| GET | `/api/purchases`, `/api/purchases/{id}` | Digital receipts with optional period/date filters (`7D`, `30D`, `3M`, `6M`, `1Y`, or `from`/`to`), budget result, and category composition |
+| GET | `/api/purchases/summary` | Smart History period summary, previous-period change, 6-month series, and rule-based insights |
 | GET | `/api/me/item-history?q=&sort=recent\|frequent` | Items bought before with their last price |
 | GET | `/api/catalog/lookup?barcode=` | Product identity by barcode/GTIN; never a price |
 | GET | `/api/catalog/skus?q=` | Local catalog search by name, brand, or barcode prefix |
@@ -337,7 +338,7 @@ src/main/java/com/mercado/backend/
     repository/   accent-insensitive text search shared by catalog and history
   config/         Spring Security, OpenAPI, and clock configuration
   catalog/        products, SKUs, identifiers, lookup, search, and the external-catalog port
-  history/        purchase completion, purchases, and item history
+  history/        purchase completion, digital receipts, Smart History summary, and item history
   measurement/    dimensions, units, and unit conversion
   shopping/       shopping sessions, cart, pricing, and substitutions
   planning/model/ reusable shopping lists and list items

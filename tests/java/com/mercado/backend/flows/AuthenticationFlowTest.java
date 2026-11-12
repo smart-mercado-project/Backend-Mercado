@@ -3,7 +3,9 @@ package com.mercado.backend.flows;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.mercado.backend.support.IntegrationTestSupport;
+import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -14,6 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -22,8 +25,68 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 
 class AuthenticationFlowTest extends IntegrationTestSupport {
   private static final String PASSWORD = "correct-horse-battery";
+  private static final String TERMS_VERSION = "2026-11-07";
 
   @Autowired JwtEncoder jwtEncoder;
+  @Autowired JdbcTemplate jdbc;
+
+  @Test
+  void confirmedUserKeepsTheLatestAcceptedTermsVersionAndTheConfirmationTime() {
+    String email = "terms-test-" + System.nanoTime() + "@example.test";
+    assertThat(startRegistration(email, "2026-01-01").getStatusCode())
+        .isEqualTo(HttpStatus.ACCEPTED);
+    // A repeated sign-up replaces the acceptance; any text is stored as received.
+    pendingResendIntervalElapsed(email);
+    assertThat(startRegistration(email, "legal-v2").getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+
+    Instant beforeVerify = Instant.now();
+    assertThat(verify(email, mail.lastCodeFor(email)).getStatusCode())
+        .isEqualTo(HttpStatus.CREATED);
+
+    Map<String, Object> user =
+        jdbc.queryForMap(
+            "SELECT accepted_terms_version, accepted_terms_at FROM users WHERE email = ?", email);
+    assertThat(user.get("accepted_terms_version")).isEqualTo("legal-v2");
+    assertThat(((Timestamp) user.get("accepted_terms_at")).toInstant())
+        .isAfterOrEqualTo(beforeVerify.truncatedTo(ChronoUnit.MILLIS));
+  }
+
+  @Test
+  void registrationWithoutTermsAcceptanceIsRejectedAndLeavesNothingPending() {
+    String missing = "no-terms-" + System.nanoTime() + "@example.test";
+    ResponseEntity<Map> withoutField =
+        http.postForEntity(
+            url("/api/authentication/register"),
+            Map.of("fullName", "Api Test", "email", missing, "password", PASSWORD),
+            Map.class);
+    assertThat(withoutField.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(withoutField.getBody()).containsEntry("code", "VALIDATION_FAILED");
+    assertThat((Map<String, Object>) withoutField.getBody().get("errors"))
+        .containsKey("acceptedTermsVersion");
+
+    String blank = "blank-terms-" + System.nanoTime() + "@example.test";
+    assertThat(startRegistration(blank, "  ").getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    String tooLong = "long-terms-" + System.nanoTime() + "@example.test";
+    assertThat(startRegistration(tooLong, "x".repeat(33)).getStatusCode())
+        .isEqualTo(HttpStatus.BAD_REQUEST);
+
+    for (String email : List.of(missing, blank, tooLong)) {
+      assertThat(mail.lastCodeFor(email)).isNull();
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT count(*) FROM pending_registrations WHERE email = ?",
+                  Integer.class,
+                  email))
+          .isZero();
+    }
+  }
+
+  private void pendingResendIntervalElapsed(String email) {
+    jdbc.update(
+        "UPDATE pending_registrations SET last_sent_at = last_sent_at - interval '1 minute'"
+            + " WHERE email = ?",
+        email);
+  }
 
   @Test
   void registrationCreatesTheUserOnlyAfterEmailVerification() {
@@ -180,9 +243,14 @@ class AuthenticationFlowTest extends IntegrationTestSupport {
         http.postForEntity(
             url("/api/authentication/register"),
             Map.of(
-                "fullName", "Unicode Tester",
-                "email", "unicode-password@example.test",
-                "password", "🔥".repeat(19)),
+                "fullName",
+                "Unicode Tester",
+                "email",
+                "unicode-password@example.test",
+                "password",
+                "🔥".repeat(19),
+                "acceptedTermsVersion",
+                TERMS_VERSION),
             Map.class);
     assertThat(oversizedPassword.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     assertThat(oversizedPassword.getBody()).containsEntry("code", "PASSWORD_TOO_LONG");
@@ -196,9 +264,21 @@ class AuthenticationFlowTest extends IntegrationTestSupport {
   }
 
   private ResponseEntity<Map> startRegistration(String email) {
+    return startRegistration(email, TERMS_VERSION);
+  }
+
+  private ResponseEntity<Map> startRegistration(String email, String termsVersion) {
     return http.postForEntity(
         url("/api/authentication/register"),
-        Map.of("fullName", "Api Test", "email", email, "password", PASSWORD),
+        Map.of(
+            "fullName",
+            "Api Test",
+            "email",
+            email,
+            "password",
+            PASSWORD,
+            "acceptedTermsVersion",
+            termsVersion),
         Map.class);
   }
 

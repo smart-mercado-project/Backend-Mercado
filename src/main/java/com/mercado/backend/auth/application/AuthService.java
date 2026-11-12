@@ -124,11 +124,19 @@ public class AuthService {
         existing
             .map(
                 p -> {
-                  p.restart(name, passwordHash, codeHash, expiresAt);
+                  p.restart(
+                      name, passwordHash, command.acceptedTermsVersion(), codeHash, expiresAt);
                   return p;
                 })
             .orElseGet(
-                () -> new PendingRegistration(name, email, passwordHash, codeHash, expiresAt));
+                () ->
+                    new PendingRegistration(
+                        name,
+                        email,
+                        passwordHash,
+                        command.acceptedTermsVersion(),
+                        codeHash,
+                        expiresAt));
     pendingRegistrations.save(pending);
 
     mailProvider.sendVerificationCodeEmail(email, name.firstName(), code, CODE_VALIDITY_MINUTES);
@@ -168,12 +176,14 @@ public class AuthService {
     }
 
     User user =
-        users.save(
-            new User(
-                new UserName(pending.getFirstName(), pending.getLastName()),
-                pending.getEmail(),
-                pending.getPasswordHash(),
-                null));
+        new User(
+            new UserName(pending.getFirstName(), pending.getLastName()),
+            pending.getEmail(),
+            pending.getPasswordHash(),
+            null);
+    // The acceptance counts from confirmation, when the account starts to exist.
+    user.acceptTerms(pending.getAcceptedTermsVersion(), clock.instant());
+    users.save(user);
     pendingRegistrations.delete(pending);
     return issueSession(user);
   }

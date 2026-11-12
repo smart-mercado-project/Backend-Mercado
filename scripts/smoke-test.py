@@ -153,6 +153,7 @@ def register_and_verify(email, password):
         "fullName": "Smoke Tester",
         "email": email,
         "password": password,
+        "acceptedTermsVersion": "2026-11-07",
     }, expected=202)
     request("/api/authentication/login", "POST", {"email": email, "password": password}, expected=401)
 

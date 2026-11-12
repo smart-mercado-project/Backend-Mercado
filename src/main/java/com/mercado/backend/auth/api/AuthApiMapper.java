@@ -14,7 +14,11 @@ import org.springframework.stereotype.Component;
 public class AuthApiMapper {
   public RegisterUserCommand toCommand(AuthDtos.RegisterRequest request) {
     return new RegisterUserCommand(
-        request.fullName(), request.email(), request.password(), request.defaultBudgetAmount());
+        request.fullName(),
+        request.email(),
+        request.password(),
+        request.defaultBudgetAmount(),
+        request.acceptedTermsVersion());
   }
 
   public VerifyRegistrationCommand toCommand(AuthDtos.VerifyRegistrationRequest request) {

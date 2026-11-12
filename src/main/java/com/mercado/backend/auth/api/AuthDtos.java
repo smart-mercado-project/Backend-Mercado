@@ -32,7 +32,15 @@ public final class AuthDtos {
               example = "200.50")
           @DecimalMin("0.00")
           @Digits(integer = 12, fraction = 2)
-          BigDecimal defaultBudgetAmount) {}
+          BigDecimal defaultBudgetAmount,
+      @Schema(
+              description =
+                  "Version of the terms of use and privacy policy the user accepted, as shown by"
+                      + " the app. Stored as received.",
+              example = "2026-11-07")
+          @NotBlank
+          @Size(max = 32)
+          String acceptedTermsVersion) {}
 
   @Schema(name = "VerifyRegistrationRequest", description = "Verifies a new user registration.")
   public record VerifyRegistrationRequest(
