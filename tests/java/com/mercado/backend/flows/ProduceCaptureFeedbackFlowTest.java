@@ -60,22 +60,46 @@ class ProduceCaptureFeedbackFlowTest extends IntegrationTestSupport {
   }
 
   @Test
-  void feedbackNeedsTheCameraEntryMethodAndAProduceItem() {
+  void aRejectedSuggestionIsRecordedWithoutAChosenItem() {
+    TestUser user = registerUser();
+    String items = itemsPath(startSession(user, null));
+    String version = uniqueVersion();
+    Map<String, Object> renamed = camera("tomate", feedback(version, "tomate", "0.62"));
+    renamed.remove("produceSlug");
+    renamed.put("name", "Caqui");
+
+    Json cart = post(items, renamed, user);
+
+    assertThat(cart.status()).isEqualTo(HttpStatus.CREATED);
+    assertThat(cart.string("items.0.name")).isEqualTo("Caqui");
+    assertThat(cart.string("items.0.produce")).isNull();
+    assertThat(recorded(version))
+        .singleElement()
+        .satisfies(
+            event -> {
+              assertThat(event.getSuggestedLabel()).isEqualTo("tomate");
+              assertThat(event.getChosenProduceItemId()).isNull();
+            });
+  }
+
+  @Test
+  void feedbackNeedsTheCameraEntryMethod() {
     TestUser user = registerUser();
     String items = itemsPath(startSession(user, null));
     String version = uniqueVersion();
     Map<String, Object> fromList = camera("tomate", feedback(version, "tomate", "0.9"));
     fromList.put("entryMethod", "PRODUCE_LIST");
-    Map<String, Object> withoutProduce = camera("tomate", feedback(version, "tomate", "0.9"));
-    withoutProduce.remove("produceSlug");
-    withoutProduce.put("name", "Tomate");
+    Map<String, Object> typed = camera("tomate", feedback(version, "tomate", "0.9"));
+    typed.remove("produceSlug");
+    typed.put("name", "Tomate");
+    typed.put("entryMethod", "MANUAL");
 
     Json listed = post(items, fromList, user);
-    Json unnamed = post(items, withoutProduce, user);
+    Json manual = post(items, typed, user);
 
     assertThat(listed.status()).isEqualTo(HttpStatus.BAD_REQUEST);
     assertThat(listed.code()).isEqualTo("INVALID_CART_ITEM");
-    assertThat(unnamed.code()).isEqualTo("INVALID_CART_ITEM");
+    assertThat(manual.code()).isEqualTo("INVALID_CART_ITEM");
     assertThat(recorded(version)).isEmpty();
   }
 

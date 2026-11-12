@@ -122,10 +122,10 @@ public class CartItemService {
 
   /** Builds a new line; shared with substitutions. A produce item supplies the default name. */
   NewLine resolveLine(ShoppingCommands.AddCartItem command) {
-    if (command.captureFeedback() != null
-        && (command.entryMethod() != EntryMethod.PRODUCE_CAMERA || command.produceSlug() == null)) {
+    // Without a produceSlug the shopper rejected the suggestion: the event keeps no chosen item.
+    if (command.captureFeedback() != null && command.entryMethod() != EntryMethod.PRODUCE_CAMERA) {
       throw new InvalidCartItemException(
-          "captureFeedback is only accepted with entryMethod PRODUCE_CAMERA and a produceSlug.");
+          "captureFeedback is only accepted with entryMethod PRODUCE_CAMERA.");
     }
     if (command.produceSlug() == null) {
       return new NewLine(resolve(command, command.name()), null);

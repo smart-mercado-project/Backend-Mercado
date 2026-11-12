@@ -274,8 +274,9 @@ written in the same transaction as the line, or the replacement line of a substi
 
 - No user, session, cart line, or photo is stored. Only the day is kept, so a row cannot be joined
   back to a cart line by its time.
-- Application rule: `captureFeedback` requires `entryMethod = PRODUCE_CAMERA` and a `produceSlug`;
-  otherwise the line is rejected with 400 `INVALID_CART_ITEM`.
+- Application rule: `captureFeedback` requires `entryMethod = PRODUCE_CAMERA`; otherwise the line
+  is rejected with 400 `INVALID_CART_ITEM`. A line without a `produceSlug` (the shopper renamed the
+  item) records the event with `chosen_produce_item_id` null: a rejected suggestion.
 
 ## cart_item_substitutions — substitution history
 

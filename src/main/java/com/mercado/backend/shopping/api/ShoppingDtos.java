@@ -172,8 +172,8 @@ public final class ShoppingDtos {
       @Schema(
               description =
                   "What the on-device produce model answered for the photo, sent with "
-                      + "`entryMethod` PRODUCE_CAMERA and `produceSlug`. Stored without the user "
-                      + "or the line to measure the model.")
+                      + "`entryMethod` PRODUCE_CAMERA. Without `produceSlug` it records a rejected "
+                      + "suggestion. Stored without the user or the line to measure the model.")
           @Valid
           CaptureFeedbackRequest captureFeedback) {}
 
