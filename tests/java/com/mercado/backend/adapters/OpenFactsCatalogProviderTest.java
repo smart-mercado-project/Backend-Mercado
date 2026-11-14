@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 class OpenFactsCatalogProviderTest {
   private static final String COFFEE = "7896089012019";
   private static final String UNKNOWN = "7891234567895";
+  private static final long TIMEOUT_MS = 500;
 
   private HttpServer server;
   private final Map<String, Behavior> behaviors = new ConcurrentHashMap<>();
@@ -35,12 +37,20 @@ class OpenFactsCatalogProviderTest {
     FOUND,
     NOT_FOUND,
     UNAVAILABLE,
-    SLOW
+    SLOW,
+    /** Answers "found" after a short wait that fits the timeout. */
+    FOUND_AFTER_A_WHILE,
+    /** Answers "not found" after a short wait that fits the timeout. */
+    NOT_FOUND_AFTER_A_WHILE
   }
+
+  private static final long A_WHILE_MS = 300;
 
   @BeforeEach
   void startServer() throws IOException {
     server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    // One thread per exchange, so a slow database does not hold the others' answers.
+    server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
     for (String database : List.of("food", "products")) {
       server.createContext("/" + database, exchange -> answer(database, exchange));
     }
@@ -53,17 +63,57 @@ class OpenFactsCatalogProviderTest {
   }
 
   @Test
-  void firstDatabaseMatchStopsTheChain() {
+  void aMatchInTheFirstDatabaseDoesNotWaitForTheOthers() {
     behaviors.put("food", Behavior.FOUND);
+    behaviors.put("products", Behavior.SLOW);
 
-    LookupOutcome outcome = provider().findByGtin(Gtin.parse(COFFEE));
+    OpenFactsCatalogProvider provider = provider();
+    long started = System.nanoTime();
+    LookupOutcome outcome = provider.findByGtin(Gtin.parse(COFFEE));
 
+    assertThat(elapsedMs(started)).isLessThan(A_WHILE_MS);
     assertThat(outcome.product()).isPresent();
     assertThat(outcome.product().get().sourceCode()).isEqualTo("food");
     assertThat(outcome.sourcesWithoutMatch()).isEmpty();
+    assertThat(outcome.sourcesFailed()).isEmpty();
     assertThat(userAgents).containsEntry("food", "Mercado/test (tests@example.test)");
-    assertThat(userAgents).doesNotContainKey("products");
     assertThat(queries.get("food")).contains("fields=code,product_name");
+  }
+
+  @Test
+  void databasesAreAskedAtOnce() {
+    behaviors.put("food", Behavior.NOT_FOUND_AFTER_A_WHILE);
+    behaviors.put("products", Behavior.FOUND_AFTER_A_WHILE);
+
+    OpenFactsCatalogProvider provider = provider();
+    long started = System.nanoTime();
+    LookupOutcome outcome = provider.findByGtin(Gtin.parse(COFFEE));
+
+    // In turn it would take two waits; at once, about one.
+    assertThat(elapsedMs(started)).isLessThan(2 * A_WHILE_MS);
+    assertThat(outcome.product().orElseThrow().sourceCode()).isEqualTo("products");
+    assertThat(outcome.sourcesWithoutMatch()).containsExactly("food");
+  }
+
+  @Test
+  void aLaterMatchWaitsForAnEarlierDatabaseToAnswer() {
+    behaviors.put("food", Behavior.FOUND_AFTER_A_WHILE);
+    behaviors.put("products", Behavior.FOUND);
+
+    LookupOutcome outcome = provider().findByGtin(Gtin.parse(COFFEE));
+
+    assertThat(outcome.product().orElseThrow().sourceCode()).isEqualTo("food");
+  }
+
+  @Test
+  void aMatchThatArrivedInTimeWinsOverADatabaseThatDidNotAnswer() {
+    behaviors.put("food", Behavior.SLOW);
+    behaviors.put("products", Behavior.FOUND);
+
+    LookupOutcome outcome = provider().findByGtin(Gtin.parse(COFFEE));
+
+    assertThat(outcome.product().orElseThrow().sourceCode()).isEqualTo("products");
+    assertThat(outcome.sourcesFailed()).containsExactly("food");
   }
 
   @Test
@@ -78,12 +128,15 @@ class OpenFactsCatalogProviderTest {
   }
 
   @Test
-  void unavailableAndSlowDatabasesAreReportedAsFailures() {
+  void unavailableAndSlowDatabasesAreReportedAsFailuresWithinTheTimeout() {
     behaviors.put("food", Behavior.UNAVAILABLE);
     behaviors.put("products", Behavior.SLOW);
 
-    LookupOutcome outcome = provider().findByGtin(Gtin.parse(COFFEE));
+    OpenFactsCatalogProvider provider = provider();
+    long started = System.nanoTime();
+    LookupOutcome outcome = provider.findByGtin(Gtin.parse(COFFEE));
 
+    assertThat(elapsedMs(started)).isLessThan(TIMEOUT_MS + 250);
     assertThat(outcome.product()).isEmpty();
     assertThat(outcome.sourcesFailed()).containsExactly("food", "products");
   }
@@ -107,12 +160,16 @@ class OpenFactsCatalogProviderTest {
         .containsExactly("food ODbL 1.0", "products ODbL 1.0");
   }
 
+  private static long elapsedMs(long started) {
+    return (System.nanoTime() - started) / 1_000_000;
+  }
+
   private OpenFactsCatalogProvider provider() {
     String base = "http://127.0.0.1:" + server.getAddress().getPort();
     OpenFactsProperties properties =
         new OpenFactsProperties(
             "Mercado/test (tests@example.test)",
-            Duration.ofMillis(500),
+            Duration.ofMillis(TIMEOUT_MS),
             List.of(
                 new OpenFactsProperties.Database("food", "Food", base + "/food", null, null),
                 new OpenFactsProperties.Database(
@@ -129,13 +186,25 @@ class OpenFactsCatalogProviderTest {
       case NOT_FOUND -> send(exchange, 404, fixture("not-found"));
       case UNAVAILABLE -> send(exchange, 503, "Service Unavailable");
       case SLOW -> {
-        try {
-          Thread.sleep(1500);
-        } catch (InterruptedException interrupted) {
-          Thread.currentThread().interrupt();
-        }
+        pause(1500);
         send(exchange, 200, fixture("coffee-pilao-500g"));
       }
+      case FOUND_AFTER_A_WHILE -> {
+        pause(A_WHILE_MS);
+        send(exchange, 200, fixture("coffee-pilao-500g"));
+      }
+      case NOT_FOUND_AFTER_A_WHILE -> {
+        pause(A_WHILE_MS);
+        send(exchange, 404, fixture("not-found"));
+      }
+    }
+  }
+
+  private static void pause(long ms) {
+    try {
+      Thread.sleep(ms);
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
     }
   }
 

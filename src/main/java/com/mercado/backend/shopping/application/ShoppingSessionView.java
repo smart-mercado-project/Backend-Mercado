@@ -1,5 +1,6 @@
 package com.mercado.backend.shopping.application;
 
+import com.mercado.backend.capture.application.ProduceItemView;
 import com.mercado.backend.catalog.application.SkuView;
 import com.mercado.backend.shopping.model.CartPriceSource;
 import com.mercado.backend.shopping.model.EntryMethod;
@@ -41,6 +42,7 @@ public record ShoppingSessionView(
       BigDecimal lineTotal,
       CartPricing.ComparablePrice comparablePrice,
       SkuView.ExternalSourceView source,
+      ProduceItemView produce,
       boolean contributedByShoppers,
       Instant addedAt,
       Instant updatedAt) {}

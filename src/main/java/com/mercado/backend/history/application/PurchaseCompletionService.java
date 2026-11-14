@@ -1,5 +1,7 @@
 package com.mercado.backend.history.application;
 
+import com.mercado.backend.capture.application.ProduceCatalogService;
+import com.mercado.backend.capture.application.ProduceItemView;
 import com.mercado.backend.catalog.application.CatalogQueryService;
 import com.mercado.backend.catalog.application.SkuView;
 import com.mercado.backend.history.model.Purchase;
@@ -46,6 +48,7 @@ public class PurchaseCompletionService {
   private final PurchaseRepository purchases;
   private final PurchaseLineRepository lines;
   private final PriceObservationRepository priceObservations;
+  private final ProduceCatalogService produceCatalog;
   private final PurchaseViews views;
   private final Clock clock;
 
@@ -88,11 +91,19 @@ public class PurchaseCompletionService {
 
     Map<UUID, SkuView> skus =
         catalog.describe(active.stream().map(CartItem::getSkuId).filter(Objects::nonNull).toList());
+    Map<UUID, ProduceItemView> produce =
+        produceCatalog.describe(
+            active.stream().map(CartItem::getProduceItemId).filter(Objects::nonNull).toList());
     List<PurchaseLine> recorded = new ArrayList<>();
     for (int i = 0; i < active.size(); i++) {
       CartItem item = active.get(i);
+      // A catalog line takes its product's category; a produce line, its produce item's.
       SkuView.CategoryView category =
-          item.getSkuId() == null ? null : skus.get(item.getSkuId()).category();
+          item.getSkuId() != null
+              ? skus.get(item.getSkuId()).category()
+              : item.getProduceItemId() != null
+                  ? produce.get(item.getProduceItemId()).category()
+                  : null;
       recorded.add(
           PurchaseLine.fromCartItem(
               purchase.getId(),

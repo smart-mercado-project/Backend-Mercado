@@ -45,6 +45,7 @@ public class ExternalProductIngestionService {
   private final ExternalCatalogSourceRepository sources;
   private final ExternalCatalogLookupRepository lookups;
   private final MeasurementUnitCatalog units;
+  private final GtinSkuCache gtinSkus;
   private final Clock clock;
 
   /** Records every source's answer; returns the SKU created or refreshed from a found product. */
@@ -140,6 +141,7 @@ public class ExternalProductIngestionService {
         product.sourceModifiedAt(),
         skuId,
         now);
+    gtinSkus.forget(gtin);
     return skuId;
   }
 

@@ -27,6 +27,9 @@ class LabelReadingRulesFlowTest extends IntegrationTestSupport {
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(response.getHeaders().getFirst("Server-Timing"))
+        .contains("rules;dur=", "total;dur=")
+        .doesNotContain("model;");
     assertThat(reading.string("interpreter")).isEqualTo("RULES");
     assertThat(reading.string("interpreterVersion")).isEqualTo("rules-1");
     assertThat(reading.string("confidence")).isEqualTo("HIGH");
@@ -61,6 +64,40 @@ class LabelReadingRulesFlowTest extends IntegrationTestSupport {
   }
 
   @Test
+  void autoTellsAShelfLabelFromAProduceSignAndNamesTheProduce() {
+    TestUser user = registerUser();
+    Map<String, Object> shelf = biscuitLabel();
+    shelf.put("kind", "AUTO");
+
+    Json label = post(READINGS, shelf, user);
+    Json sign =
+        post(
+            READINGS,
+            Map.of("kind", "AUTO", "lines", List.of(line("TOMATE ITALIANO R$ 7,49 KG", 0, 30))),
+            user);
+
+    assertThat(label.string("kind")).isEqualTo("SHELF_LABEL");
+    assertThat(label.body()).doesNotContainKey("produceMatch");
+    assertThat(sign.string("kind")).isEqualTo("PRODUCE_SIGN");
+    assertThat(sign.at("produceMatch"))
+        .isEqualTo(
+            Map.of("slug", "tomate-italiano", "name", "Tomate italiano", "species", "tomate"));
+  }
+
+  @Test
+  void aSignWithoutAUnitUsesTheUnitTheProduceIsSoldBy() {
+    Json sign =
+        post(
+            READINGS,
+            Map.of("kind", "PRODUCE_SIGN", "lines", List.of(line("ALFACE CRESPA R$ 3,49", 0, 30))),
+            registerUser());
+
+    assertThat(sign.string("produceMatch.slug")).isEqualTo("alface-crespa");
+    assertThat(sign.at("unitPrice")).isEqualTo(Map.of("amount", "3.49", "unit", "UNIT"));
+    assertThat(sign.string("confidence")).isEqualTo("MEDIUM");
+  }
+
+  @Test
   void nothingReadableIsAnAnswerNotAnError() {
     Json reading =
         post(
@@ -74,14 +111,15 @@ class LabelReadingRulesFlowTest extends IntegrationTestSupport {
   }
 
   @Test
-  void anUnknownScannedProductIsNotFound() {
+  void anUnknownScannedProductIsReadWithoutTheCheck() {
     Map<String, Object> body = biscuitLabel();
     body.put("context", Map.of("skuId", UUID.randomUUID().toString()));
 
     Json reading = post(READINGS, body, registerUser());
 
-    assertThat(reading.status()).isEqualTo(HttpStatus.NOT_FOUND);
-    assertThat(reading.code()).isEqualTo("SKU_NOT_FOUND");
+    assertThat(reading.status()).isEqualTo(HttpStatus.OK);
+    assertThat(reading.string("prices.0.amount")).isEqualTo("4.79");
+    assertThat(reading.body()).doesNotContainKeys("productMatch", "catalogProduct");
   }
 
   @Test
@@ -124,6 +162,9 @@ class LabelReadingRulesFlowTest extends IntegrationTestSupport {
                     user)
                 .code())
         .isEqualTo("VALIDATION_FAILED");
+    Map<String, Object> letters = biscuitLabel();
+    letters.put("printedBarcode", "78962130A4576");
+    assertThat(post(READINGS, letters, user).code()).isEqualTo("VALIDATION_FAILED");
     assertThat(post(READINGS, gif, user).code()).isEqualTo("VALIDATION_FAILED");
     assertThat(post(READINGS, tooLarge, user).code()).isEqualTo("VALIDATION_FAILED");
     assertThat(post(READINGS, notBase64, user).code()).isEqualTo("INVALID_LABEL_IMAGE");

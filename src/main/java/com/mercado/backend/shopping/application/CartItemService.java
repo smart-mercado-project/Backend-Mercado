@@ -1,5 +1,9 @@
 package com.mercado.backend.shopping.application;
 
+import com.mercado.backend.capture.application.CaptureEventService;
+import com.mercado.backend.capture.application.ProduceCatalogService;
+import com.mercado.backend.capture.application.ProduceItemView;
+import com.mercado.backend.capture.application.UnknownProduceItemException;
 import com.mercado.backend.catalog.application.CatalogQueryService;
 import com.mercado.backend.catalog.application.InvalidGtinException;
 import com.mercado.backend.catalog.application.SkuNotFoundException;
@@ -11,6 +15,7 @@ import com.mercado.backend.measurement.application.Unit;
 import com.mercado.backend.shopping.model.CartItem;
 import com.mercado.backend.shopping.model.CartItemDetails;
 import com.mercado.backend.shopping.model.CartItemStatus;
+import com.mercado.backend.shopping.model.EntryMethod;
 import com.mercado.backend.shopping.model.ShoppingSession;
 import com.mercado.backend.shopping.repository.CartItemRepository;
 import java.math.BigDecimal;
@@ -32,6 +37,8 @@ public class CartItemService {
   private final CatalogQueryService catalog;
   private final MeasurementUnitCatalog units;
   private final ChecklistService checklist;
+  private final ProduceCatalogService produceCatalog;
+  private final CaptureEventService captureEvents;
   private final Clock clock;
 
   @Transactional
@@ -40,14 +47,17 @@ public class CartItemService {
     ShoppingSession session = sessions.lockActive(userId, sessionId);
     if (command.sessionListItemId() != null)
       checklist.requireLinkable(sessionId, command.sessionListItemId());
+    NewLine line = resolveLine(command);
     items.save(
         CartItem.create(
             session.getId(),
             command.sessionListItemId(),
-            resolve(command),
+            line.details(),
+            line.produceItemId(),
             command.entryMethodOrDefault(),
             command.priceSourceOrDefault(),
             Instant.now(clock)));
+    recordCapture(command, line);
     return views.assemble(session);
   }
 
@@ -56,7 +66,20 @@ public class CartItemService {
       UUID userId, UUID sessionId, UUID itemId, ShoppingCommands.UpdateCartItem command) {
     ShoppingSession session = sessions.lockActive(userId, sessionId);
     CartItem item = activeItem(session, itemId);
-    item.update(merge(item.details(), command), command.priceSource(), Instant.now(clock));
+    ProduceItemView produce = null;
+    if (command.produceSlug() != null) {
+      if (item.getSkuId() != null) {
+        throw new InvalidCartItemException("A catalog line cannot be named after a produce item.");
+      }
+      produce = produce(command.produceSlug());
+    }
+    ShoppingCommands.UpdateCartItem effective =
+        produce != null && command.name() == null ? withName(command, produce.name()) : command;
+    Instant now = Instant.now(clock);
+    item.update(merge(item.details(), effective), command.priceSource(), now);
+    if (produce != null) {
+      item.nameProduce(produce.id(), now);
+    }
     return views.assemble(session);
   }
 
@@ -94,8 +117,55 @@ public class CartItemService {
         sessionId, CartItemStatus.ACTIVE);
   }
 
-  /** Builds the details of a new line; shared with substitutions. */
-  CartItemDetails resolve(ShoppingCommands.AddCartItem command) {
+  /** A new line's details and the produce item it names, if any. */
+  record NewLine(CartItemDetails details, UUID produceItemId) {}
+
+  /** Builds a new line; shared with substitutions. A produce item supplies the default name. */
+  NewLine resolveLine(ShoppingCommands.AddCartItem command) {
+    // Without a produceSlug the shopper rejected the suggestion: the event keeps no chosen item.
+    if (command.captureFeedback() != null && command.entryMethod() != EntryMethod.PRODUCE_CAMERA) {
+      throw new InvalidCartItemException(
+          "captureFeedback is only accepted with entryMethod PRODUCE_CAMERA.");
+    }
+    if (command.produceSlug() == null) {
+      return new NewLine(resolve(command, command.name()), null);
+    }
+    if (command.skuId() != null || command.barcode() != null) {
+      throw new InvalidCartItemException(
+          "Send either a catalog product or a produce item, not both.");
+    }
+    ProduceItemView produce = produce(command.produceSlug());
+    String name = isBlank(command.name()) ? produce.name() : command.name();
+    return new NewLine(resolve(command, name), produce.id());
+  }
+
+  /** Records what the produce model answered for a saved line; shared with substitutions. */
+  void recordCapture(ShoppingCommands.AddCartItem command, NewLine line) {
+    if (command.captureFeedback() != null) {
+      captureEvents.record(command.captureFeedback(), line.produceItemId());
+    }
+  }
+
+  private ProduceItemView produce(String slug) {
+    return produceCatalog.findActive(slug).orElseThrow(UnknownProduceItemException::new);
+  }
+
+  private static ShoppingCommands.UpdateCartItem withName(
+      ShoppingCommands.UpdateCartItem command, String name) {
+    return new ShoppingCommands.UpdateCartItem(
+        name,
+        command.brand(),
+        command.variant(),
+        command.packageContent(),
+        command.quantity(),
+        command.unit(),
+        command.priceAmount(),
+        command.priceUnit(),
+        command.priceSource(),
+        command.produceSlug());
+  }
+
+  private CartItemDetails resolve(ShoppingCommands.AddCartItem command, String name) {
     if (command.skuId() != null && command.barcode() != null) {
       throw new InvalidCartItemException("Send either skuId or barcode, not both.");
     }
@@ -107,7 +177,7 @@ public class CartItemService {
       sku = catalog.findActiveSkuByGtin(gtin).orElse(null);
     }
 
-    if (sku == null && isBlank(command.name())) {
+    if (sku == null && isBlank(name)) {
       throw new InvalidCartItemException("A manual item needs a name.");
     }
     if (sku != null) {
@@ -125,7 +195,7 @@ public class CartItemService {
     requireSameDimension(quantityUnit, priceUnit);
     return new CartItemDetails(
         sku == null ? null : sku.id(),
-        sku == null ? command.name().strip() : sku.name(),
+        sku == null ? name.strip() : sku.name(),
         sku == null ? blankToNull(command.brand()) : sku.brand(),
         sku == null ? blankToNull(command.variant()) : sku.variant(),
         content.quantity(),

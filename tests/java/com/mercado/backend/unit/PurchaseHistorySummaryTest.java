@@ -577,6 +577,7 @@ class PurchaseHistorySummaryTest {
                 session.getId(),
                 null,
                 details,
+                null,
                 EntryMethod.MANUAL,
                 CartPriceSource.MANUAL,
                 completedAt);

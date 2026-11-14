@@ -193,6 +193,7 @@ quantity and price basis along with display snapshots, whether the line has a ca
 | sku_id | UUID<br>optional<br>FK → skus.id / delete RESTRICT; price_observations.sku_id / delete RESTRICT | Optional catalog presentation. |
 | session_list_item_id | UUID<br>optional<br>FK → session_list_items.id / delete RESTRICT | Optional checklist entry this cart line addresses; it must belong to the same session. |
 | price_observation_id | UUID<br>optional<br>FK → price_observations.id / delete RESTRICT | Optional observation that provides context for the line's price; its SKU must match the cart line. Completion can create a separate dated observation. |
+| produce_item_id | UUID<br>optional<br>FK → produce_items.id / delete RESTRICT<br>CHECK | Produce item a line without a SKU names, such as "Tomate italiano"; never set together with sku_id. |
 | name_snapshot | VARCHAR(200)<br>required | Required name used in this session. |
 | brand_snapshot | VARCHAR(120)<br>optional | Optional brand used in this session. |
 | variant_snapshot | VARCHAR(160)<br>optional | Optional variant used in this session. |
@@ -204,7 +205,7 @@ quantity and price basis along with display snapshots, whether the line has a ca
 | price_basis_quantity | NUMERIC(18, 6)<br>required | Positive quantity to which price_amount applies. |
 | price_basis_unit_id | UUID<br>required<br>FK → measurement_units.id / delete RESTRICT | Unit for the price basis. |
 | status | VARCHAR(16)<br>required<br>default 'ACTIVE' | ACTIVE, REPLACED, or REMOVED. Only ACTIVE contributes to the current cart total. |
-| entry_method | VARCHAR(16)<br>required<br>default 'MANUAL'<br>CHECK | How the line's identity was filled in: MANUAL, BARCODE, CATALOG_SEARCH, HISTORY, SHELF_LABEL, or PRODUCE_SIGN. Set when the line is added and never changed. |
+| entry_method | VARCHAR(16)<br>required<br>default 'MANUAL'<br>CHECK | How the line's identity was filled in: MANUAL, BARCODE, CATALOG_SEARCH, HISTORY, SHELF_LABEL, PRODUCE_SIGN, PRODUCE_LIST, or PRODUCE_CAMERA. Set when the line is added and never changed. |
 | price_source | VARCHAR(16)<br>required<br>default 'MANUAL'<br>CHECK | How the price was filled in: MANUAL, SHELF_LABEL, or PRODUCE_SIGN. |
 | added_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the line was added. |
 | updated_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the line was last changed. |
@@ -236,6 +237,54 @@ quantity and price basis along with display snapshots, whether the line has a ca
 ShoppingListItem is the reusable plan; CartItem is a selected item in one active trip. A CartItem
 may link to a SessionListItem when it fulfills that trip's checklist, but it is never a replacement
 for the reusable ShoppingListItem.
+
+## produce_items — produce reference list
+
+ProduceItem names a loose fruit or vegetable so a manual cart line gets a real name and category
+without becoming a catalog SKU. A species row has `slug = species`; its varieties share the species
+("banana", "banana-prata", "banana-nanica"). The list is seeded by migration and read by the app
+through `GET /api/capture/produce`; produce signs are matched against names and synonyms.
+
+**One row represents:** one species or variety of produce.
+
+| Field | Stored form | Meaning |
+| --- | --- | --- |
+| id | UUID<br>required<br>PK | UUID identifying the item. |
+| slug | VARCHAR(60)<br>required<br>unique, CHECK | Stable key sent by clients as `produceSlug`. |
+| name | VARCHAR(120)<br>required | Display name used as the cart line name. |
+| species | VARCHAR(60)<br>required<br>CHECK | Species shared by its varieties; the label recognition models use. |
+| category_id | UUID<br>required<br>FK → categories.id / delete RESTRICT | Produce category copied into purchase history. |
+| default_unit_id | UUID<br>required<br>FK → measurement_units.id / delete RESTRICT | Unit the item is usually sold by (KG or UNIT); used when a sign prints no unit. |
+| aliases | TEXT[]<br>required<br>default '{}' | Regional synonyms, lowercase and accent-free (macaxeira, aipim). |
+| sort_order | INTEGER<br>required | Display order: a species before its varieties. |
+| active | BOOLEAN<br>required | Inactive items are not listed and cannot name new lines. |
+
+- A line names either a SKU or a produce item (`ck_cart_items_sku_or_produce`).
+- Completion copies the produce item's category into the purchase line snapshot.
+
+## capture_events — produce model answers
+
+CaptureEvent records what the on-device produce model suggested for a photo and the produce item the
+shopper confirmed, to measure the model in real use (how often its top answer is accepted). The app
+sends it as `captureFeedback` with a cart line whose `entryMethod` is `PRODUCE_CAMERA`; it is
+written in the same transaction as the line, or the replacement line of a substitution.
+
+**One row represents:** one cart line added from a photo of produce.
+
+| Field | Stored form | Meaning |
+| --- | --- | --- |
+| id | UUID<br>required<br>PK | UUID identifying the event. |
+| model_version | VARCHAR(40)<br>required<br>CHECK | Version of the model that ran on the device, such as `produce-v1`. |
+| suggested_label | VARCHAR(60)<br>required<br>CHECK | The model's top label: a species, or `other` ("not found"). |
+| confidence | NUMERIC(5,4)<br>required<br>CHECK 0 to 1 | The model's probability for that label. |
+| chosen_produce_item_id | UUID<br>optional<br>FK → produce_items.id / delete SET NULL | Produce item the shopper confirmed; its species against `suggested_label` tells whether the top answer was accepted. |
+| recorded_on | DATE<br>required | UTC day of the line. |
+
+- No user, session, cart line, or photo is stored. Only the day is kept, so a row cannot be joined
+  back to a cart line by its time.
+- Application rule: `captureFeedback` requires `entryMethod = PRODUCE_CAMERA`; otherwise the line
+  is rejected with 400 `INVALID_CART_ITEM`. A line without a `produceSlug` (the shopper renamed the
+  item) records the event with `chosen_produce_item_id` null: a rejected suggestion.
 
 ## cart_item_substitutions — substitution history
 

@@ -17,10 +17,10 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public final class LabelPrompt {
   /** Bumped whenever the instruction or the schema changes. */
-  public static final String VERSION = "llm-label-1";
+  public static final String VERSION = "llm-label-2";
 
-  static final String INSTRUCTION = "capture/llm/label-v1.md";
-  static final String SCHEMA = "capture/llm/label-v1.schema.json";
+  static final String INSTRUCTION = "capture/llm/label-v2.md";
+  static final String SCHEMA = "capture/llm/label-v2.schema.json";
 
   private final String instruction;
   private final JsonNode schema;
@@ -38,11 +38,11 @@ public final class LabelPrompt {
     return schema;
   }
 
-  /** The user turn: the kind and every OCR line in reading order. */
+  /** The user turn: the kind ({@code AUTO} when null) and every OCR line in reading order. */
   public String userText(LabelKind kind, List<TextLine> lines) {
     StringBuilder text =
         new StringBuilder("kind: ")
-            .append(kind.name())
+            .append(kind == null ? "AUTO" : kind.name())
             .append("\nOCR lines (index | relative height | text):\n");
     for (TextLine line : lines) {
       text.append(line.index())

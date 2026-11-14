@@ -46,15 +46,18 @@ public class SubstitutionService {
           "A replacement keeps the source cart line's checklist link.");
     }
     Instant now = Instant.now(clock);
+    CartItemService.NewLine line = cartItems.resolveLine(replacement);
     CartItem replacementItem =
         items.save(
             CartItem.create(
                 session.getId(),
                 source.getSessionListItemId(),
-                cartItems.resolve(replacement),
+                line.details(),
+                line.produceItemId(),
                 replacement.entryMethodOrDefault(),
                 replacement.priceSourceOrDefault(),
                 now));
+    cartItems.recordCapture(replacement, line);
     source.replace(now);
     substitutions.save(
         CartItemSubstitution.apply(

@@ -12,12 +12,13 @@ import java.util.Optional;
  */
 public interface LabelInterpreter {
   /**
-   * Identifies the interpreter in responses, e.g. {@code llm-label-1@gemini/gemini-3.5-flash-lite}.
+   * Identifies the interpreter in responses, e.g. {@code llm-label-2@gemini/gemini-3.5-flash-lite}.
    */
   String version();
 
   /**
-   * Reads one label.
+   * Reads one label. A null {@code kind} asks the interpreter to also tell whether it is a shelf
+   * label or a produce sign ({@link InterpretedLabel#kind()}).
    *
    * @throws InterpreterUnavailableException on timeout, quota, transport, HTTP, block or format
    *     failures; the caller falls back to the rules

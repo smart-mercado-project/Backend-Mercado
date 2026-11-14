@@ -12,6 +12,7 @@ import com.mercado.backend.catalog.repository.ProductIdentifierRepository;
 import com.mercado.backend.catalog.repository.ProductRepository;
 import com.mercado.backend.catalog.repository.SkuRepository;
 import com.mercado.backend.measurement.application.MeasurementUnitCatalog;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -35,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class CatalogQueryService {
   public static final int MAX_SEARCH_RESULTS = 50;
+  private static final Duration REFERENCE_EXPIRY = Duration.ofMinutes(10);
 
   private final SkuRepository skus;
   private final ProductRepository products;
@@ -43,11 +45,26 @@ public class CatalogQueryService {
   private final ExternalCatalogSourceRepository sources;
   private final CatalogSearchRepository search;
   private final MeasurementUnitCatalog units;
+  private final GtinSkuCache gtinSkus;
+  private volatile Reference reference;
 
   public Optional<SkuView> findActiveSku(UUID skuId) {
     return skus.findByIdAndActiveTrue(skuId)
         .filter(sku -> !sku.isUnverifiedProvisional())
         .map(sku -> describeSkus(List.of(sku)).get(sku.getId()));
+  }
+
+  /** Describes categories by id, each with its full path such as "Produce > Fruits". */
+  public Map<UUID, SkuView.CategoryView> describeCategories(Collection<UUID> categoryIds) {
+    Map<UUID, Category> categoriesById = categoriesWithAncestors(new HashSet<>(categoryIds));
+    Map<UUID, SkuView.CategoryView> views = new HashMap<>();
+    for (UUID id : categoryIds) {
+      SkuView.CategoryView view = categoryView(id, categoriesById);
+      if (view != null) {
+        views.put(id, view);
+      }
+    }
+    return views;
   }
 
   /** Distinct brands of products a shopper can select, for reading brands on shelf labels. */
@@ -56,9 +73,12 @@ public class CatalogQueryService {
   }
 
   public Optional<SkuView> findActiveSkuByGtin(Gtin gtin) {
-    return identifiers
-        .findByNormalizedValue(gtin.normalized())
-        .flatMap(identifier -> findActiveSku(identifier.getSkuId()));
+    return gtinSkus.get(
+        gtin,
+        () ->
+            identifiers
+                .findByNormalizedValue(gtin.normalized())
+                .flatMap(identifier -> findActiveSku(identifier.getSkuId())));
   }
 
   /** Describes active, selectable SKUs by id. */
@@ -101,14 +121,13 @@ public class CatalogQueryService {
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet()));
     Map<String, ExternalCatalogSource> sourcesByCode =
-        sources
-            .findAllById(
+        reference(
                 found.stream()
                     .map(Sku::getExternalSourceCode)
                     .filter(Objects::nonNull)
-                    .collect(Collectors.toSet()))
-            .stream()
-            .collect(Collectors.toMap(ExternalCatalogSource::getCode, Function.identity()));
+                    .collect(Collectors.toSet()),
+                Set.of())
+            .sources();
 
     Map<UUID, SkuView> views = new LinkedHashMap<>();
     for (Sku sku : found) {
@@ -163,20 +182,40 @@ public class CatalogQueryService {
         category.getId(), category.getSlug(), category.getName(), String.join(" > ", names));
   }
 
-  /** Loads categories and their ancestors; the taxonomy is shallow, so this loops a few times. */
+  /** Categories with their ancestors, from the in-memory taxonomy. */
   private Map<UUID, Category> categoriesWithAncestors(Set<UUID> ids) {
-    Map<UUID, Category> loaded = new HashMap<>();
-    Set<UUID> pending = new HashSet<>(ids);
-    while (!pending.isEmpty()) {
-      for (Category category : categories.findAllById(pending)) {
-        loaded.put(category.getId(), category);
-      }
-      pending =
-          loaded.values().stream()
-              .map(Category::getParentId)
-              .filter(parent -> parent != null && !loaded.containsKey(parent))
-              .collect(Collectors.toSet());
+    return reference(Set.of(), ids).categories();
+  }
+
+  /**
+   * The whole category taxonomy and the external catalog sources, which change only through
+   * migrations and the source registration at startup. Kept in memory and reloaded after {@link
+   * #REFERENCE_EXPIRY}, or at once when a code or id the caller needs is missing.
+   */
+  private record Reference(
+      Map<UUID, Category> categories, Map<String, ExternalCatalogSource> sources, long loadedAt) {
+    boolean holds(Set<String> sourceCodes, Set<UUID> categoryIds) {
+      return categories.keySet().containsAll(categoryIds)
+          && sources.keySet().containsAll(sourceCodes);
     }
-    return loaded;
+  }
+
+  private Reference reference(Set<String> sourceCodes, Set<UUID> categoryIds) {
+    Reference current = reference;
+    if (current == null
+        || System.nanoTime() - current.loadedAt() > REFERENCE_EXPIRY.toNanos()
+        || !current.holds(sourceCodes, categoryIds)) {
+      current =
+          new Reference(
+              categories.findAll().stream()
+                  .collect(Collectors.toUnmodifiableMap(Category::getId, Function.identity())),
+              sources.findAll().stream()
+                  .collect(
+                      Collectors.toUnmodifiableMap(
+                          ExternalCatalogSource::getCode, Function.identity())),
+              System.nanoTime());
+      reference = current;
+    }
+    return current;
   }
 }

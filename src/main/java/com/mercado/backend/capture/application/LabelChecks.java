@@ -97,7 +97,9 @@ public final class LabelChecks {
         shelf ? label.gtin() : null,
         consistency,
         productMatch,
-        List.copyOf(warnings));
+        List.copyOf(warnings),
+        null,
+        null);
   }
 
   /** An offer price read in the text wins; otherwise the first regular price, unless ambiguous. */

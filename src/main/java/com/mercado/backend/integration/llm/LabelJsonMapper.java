@@ -1,5 +1,6 @@
 package com.mercado.backend.integration.llm;
 
+import com.mercado.backend.capture.application.LabelKind;
 import com.mercado.backend.capture.application.PriceType;
 import com.mercado.backend.capture.application.PriceUnit;
 import com.mercado.backend.capture.application.port.InterpretedLabel;
@@ -66,7 +67,8 @@ public final class LabelJsonMapper {
         quantity(root.path("packageQuantity")),
         string(root.path("packageUnit")),
         digits(root.path("barcode")),
-        bool(root.path("multibuy")));
+        bool(root.path("multibuy")),
+        enumValue(LabelKind.class, root.path("kind"), "label kind"));
   }
 
   private static BigDecimal amount(JsonNode node) {
