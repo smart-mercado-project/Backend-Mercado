@@ -256,8 +256,8 @@ label through a provider-neutral layer (`integration/llm`); the provider is chos
 `CAPTURE_LLM_PROVIDER` (`gemini`, with `GEMINI_API_KEY` and `CAPTURE_GEMINI_MODEL`, default
 `gemini-3.5-flash-lite`). The model's reading is checked against the OCR text: a price the text does
 not show is never preselected (`PRICE_NOT_IN_TEXT`), a value printed as a unit or loyalty price
-keeps that role, and confidence is computed by the server. Timeouts (`CAPTURE_LLM_TIMEOUT`,
-2.5 s), provider errors, a circuit breaker, and the limits `CAPTURE_LLM_USER_HOURLY` (20),
+keeps that role, and confidence is computed by the server. Timeouts (`CAPTURE_LLM_TIMEOUT`, 4 s),
+provider errors, a circuit breaker, and the limits `CAPTURE_LLM_USER_HOURLY` (20),
 `CAPTURE_LLM_USER_DAILY` (60) and `CAPTURE_LLM_GLOBAL_DAILY` (400) all fall back to the rules
 (`interpreter: RULES`) instead of failing.
 

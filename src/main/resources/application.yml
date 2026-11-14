@@ -107,8 +107,7 @@ app:
     llm:
       # Structured-generation provider used by the llm interpreter.
       provider: ${CAPTURE_LLM_PROVIDER:gemini}
-      # The shopper waits at the shelf: past this, the rules answer.
-      timeout: ${CAPTURE_LLM_TIMEOUT:2500ms}
+      timeout: ${CAPTURE_LLM_TIMEOUT:4s}
       max-output-tokens: 512
       gemini:
         api-key: ${GEMINI_API_KEY:}
