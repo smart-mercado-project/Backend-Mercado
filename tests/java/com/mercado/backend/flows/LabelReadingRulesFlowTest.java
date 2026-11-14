@@ -27,6 +27,9 @@ class LabelReadingRulesFlowTest extends IntegrationTestSupport {
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(response.getHeaders().getCacheControl()).isEqualTo("no-store");
+    assertThat(response.getHeaders().getFirst("Server-Timing"))
+        .contains("rules;dur=", "total;dur=")
+        .doesNotContain("model;");
     assertThat(reading.string("interpreter")).isEqualTo("RULES");
     assertThat(reading.string("interpreterVersion")).isEqualTo("rules-1");
     assertThat(reading.string("confidence")).isEqualTo("HIGH");

@@ -70,9 +70,8 @@ public class CaptureController {
               + "would, in the same request, and comes back as `catalogProduct`. When the "
               + "language model is unavailable or over its limits, deterministic rules answer "
               + "instead (`interpreter: RULES`); the provider never causes an error response. "
-              + "The model is not asked when the catalog or the produce list already names the "
-              + "product and the rules found a clear price. The `Server-Timing` header gives the "
-              + "time of each stage (`rules`, `model`, `lookup`, `total`).")
+              + "The `Server-Timing` header gives the time of each stage (`rules`, `model`, "
+              + "`lookup`, `total`).")
   @ApiResponses({
     @ApiResponse(
         responseCode = "200",

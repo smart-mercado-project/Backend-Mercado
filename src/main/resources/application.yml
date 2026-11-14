@@ -101,9 +101,6 @@ app:
     # How long a reading waits for the catalog product its code names; a slower lookup finishes in
     # the background.
     catalog-lookup-timeout: ${CAPTURE_CATALOG_LOOKUP_TIMEOUT:2s}
-    # Skip the model when the catalog or the produce list names the product and the rules found a
-    # clear price.
-    skip-model-when-product-known: ${CAPTURE_SKIP_MODEL_WHEN_PRODUCT_KNOWN:true}
     llm:
       # Structured-generation provider used by the llm interpreter.
       provider: ${CAPTURE_LLM_PROVIDER:gemini}

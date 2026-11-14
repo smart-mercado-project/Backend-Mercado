@@ -261,13 +261,8 @@ provider errors, a circuit breaker, and the limits `CAPTURE_LLM_USER_HOURLY` (20
 `CAPTURE_LLM_USER_DAILY` (60) and `CAPTURE_LLM_GLOBAL_DAILY` (400) all fall back to the rules
 (`interpreter: RULES`) instead of failing.
 
-The model is not asked when it would only add its wait: when the catalog or the produce list
-already names the product (a scanned product, a printed code or a GTIN in the text the local
-catalog knows, or a sign the produce list matches) and the rules found a clear price (`confidence`
-`HIGH` or `MEDIUM`). Only the local catalog is asked for this, so it never waits for Open Facts.
-`CAPTURE_SKIP_MODEL_WHEN_PRODUCT_KNOWN=false` turns this off. Every reading answers with a
-`Server-Timing` header (`rules`, `model`, `lookup`, `total`, in milliseconds), and the log line
-carries the same times.
+Every reading answers with a `Server-Timing` header (`rules`, `model`, `lookup`, `total`, in
+milliseconds), and the log line carries the same times.
 
 ### Produce
 
