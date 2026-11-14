@@ -1,8 +1,10 @@
 package com.mercado.backend.capture.api;
 
+import com.mercado.backend.capture.application.LabelReading;
 import com.mercado.backend.capture.application.LabelReadingService;
 import com.mercado.backend.capture.application.ProduceCatalogService;
 import com.mercado.backend.capture.application.ProduceModelService;
+import com.mercado.backend.capture.application.ReadingTimings;
 import com.mercado.backend.common.api.ApiProblemDetail;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -39,6 +41,8 @@ import org.springframework.web.bind.annotation.RestController;
             + "produce items, and describes the produce recognition model the app runs on the "
             + "device, so the shopper types less when adding cart lines.")
 public class CaptureController {
+  static final String SERVER_TIMING = "Server-Timing";
+
   static final String READING_EXAMPLE =
       """
       {"kind":"SHELF_LABEL","interpreter":"LLM",\
@@ -65,7 +69,9 @@ public class CaptureController {
               + "product (`printedBarcode`, or the GTIN in the text) is looked up as a scan "
               + "would, in the same request, and comes back as `catalogProduct`. When the "
               + "language model is unavailable or over its limits, deterministic rules answer "
-              + "instead (`interpreter: RULES`); the provider never causes an error response.")
+              + "instead (`interpreter: RULES`); the provider never causes an error response. "
+              + "The `Server-Timing` header gives the time of each stage (`rules`, `model`, "
+              + "`lookup`, `total`).")
   @ApiResponses({
     @ApiResponse(
         responseCode = "200",
@@ -88,11 +94,14 @@ public class CaptureController {
   public ResponseEntity<CaptureDtos.LabelReadingResponse> read(
       @AuthenticationPrincipal Jwt jwt,
       @Valid @RequestBody CaptureDtos.LabelReadingRequest request) {
+    ReadingTimings timings = new ReadingTimings();
+    LabelReading reading =
+        readings.read(UUID.fromString(jwt.getSubject()), mapper.toCommand(request), timings);
+    // How long each stage took, for the app to tell its own time from the server's.
     return ResponseEntity.ok()
         .header(HttpHeaders.CACHE_CONTROL, "no-store")
-        .body(
-            mapper.toResponse(
-                readings.read(UUID.fromString(jwt.getSubject()), mapper.toCommand(request))));
+        .header(SERVER_TIMING, mapper.serverTiming(timings))
+        .body(mapper.toResponse(reading));
   }
 
   @GetMapping("/produce")

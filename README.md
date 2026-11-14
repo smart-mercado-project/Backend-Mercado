@@ -261,6 +261,9 @@ provider errors, a circuit breaker, and the limits `CAPTURE_LLM_USER_HOURLY` (20
 `CAPTURE_LLM_USER_DAILY` (60) and `CAPTURE_LLM_GLOBAL_DAILY` (400) all fall back to the rules
 (`interpreter: RULES`) instead of failing.
 
+Every reading answers with a `Server-Timing` header (`rules`, `model`, `lookup`, `total`, in
+milliseconds), and the log line carries the same times.
+
 ### Produce
 
 Loose fruits and vegetables are named from a reference list, not from the catalog:

@@ -15,6 +15,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.TestPropertySource;
 
 /**
@@ -59,8 +62,14 @@ class LabelReadingFlowTest extends IntegrationTestSupport {
         "image",
         Map.of("mediaType", "image/jpeg", "data", Base64.getEncoder().encodeToString(crop)));
 
-    Json reading = post(READINGS, body, registerUser());
+    ResponseEntity<Map> response =
+        request(HttpMethod.POST, READINGS, body, registerUser(), Map.class);
+    @SuppressWarnings("unchecked")
+    Json reading =
+        new Json(HttpStatus.valueOf(response.getStatusCode().value()), response.getBody());
 
+    assertThat(response.getHeaders().getFirst("Server-Timing"))
+        .contains("rules;dur=", "model;dur=", "total;dur=");
     assertThat(reading.string("interpreter")).isEqualTo("LLM");
     assertThat(reading.string("interpreterVersion")).isEqualTo("llm-label-2@fake/test-model");
     assertThat(reading.at("prices"))

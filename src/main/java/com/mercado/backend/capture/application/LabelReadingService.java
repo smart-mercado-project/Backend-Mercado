@@ -63,6 +63,15 @@ public class LabelReadingService {
   }
 
   public LabelReading read(UUID userId, ReadLabel command) {
+    return read(userId, command, new ReadingTimings());
+  }
+
+  /**
+   * Reads a label and records how long each stage took: {@code rules}, {@code model} (only when the
+   * model was asked), {@code lookup} (time spent waiting for the catalog product) and {@code
+   * total}.
+   */
+  public LabelReading read(UUID userId, ReadLabel command, ReadingTimings timings) {
     long started = System.nanoTime();
     // A scanned product retired while the shopper held it only means nothing to check against.
     SkuView sku =
@@ -75,6 +84,7 @@ public class LabelReadingService {
             ? command.kind()
             : LabelKindClassifier.classify(lines, brandSnapshot, produceMatcher);
     RuleReading rules = rules(kind, lines, brandSnapshot);
+    timings.record("rules", started);
     LabelProductLookup.Pending lookup = startLookup(command, rules);
     // Without a scanned product, the product the printed code names is what the label is checked
     // against. Asked for only once the label is interpreted, so the lookup runs while the model
@@ -85,7 +95,7 @@ public class LabelReadingService {
                 || lookup == null
                 || lookup.source() != CodeSource.PRINTED_CODE
             ? () -> sku
-            : () -> products.await(lookup).map(CatalogProduct::sku).orElse(null);
+            : () -> awaitProduct(lookup, timings).map(CatalogProduct::sku).orElse(null);
 
     LabelReading reading =
         model == null
@@ -95,8 +105,9 @@ public class LabelReadingService {
                 checkedAgainst,
                 Interpreter.RULES,
                 RuleBasedLabelInterpreter.VERSION)
-            : withModel(userId, command, lines, rules, checkedAgainst, brandSnapshot);
-    reading = withCatalogProduct(reading, command, lookup);
+            : withModel(userId, command, lines, rules, checkedAgainst, brandSnapshot, timings);
+    reading = withCatalogProduct(reading, command, lookup, timings);
+    timings.record("total", started);
 
     meters
         .counter(
@@ -110,7 +121,7 @@ public class LabelReadingService {
         .increment();
     log.info(
         "Label read: kind={} requested={} interpreter={} confidence={} lines={} image={}"
-            + " product={} durationMs={}",
+            + " product={} rulesMs={} modelMs={} lookupWaitMs={} durationMs={}",
         reading.kind(),
         command.kind() == null ? "AUTO" : command.kind(),
         reading.interpreter(),
@@ -118,8 +129,21 @@ public class LabelReadingService {
         lines.size(),
         command.image() != null,
         reading.catalogProduct() == null ? "NONE" : reading.catalogProduct().source(),
-        (System.nanoTime() - started) / 1_000_000);
+        timings.wholeMillis("rules"),
+        timings.wholeMillis("model"),
+        timings.wholeMillis("lookup"),
+        timings.wholeMillis("total"));
     return reading;
+  }
+
+  private Optional<CatalogProduct> awaitProduct(
+      LabelProductLookup.Pending pending, ReadingTimings timings) {
+    long waitStarted = System.nanoTime();
+    try {
+      return products.await(pending);
+    } finally {
+      timings.record("lookup", waitStarted);
+    }
   }
 
   /**
@@ -146,7 +170,10 @@ public class LabelReadingService {
    * rules; a lookup for another code is left to finish in the background.
    */
   private LabelReading withCatalogProduct(
-      LabelReading reading, ReadLabel command, LabelProductLookup.Pending lookup) {
+      LabelReading reading,
+      ReadLabel command,
+      LabelProductLookup.Pending lookup,
+      ReadingTimings timings) {
     LabelProductLookup.Pending pending = lookup;
     boolean fromText = pending == null || pending.source() == CodeSource.LABEL_TEXT;
     if (fromText && command.skuId() == null) {
@@ -159,7 +186,7 @@ public class LabelReadingService {
     }
     return pending == null
         ? reading
-        : products.await(pending).map(reading::withCatalogProduct).orElse(reading);
+        : awaitProduct(pending, timings).map(reading::withCatalogProduct).orElse(reading);
   }
 
   /** What the rules read for one kind, with the candidates the model is checked against. */
@@ -179,15 +206,21 @@ public class LabelReadingService {
       List<TextLine> lines,
       RuleReading rules,
       Supplier<SkuView> sku,
-      Brands brandSnapshot) {
+      Brands brandSnapshot,
+      ReadingTimings timings) {
     Optional<CaptureUsageLimiter.Denial> denial = limiter.tryAcquire(userId);
     if (denial.isPresent()) {
       return fallback(rules, sku, denial.get().name());
     }
     Timer.Sample sample = Timer.start(meters);
+    long asked = System.nanoTime();
     try {
-      InterpretedLabel interpreted =
-          model.interpret(command.kind(), lines, Optional.ofNullable(command.image()));
+      InterpretedLabel interpreted;
+      try {
+        interpreted = model.interpret(command.kind(), lines, Optional.ofNullable(command.image()));
+      } finally {
+        timings.record("model", asked);
+      }
       // Asked to decide, the model also sees the image, so its kind wins over the rules' guess.
       RuleReading checked =
           command.kind() == null && interpreted.kind() != null && interpreted.kind() != rules.kind()
