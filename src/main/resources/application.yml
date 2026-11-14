@@ -1,6 +1,11 @@
 spring:
   application:
     name: mercado-backend
+  threads:
+    virtual:
+      # Requests wait on the database, Open Facts and the language model; virtual threads keep a
+      # slow call from holding one of a few platform threads.
+      enabled: true
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/backend_dev}
     username: ${DB_USER:backend}
