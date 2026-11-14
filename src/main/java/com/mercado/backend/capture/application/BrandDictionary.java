@@ -7,43 +7,55 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Brands label reading recognizes: a curated list plus the brands of selectable catalog products,
- * reloaded at most once an hour because the catalog grows with every external lookup.
+ * Brands label reading recognizes: a curated list plus the brands of selectable catalog products.
+ * The catalog grows with every external lookup, so the list is reloaded every hour, in the
+ * background: it is loaded when the application is ready, and a reading never waits for it.
  */
+@Slf4j
 @Component
 public class BrandDictionary {
   static final String RESOURCE = "capture/brands.txt";
-  private static final Duration REFRESH = Duration.ofHours(1);
 
   private final CatalogQueryService catalog;
-  private final Clock clock;
   private final List<String> curated;
   private volatile Brands brands;
-  private volatile Instant loadedAt;
 
-  public BrandDictionary(CatalogQueryService catalog, Clock clock) {
+  public BrandDictionary(CatalogQueryService catalog) {
     this.catalog = catalog;
-    this.clock = clock;
     this.curated = loadCurated();
   }
 
   public Brands current() {
-    Instant now = Instant.now(clock);
-    if (brands == null || loadedAt.plus(REFRESH).isBefore(now)) {
-      List<String> names = new ArrayList<>(curated);
-      names.addAll(catalog.activeBrands());
-      brands = Brands.of(names);
-      loadedAt = now;
+    Brands loaded = brands;
+    return loaded != null ? loaded : reload();
+  }
+
+  @EventListener(ApplicationReadyEvent.class)
+  @Scheduled(fixedDelayString = "PT1H", initialDelayString = "PT1H")
+  void refresh() {
+    try {
+      reload();
+    } catch (RuntimeException failure) {
+      // The brands in use stay; the next refresh, or the first reading, tries again.
+      log.warn("Brand list reload failed: {}", failure.toString());
     }
-    return brands;
+  }
+
+  private Brands reload() {
+    List<String> names = new ArrayList<>(curated);
+    names.addAll(catalog.activeBrands());
+    Brands loaded = Brands.of(names);
+    brands = loaded;
+    return loaded;
   }
 
   static List<String> loadCurated() {

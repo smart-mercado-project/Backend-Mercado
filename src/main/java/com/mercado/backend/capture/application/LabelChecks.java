@@ -98,6 +98,7 @@ public final class LabelChecks {
         consistency,
         productMatch,
         List.copyOf(warnings),
+        null,
         null);
   }
 

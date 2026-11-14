@@ -18,7 +18,9 @@ import java.io.InputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +37,7 @@ class GeminiStructuredClientTest {
   private final AtomicReference<String> path = new AtomicReference<>();
   private final AtomicReference<String> key = new AtomicReference<>();
   private final AtomicReference<JsonNode> body = new AtomicReference<>();
+  private final List<String> warmUps = new CopyOnWriteArrayList<>();
 
   private record Answer(int status, String fixture, Map<String, String> headers, long delayMs) {
     static Answer of(int status, String fixture) {
@@ -86,6 +89,20 @@ class GeminiStructuredClientTest {
     assertThat(result.usage().inputTokens()).isEqualTo(958);
     assertThat(result.usage().outputTokens()).isEqualTo(71);
     assertThat(result.usage().thinkingTokens()).isEqualTo(12);
+  }
+
+  @Test
+  void keepsTheConnectionWarmOnlyAfterAReading() {
+    answer.set(Answer.of(200, "success.json"));
+    GeminiStructuredClient client = client(Duration.ofSeconds(2));
+
+    client.keepConnectionWarm();
+    assertThat(warmUps).isEmpty();
+
+    client.generate(request(null));
+    client.keepConnectionWarm();
+
+    assertThat(warmUps).containsExactly("/v1beta/models/gemini-3.5-flash-lite");
   }
 
   @Test
@@ -177,6 +194,14 @@ class GeminiStructuredClientTest {
   }
 
   private void serve(HttpExchange exchange) throws IOException {
+    if ("GET".equals(exchange.getRequestMethod())) {
+      warmUps.add(exchange.getRequestURI().getPath());
+      byte[] model = "{\"name\":\"models/gemini-3.5-flash-lite\"}".getBytes(StandardCharsets.UTF_8);
+      exchange.sendResponseHeaders(200, model.length);
+      exchange.getResponseBody().write(model);
+      exchange.close();
+      return;
+    }
     path.set(exchange.getRequestURI().getPath());
     key.set(exchange.getRequestHeaders().getFirst("x-goog-api-key"));
     body.set(

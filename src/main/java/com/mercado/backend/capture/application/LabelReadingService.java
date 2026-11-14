@@ -1,11 +1,12 @@
 package com.mercado.backend.capture.application;
 
+import com.mercado.backend.capture.application.LabelReading.CatalogProduct;
+import com.mercado.backend.capture.application.LabelReading.CodeSource;
 import com.mercado.backend.capture.application.LabelReading.Interpreter;
 import com.mercado.backend.capture.application.port.InterpretedLabel;
 import com.mercado.backend.capture.application.port.InterpreterUnavailableException;
 import com.mercado.backend.capture.application.port.LabelInterpreter;
 import com.mercado.backend.catalog.application.CatalogQueryService;
-import com.mercado.backend.catalog.application.SkuNotFoundException;
 import com.mercado.backend.catalog.application.SkuView;
 import com.mercado.backend.measurement.application.MeasurementUnitCatalog;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -13,6 +14,7 @@ import io.micrometer.core.instrument.Timer;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
@@ -20,9 +22,11 @@ import org.springframework.stereotype.Service;
 /**
  * Interprets the text of a photographed label. The rules always run; a configured language model
  * reads the label too when the limits allow, and its reading is validated against the text. Any
- * model failure falls back to the rules, so the provider never causes an error response. Nothing is
- * stored, and logs never contain what was read. The method is deliberately not transactional, so no
- * database connection is held while the model works.
+ * model failure falls back to the rules, so the provider never causes an error response. The
+ * reading stores nothing, and logs never contain what was read; the code that names the product is
+ * looked up as a barcode scan would, which may bring an external product into the catalog. The
+ * method is deliberately not transactional, so no database connection is held while the model
+ * works.
  */
 @Slf4j
 @Service
@@ -35,6 +39,7 @@ public class LabelReadingService {
   private final ModelReadingValidator validator = new ModelReadingValidator();
   private final LabelInterpreter model;
   private final CaptureUsageLimiter limiter;
+  private final LabelProductLookup products;
   private final MeterRegistry meters;
 
   public LabelReadingService(
@@ -44,8 +49,10 @@ public class LabelReadingService {
       MeasurementUnitCatalog units,
       ObjectProvider<LabelInterpreter> model,
       CaptureUsageLimiter limiter,
+      LabelProductLookup products,
       MeterRegistry meters) {
     this.catalog = catalog;
+    this.products = products;
     this.brands = brands;
     this.produce = produce;
     this.abbreviations = AbbreviationDictionary.load();
@@ -57,10 +64,9 @@ public class LabelReadingService {
 
   public LabelReading read(UUID userId, ReadLabel command) {
     long started = System.nanoTime();
+    // A scanned product retired while the shopper held it only means nothing to check against.
     SkuView sku =
-        command.skuId() == null
-            ? null
-            : catalog.findActiveSku(command.skuId()).orElseThrow(SkuNotFoundException::new);
+        command.skuId() == null ? null : catalog.findActiveSku(command.skuId()).orElse(null);
     List<TextLine> lines = LabelText.normalize(command.lines());
     Brands brandSnapshot = brands.current();
     ProduceMatcher produceMatcher = produce.current();
@@ -69,12 +75,28 @@ public class LabelReadingService {
             ? command.kind()
             : LabelKindClassifier.classify(lines, brandSnapshot, produceMatcher);
     RuleReading rules = rules(kind, lines, brandSnapshot);
+    LabelProductLookup.Pending lookup = startLookup(command, rules);
+    // Without a scanned product, the product the printed code names is what the label is checked
+    // against. Asked for only once the label is interpreted, so the lookup runs while the model
+    // works.
+    Supplier<SkuView> checkedAgainst =
+        sku != null
+                || command.skuId() != null
+                || lookup == null
+                || lookup.source() != CodeSource.PRINTED_CODE
+            ? () -> sku
+            : () -> products.await(lookup).map(CatalogProduct::sku).orElse(null);
 
     LabelReading reading =
         model == null
             ? assemble(
-                kind, rules.label(), sku, Interpreter.RULES, RuleBasedLabelInterpreter.VERSION)
-            : withModel(userId, command, lines, rules, sku, brandSnapshot);
+                kind,
+                rules.label(),
+                checkedAgainst,
+                Interpreter.RULES,
+                RuleBasedLabelInterpreter.VERSION)
+            : withModel(userId, command, lines, rules, checkedAgainst, brandSnapshot);
+    reading = withCatalogProduct(reading, command, lookup);
 
     meters
         .counter(
@@ -88,15 +110,56 @@ public class LabelReadingService {
         .increment();
     log.info(
         "Label read: kind={} requested={} interpreter={} confidence={} lines={} image={}"
-            + " durationMs={}",
+            + " product={} durationMs={}",
         reading.kind(),
         command.kind() == null ? "AUTO" : command.kind(),
         reading.interpreter(),
         reading.confidence(),
         lines.size(),
         command.image() != null,
+        reading.catalogProduct() == null ? "NONE" : reading.catalogProduct().source(),
         (System.nanoTime() - started) / 1_000_000);
     return reading;
+  }
+
+  /**
+   * Starts looking up the code that names the label's product before the label is interpreted, so
+   * the lookup runs while the model works: the code read in the photo, or, without a scanned
+   * product, the GTIN the rules found in the text.
+   */
+  private LabelProductLookup.Pending startLookup(ReadLabel command, RuleReading rules) {
+    LabelProductLookup.Pending printed =
+        products.start(command.printedBarcode(), CodeSource.PRINTED_CODE);
+    if (printed != null || command.skuId() != null) {
+      return printed;
+    }
+    return rules
+        .candidates()
+        .gtin()
+        .map(gtin -> products.start(gtin.value(), CodeSource.LABEL_TEXT))
+        .orElse(null);
+  }
+
+  /**
+   * Adds the catalog product the label's code names. Without a printed code or a scanned product,
+   * the code is the GTIN in the final reading, which the model may have read differently from the
+   * rules; a lookup for another code is left to finish in the background.
+   */
+  private LabelReading withCatalogProduct(
+      LabelReading reading, ReadLabel command, LabelProductLookup.Pending lookup) {
+    LabelProductLookup.Pending pending = lookup;
+    boolean fromText = pending == null || pending.source() == CodeSource.LABEL_TEXT;
+    if (fromText && command.skuId() == null) {
+      String gtin = reading.gtin();
+      if (gtin == null) {
+        pending = null;
+      } else if (pending == null || !pending.isFor(gtin)) {
+        pending = products.start(gtin, CodeSource.LABEL_TEXT);
+      }
+    }
+    return pending == null
+        ? reading
+        : products.await(pending).map(reading::withCatalogProduct).orElse(reading);
   }
 
   /** What the rules read for one kind, with the candidates the model is checked against. */
@@ -115,7 +178,7 @@ public class LabelReadingService {
       ReadLabel command,
       List<TextLine> lines,
       RuleReading rules,
-      SkuView sku,
+      Supplier<SkuView> sku,
       Brands brandSnapshot) {
     Optional<CaptureUsageLimiter.Denial> denial = limiter.tryAcquire(userId);
     if (denial.isPresent()) {
@@ -154,11 +217,11 @@ public class LabelReadingService {
   private LabelReading assemble(
       LabelKind kind,
       ResolvedLabel label,
-      SkuView sku,
+      Supplier<SkuView> checkedAgainst,
       Interpreter interpreter,
       String interpreterVersion) {
     if (kind != LabelKind.PRODUCE_SIGN) {
-      return checks.assemble(kind, label, sku, interpreter, interpreterVersion);
+      return checks.assemble(kind, label, checkedAgainst.get(), interpreter, interpreterVersion);
     }
     Optional<ProduceItemView> match = produce.current().match(label.name());
     ResolvedLabel adjusted = label;
@@ -179,11 +242,11 @@ public class LabelReadingService {
               true);
     }
     return checks
-        .assemble(kind, adjusted, sku, interpreter, interpreterVersion)
+        .assemble(kind, adjusted, checkedAgainst.get(), interpreter, interpreterVersion)
         .withProduceMatch(match.orElse(null));
   }
 
-  private LabelReading fallback(RuleReading rules, SkuView sku, String reason) {
+  private LabelReading fallback(RuleReading rules, Supplier<SkuView> sku, String reason) {
     meters.counter("capture.fallbacks", "reason", reason).increment();
     return assemble(
         rules.kind(), rules.label(), sku, Interpreter.RULES, RuleBasedLabelInterpreter.VERSION);

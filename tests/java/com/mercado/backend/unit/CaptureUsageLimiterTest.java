@@ -80,7 +80,9 @@ class CaptureUsageLimiterTest {
   private CaptureUsageLimiter limiter(int hourly, int daily, int global) {
     return new CaptureUsageLimiter(
         new CaptureProperties(
-            "llm", new CaptureProperties.Limits(hourly, daily, global, 3, Duration.ofSeconds(60))),
+            "llm",
+            new CaptureProperties.Limits(hourly, daily, global, 3, Duration.ofSeconds(60)),
+            Duration.ofSeconds(2)),
         clock);
   }
 

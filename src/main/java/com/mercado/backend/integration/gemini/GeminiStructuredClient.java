@@ -16,10 +16,12 @@ import java.util.Base64;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -33,6 +35,7 @@ import tools.jackson.databind.node.ObjectNode;
  * prompts are not used to improve Google products. The key travels in a header, never in the URL.
  * There is no retry: the shopper is waiting, and the rules answer at once.
  */
+@Slf4j
 @Component
 @ConditionalOnExpression(
     "'${app.capture.interpreter:rules}' == 'llm' and '${app.capture.llm.provider:gemini}' == 'gemini'")
@@ -40,10 +43,12 @@ public class GeminiStructuredClient implements StructuredGenerationClient {
   private static final Set<String> BLOCKED =
       Set.of("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "IMAGE_SAFETY");
   private static final Pattern DELAY = Pattern.compile("^(\\d+(?:\\.\\d+)?)s$");
+  private static final Duration KEEP_WARM_FOR = Duration.ofMinutes(5);
 
   private final GeminiProperties properties;
   private final RestClient http;
   private final JsonMapper json;
+  private volatile Long lastUsedAt;
 
   public GeminiStructuredClient(GeminiProperties properties, LlmProperties llm, JsonMapper json) {
     if (properties.apiKey() == null || properties.apiKey().isBlank()) {
@@ -68,8 +73,29 @@ public class GeminiStructuredClient implements StructuredGenerationClient {
     return "gemini/" + properties.model();
   }
 
+  /**
+   * Keeps the connection to Gemini open while labels are being read. The JDK client closes a
+   * connection after 30 s idle, and opening a new one costs a TCP and TLS handshake on the
+   * shopper's next reading. For a while after each reading, a model description (no generation, no
+   * tokens) is fetched often enough to keep the connection alive; afterwards nothing is sent.
+   */
+  @Scheduled(fixedDelayString = "PT25S", initialDelayString = "PT25S")
+  public void keepConnectionWarm() {
+    Long last = lastUsedAt;
+    if (last == null || System.nanoTime() - last > KEEP_WARM_FOR.toNanos()) {
+      return;
+    }
+    try {
+      http.get().uri("/v1beta/models/{model}", properties.model()).retrieve().toBodilessEntity();
+    } catch (RestClientException unreachable) {
+      // Nothing to keep warm; the next reading opens a connection as usual.
+      log.debug("Gemini warm-up failed: {}", unreachable.toString());
+    }
+  }
+
   @Override
   public StructuredResult generate(StructuredRequest request) {
+    lastUsedAt = System.nanoTime();
     String body = json.writeValueAsString(body(request));
     String answer;
     try {

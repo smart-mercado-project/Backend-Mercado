@@ -108,14 +108,15 @@ class LabelReadingRulesFlowTest extends IntegrationTestSupport {
   }
 
   @Test
-  void anUnknownScannedProductIsNotFound() {
+  void anUnknownScannedProductIsReadWithoutTheCheck() {
     Map<String, Object> body = biscuitLabel();
     body.put("context", Map.of("skuId", UUID.randomUUID().toString()));
 
     Json reading = post(READINGS, body, registerUser());
 
-    assertThat(reading.status()).isEqualTo(HttpStatus.NOT_FOUND);
-    assertThat(reading.code()).isEqualTo("SKU_NOT_FOUND");
+    assertThat(reading.status()).isEqualTo(HttpStatus.OK);
+    assertThat(reading.string("prices.0.amount")).isEqualTo("4.79");
+    assertThat(reading.body()).doesNotContainKeys("productMatch", "catalogProduct");
   }
 
   @Test
@@ -158,6 +159,9 @@ class LabelReadingRulesFlowTest extends IntegrationTestSupport {
                     user)
                 .code())
         .isEqualTo("VALIDATION_FAILED");
+    Map<String, Object> letters = biscuitLabel();
+    letters.put("printedBarcode", "78962130A4576");
+    assertThat(post(READINGS, letters, user).code()).isEqualTo("VALIDATION_FAILED");
     assertThat(post(READINGS, gif, user).code()).isEqualTo("VALIDATION_FAILED");
     assertThat(post(READINGS, tooLarge, user).code()).isEqualTo("VALIDATION_FAILED");
     assertThat(post(READINGS, notBase64, user).code()).isEqualTo("INVALID_LABEL_IMAGE");
