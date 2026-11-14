@@ -1,32 +1,45 @@
 package com.mercado.backend.capture.application;
 
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** The produce list as a sign matcher, reloaded at most every ten minutes. */
+/**
+ * The produce list as a sign matcher. It is loaded when the application is ready and reloaded every
+ * ten minutes in the background, so a reading never waits for it.
+ */
+@Slf4j
 @Component
 public class ProduceDictionary {
-  private static final Duration REFRESH = Duration.ofMinutes(10);
-
   private final ProduceCatalogService produce;
-  private final Clock clock;
   private final AbbreviationDictionary abbreviations = AbbreviationDictionary.load();
   private volatile ProduceMatcher matcher;
-  private volatile Instant loadedAt;
 
-  public ProduceDictionary(ProduceCatalogService produce, Clock clock) {
+  public ProduceDictionary(ProduceCatalogService produce) {
     this.produce = produce;
-    this.clock = clock;
   }
 
   public ProduceMatcher current() {
-    Instant now = Instant.now(clock);
-    if (matcher == null || loadedAt.plus(REFRESH).isBefore(now)) {
-      matcher = new ProduceMatcher(produce.list(), abbreviations);
-      loadedAt = now;
+    ProduceMatcher loaded = matcher;
+    return loaded != null ? loaded : reload();
+  }
+
+  @EventListener(ApplicationReadyEvent.class)
+  @Scheduled(fixedDelayString = "PT10M", initialDelayString = "PT10M")
+  void refresh() {
+    try {
+      reload();
+    } catch (RuntimeException failure) {
+      // The list in use stays; the next refresh, or the first reading, tries again.
+      log.warn("Produce list reload failed: {}", failure.toString());
     }
-    return matcher;
+  }
+
+  private ProduceMatcher reload() {
+    ProduceMatcher loaded = new ProduceMatcher(produce.list(), abbreviations);
+    matcher = loaded;
+    return loaded;
   }
 }
