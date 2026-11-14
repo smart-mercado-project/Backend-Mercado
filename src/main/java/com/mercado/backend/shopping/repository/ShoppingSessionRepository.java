@@ -3,12 +3,10 @@ package com.mercado.backend.shopping.repository;
 import com.mercado.backend.shopping.model.ShoppingSession;
 import com.mercado.backend.shopping.model.ShoppingSessionStatus;
 import jakarta.persistence.LockModeType;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -35,7 +33,7 @@ public interface ShoppingSessionRepository extends JpaRepository<ShoppingSession
   List<ShoppingSession> findIdle(ShoppingSessionStatus status, Instant idleBefore, Pageable page);
 
   /** Reserves the reminder: only one caller gets 1 back, even with several instances running. */
-  @Transactional 
+  @Transactional
   @Modifying
   @Query(
       """

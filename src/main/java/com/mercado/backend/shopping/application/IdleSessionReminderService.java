@@ -33,13 +33,15 @@ public class IdleSessionReminderService {
     Instant idleBefore = now.minus(Duration.ofHours(properties.hours()));
     int sent = 0;
     for (ShoppingSession session :
-        sessions.findIdle(ShoppingSessionStatus.ACTIVE, idleBefore, PageRequest.of(0, BATCH_SIZE))) {
+        sessions.findIdle(
+            ShoppingSessionStatus.ACTIVE, idleBefore, PageRequest.of(0, BATCH_SIZE))) {
       UUID userId = session.getUserId();
       if (!notifications.hasDevices(userId)) {
         continue; // do not use up the reminder before there is a device to receive it
       }
       int claimed =
-          sessions.claimIdleReminder(session.getId(), ShoppingSessionStatus.ACTIVE, now, idleBefore);
+          sessions.claimIdleReminder(
+              session.getId(), ShoppingSessionStatus.ACTIVE, now, idleBefore);
       if (claimed == 0) {
         continue; // another run or instance took it, or the user just came back
       }

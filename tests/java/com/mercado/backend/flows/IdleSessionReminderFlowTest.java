@@ -20,10 +20,7 @@ class IdleSessionReminderFlowTest extends IntegrationTestSupport {
   }
 
   private void addItem(TestUser user, String sessionId) {
-    post(
-        "/api/shopping-sessions/" + sessionId,
-        item("Tomate", "1", "KG", "5.00"),
-        user);
+    post("/api/shopping-sessions/" + sessionId, item("Tomate", "1", "KG", "5.00"), user);
   }
 
   @Test
@@ -68,12 +65,18 @@ class IdleSessionReminderFlowTest extends IntegrationTestSupport {
     String completedToken = registerDevice(completedUser);
     String completedSession = startSession(completedUser, null);
     addItem(completedUser, completedSession);
-    post("/api/shopping-sessions/" + completedSession + "/complete", null, completedUser); //TODO: adjust to the real route
+    post(
+        "/api/shopping-sessions/" + completedSession + "/complete",
+        null,
+        completedUser); // TODO: adjust to the real route
 
     TestUser cancelledUser = registerUser();
     String cancelledToken = registerDevice(cancelledUser);
     String cancelledSession = startSession(cancelledUser, null);
-    post("/api/shopping-sessions/" + cancelledSession + "/cancel", null, cancelledUser); // adjust to the real route
+    post(
+        "/api/shopping-sessions/" + cancelledSession + "/cancel",
+        null,
+        cancelledUser); // adjust to the real route
 
     clock.advance(Duration.ofHours(4));
     reminders.sendDueReminders();
