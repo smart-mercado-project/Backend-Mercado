@@ -15,7 +15,7 @@ public record LlmProperties(String provider, Duration timeout, Integer maxOutput
       provider = "gemini";
     }
     if (timeout == null || timeout.isNegative() || timeout.isZero()) {
-      timeout = Duration.ofSeconds(4);
+      timeout = Duration.ofMillis(2500);
     }
     if (maxOutputTokens == null || maxOutputTokens <= 0) {
       maxOutputTokens = 512;

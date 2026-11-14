@@ -82,7 +82,8 @@ class CaptureUsageLimiterTest {
         new CaptureProperties(
             "llm",
             new CaptureProperties.Limits(hourly, daily, global, 3, Duration.ofSeconds(60)),
-            Duration.ofSeconds(2)),
+            Duration.ofSeconds(2),
+            true),
         clock);
   }
 

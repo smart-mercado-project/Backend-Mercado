@@ -9,11 +9,14 @@ import com.mercado.backend.capture.application.ProduceModel;
 import com.mercado.backend.capture.application.ProduceModelService;
 import com.mercado.backend.capture.application.RawLine;
 import com.mercado.backend.capture.application.ReadLabel;
+import com.mercado.backend.capture.application.ReadingTimings;
 import com.mercado.backend.catalog.api.CatalogApiMapper;
 import com.mercado.backend.common.api.Decimals;
 import java.net.URI;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -83,6 +86,15 @@ public class CaptureApiMapper {
                 reading.catalogProduct().barcode(),
                 reading.catalogProduct().source().name(),
                 catalog.toResponse(reading.catalogProduct().sku())));
+  }
+
+  /** The stage times as a {@code Server-Timing} header: {@code rules;dur=1.2, total;dur=3.4}. */
+  public String serverTiming(ReadingTimings timings) {
+    return timings.millis().entrySet().stream()
+        .map(
+            stage ->
+                stage.getKey() + ";dur=" + String.format(Locale.ROOT, "%.1f", stage.getValue()))
+        .collect(Collectors.joining(", "));
   }
 
   private static LabelImage image(CaptureDtos.ImageRequest image) {
