@@ -9,14 +9,19 @@ import com.mercado.backend.capture.application.ProduceModel;
 import com.mercado.backend.capture.application.ProduceModelService;
 import com.mercado.backend.capture.application.RawLine;
 import com.mercado.backend.capture.application.ReadLabel;
+import com.mercado.backend.catalog.api.CatalogApiMapper;
 import com.mercado.backend.common.api.Decimals;
 import java.net.URI;
 import java.util.Base64;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class CaptureApiMapper {
+  private final CatalogApiMapper catalog;
+
   public ReadLabel toCommand(CaptureDtos.LabelReadingRequest request) {
     return new ReadLabel(
         "AUTO".equals(request.kind()) ? null : LabelKind.valueOf(request.kind()),
@@ -31,7 +36,8 @@ public class CaptureApiMapper {
                         line.box().height()))
             .toList(),
         request.image() == null ? null : image(request.image()),
-        request.context() == null ? null : request.context().skuId());
+        request.context() == null ? null : request.context().skuId(),
+        request.printedBarcode());
   }
 
   public CaptureDtos.LabelReadingResponse toResponse(LabelReading reading) {
@@ -70,7 +76,13 @@ public class CaptureApiMapper {
             : new CaptureDtos.ProduceMatchResponse(
                 reading.produceMatch().slug(),
                 reading.produceMatch().name(),
-                reading.produceMatch().species()));
+                reading.produceMatch().species()),
+        reading.catalogProduct() == null
+            ? null
+            : new CaptureDtos.CatalogProductResponse(
+                reading.catalogProduct().barcode(),
+                reading.catalogProduct().source().name(),
+                catalog.toResponse(reading.catalogProduct().sku())));
   }
 
   private static LabelImage image(CaptureDtos.ImageRequest image) {

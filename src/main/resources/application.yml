@@ -93,6 +93,9 @@ app:
       global-daily: ${CAPTURE_LLM_GLOBAL_DAILY:400}
       failure-threshold: 5
       open-for: 60s
+    # How long a reading waits for the catalog product its code names; a slower lookup finishes in
+    # the background.
+    catalog-lookup-timeout: ${CAPTURE_CATALOG_LOOKUP_TIMEOUT:2s}
     llm:
       # Structured-generation provider used by the llm interpreter.
       provider: ${CAPTURE_LLM_PROVIDER:gemini}

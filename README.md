@@ -240,6 +240,15 @@ returns `produceMatch`, the produce item it names. The crop is JPEG or WebP, bas
 product name, brand and contents, the printed GTIN, a `confidence`, and warnings. Nothing read is
 stored or logged, and nothing read creates a catalog product.
 
+The reading also names the catalog product, so the app needs one request per photo. Send the
+barcode the device read in the photo as `printedBarcode`: the server looks it up as a scan would
+(`GET /api/catalog/lookup`) and returns the product as `catalogProduct` with `source: PRINTED_CODE`.
+Without it and without a scanned product, the GTIN read in the text is looked up instead
+(`source: LABEL_TEXT`). The lookup starts before the model is asked and the reading waits for it at
+most `CAPTURE_CATALOG_LOOKUP_TIMEOUT` (2 s); a slower lookup finishes in the background, so the
+product is in the catalog for the next scan. A `context.skuId` that is unknown or no longer active
+is ignored rather than refused.
+
 Deterministic rules always run. With `CAPTURE_INTERPRETER=llm`, a language model also reads the
 label through a provider-neutral layer (`integration/llm`); the provider is chosen by
 `CAPTURE_LLM_PROVIDER` (`gemini`, with `GEMINI_API_KEY` and `CAPTURE_GEMINI_MODEL`, default

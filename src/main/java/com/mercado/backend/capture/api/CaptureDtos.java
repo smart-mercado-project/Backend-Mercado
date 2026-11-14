@@ -1,5 +1,6 @@
 package com.mercado.backend.capture.api;
 
+import com.mercado.backend.catalog.api.CatalogDtos;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -40,7 +41,15 @@ public final class CaptureDtos {
           List<@NotNull @Valid LineRequest> lines,
       @Schema(description = "Optional crop of the label, never the whole photo.") @Valid
           ImageRequest image,
-      @Schema(description = "Optional context of the reading.") @Valid ContextRequest context) {}
+      @Schema(description = "Optional context of the reading.") @Valid ContextRequest context,
+      @Schema(
+              description =
+                  "Optional barcode the device read in the photo of the label. The server looks "
+                      + "it up as a scan would and returns the product as `catalogProduct`. A code "
+                      + "that is not a valid GTIN is ignored.",
+              example = "7896213004576")
+          @Pattern(regexp = "\\d{8,14}")
+          String printedBarcode) {}
 
   @Schema(name = "LabelLine")
   public record LineRequest(
@@ -72,7 +81,8 @@ public final class CaptureDtos {
       @Schema(
               description =
                   "The scanned catalog product. Enables checking that the label describes it and "
-                      + "checking the unit price against the catalog contents.")
+                      + "checking the unit price against the catalog contents. A product that is "
+                      + "unknown or no longer active is ignored.")
           UUID skuId) {}
 
   @Schema(name = "LabelReading")
@@ -119,7 +129,26 @@ public final class CaptureDtos {
               description =
                   "Produce item a sign names, from GET /api/capture/produce; send its slug as "
                       + "`produceSlug`. Only on produce signs.")
-          ProduceMatchResponse produceMatch) {}
+          ProduceMatchResponse produceMatch,
+      @Schema(
+              description =
+                  "The catalog product the label's code names: the `printedBarcode` sent, or, "
+                      + "without it and without a scanned product, the GTIN read in the text. "
+                      + "Absent when the catalog does not know the code or did not answer in time.")
+          CatalogProductResponse catalogProduct) {}
+
+  @Schema(name = "LabelCatalogProduct")
+  public record CatalogProductResponse(
+      @Schema(example = "7896213004576") String barcode,
+      @Schema(
+              description =
+                  "PRINTED_CODE: the barcode read in the photo. LABEL_TEXT: the GTIN read in the "
+                      + "text.",
+              allowableValues = {"PRINTED_CODE", "LABEL_TEXT"},
+              example = "PRINTED_CODE")
+          String source,
+      @Schema(description = "The product, as GET /api/catalog/lookup returns it.")
+          CatalogDtos.SkuResponse sku) {}
 
   @Schema(name = "LabelProduceMatch")
   public record ProduceMatchResponse(

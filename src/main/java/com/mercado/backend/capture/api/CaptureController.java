@@ -60,10 +60,12 @@ public class CaptureController {
       description =
           "Interprets the OCR lines of one photographed label and, when sent, the crop of the "
               + "label. Returns candidate prices (at most one selected), the printed unit price, "
-              + "product fields and warnings for the shopper to confirm. Nothing is stored, and "
-              + "nothing read creates a catalog product. When the language model is unavailable "
-              + "or over its limits, deterministic rules answer instead (`interpreter: RULES`); "
-              + "the provider never causes an error response.")
+              + "product fields and warnings for the shopper to confirm. The reading is not "
+              + "stored, and nothing read creates a catalog product. The code that names the "
+              + "product (`printedBarcode`, or the GTIN in the text) is looked up as a scan "
+              + "would, in the same request, and comes back as `catalogProduct`. When the "
+              + "language model is unavailable or over its limits, deterministic rules answer "
+              + "instead (`interpreter: RULES`); the provider never causes an error response.")
   @ApiResponses({
     @ApiResponse(
         responseCode = "200",
@@ -81,10 +83,6 @@ public class CaptureController {
     @ApiResponse(
         responseCode = "401",
         description = "Unauthenticated request.",
-        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
-    @ApiResponse(
-        responseCode = "404",
-        description = "`SKU_NOT_FOUND`: `context.skuId` is not an active catalog product.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
   })
   public ResponseEntity<CaptureDtos.LabelReadingResponse> read(
