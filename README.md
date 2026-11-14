@@ -211,7 +211,9 @@ adapter selected by `CATALOG_PROVIDER`:
 
 - `none` (default): local catalog only.
 - `open-facts`: Open Food Facts, Open Products Facts, Open Beauty Facts, and Open Pet Food Facts,
-  queried in that order. Set `OPEN_FACTS_USER_AGENT` to `AppName/Version (project contact email)`.
+  asked at once and preferred in that order, within `OPEN_FACTS_TIMEOUT` (2 s) for all of them; a
+  database that has not answered by then counts as failed and is retried after an hour. Set
+  `OPEN_FACTS_USER_AGENT` to `AppName/Version (project contact email)`.
 
 Answers are stored as provisional catalog products, and unknown codes are cached for seven days.
 An external catalog failure returns `found: false`, so the app continues with manual entry. Open
