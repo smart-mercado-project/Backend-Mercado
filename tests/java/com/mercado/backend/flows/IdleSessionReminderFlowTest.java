@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 
 class IdleSessionReminderFlowTest extends IntegrationTestSupport {
   @Autowired IdleSessionReminderService reminders;
@@ -20,7 +21,10 @@ class IdleSessionReminderFlowTest extends IntegrationTestSupport {
   }
 
   private void addItem(TestUser user, String sessionId) {
-    post("/api/shopping-sessions/" + sessionId, item("Tomate", "1", "KG", "5.00"), user);
+    post(
+        "/api/shopping-sessions/" + sessionId + "/cart-items",
+        item("Tomate", "1", "KG", "5.00"),
+        user);
   }
 
   @Test
@@ -65,18 +69,19 @@ class IdleSessionReminderFlowTest extends IntegrationTestSupport {
     String completedToken = registerDevice(completedUser);
     String completedSession = startSession(completedUser, null);
     addItem(completedUser, completedSession);
-    post(
-        "/api/shopping-sessions/" + completedSession + "/complete",
-        null,
-        completedUser); // TODO: adjust to the real route
+    assertThat(
+            post("/api/shopping-sessions/" + completedSession + "/complete", null, completedUser)
+                .status())
+        .isEqualTo(HttpStatus.CREATED);
 
     TestUser cancelledUser = registerUser();
     String cancelledToken = registerDevice(cancelledUser);
     String cancelledSession = startSession(cancelledUser, null);
-    post(
-        "/api/shopping-sessions/" + cancelledSession + "/cancel",
-        null,
-        cancelledUser); // adjust to the real route
+    assertThat(
+            post("/api/shopping-sessions/" + cancelledSession + "/cancel", null, cancelledUser)
+                .status()
+                .is2xxSuccessful())
+        .isTrue();
 
     clock.advance(Duration.ofHours(4));
     reminders.sendDueReminders();
