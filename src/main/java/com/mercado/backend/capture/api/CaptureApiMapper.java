@@ -4,17 +4,22 @@ import com.mercado.backend.capture.application.InvalidLabelImageException;
 import com.mercado.backend.capture.application.LabelImage;
 import com.mercado.backend.capture.application.LabelKind;
 import com.mercado.backend.capture.application.LabelReading;
+import com.mercado.backend.capture.application.ProduceItemView;
+import com.mercado.backend.capture.application.ProduceModel;
+import com.mercado.backend.capture.application.ProduceModelService;
 import com.mercado.backend.capture.application.RawLine;
 import com.mercado.backend.capture.application.ReadLabel;
 import com.mercado.backend.common.api.Decimals;
+import java.net.URI;
 import java.util.Base64;
+import java.util.List;
 import org.springframework.stereotype.Component;
 
 @Component
 public class CaptureApiMapper {
   public ReadLabel toCommand(CaptureDtos.LabelReadingRequest request) {
     return new ReadLabel(
-        LabelKind.valueOf(request.kind()),
+        "AUTO".equals(request.kind()) ? null : LabelKind.valueOf(request.kind()),
         request.lines().stream()
             .map(
                 line ->
@@ -59,7 +64,13 @@ public class CaptureApiMapper {
         reading.gtin(),
         reading.priceConsistency().name(),
         reading.productMatch() == null ? null : reading.productMatch().name(),
-        reading.warnings().stream().map(Enum::name).toList());
+        reading.warnings().stream().map(Enum::name).toList(),
+        reading.produceMatch() == null
+            ? null
+            : new CaptureDtos.ProduceMatchResponse(
+                reading.produceMatch().slug(),
+                reading.produceMatch().name(),
+                reading.produceMatch().species()));
   }
 
   private static LabelImage image(CaptureDtos.ImageRequest image) {
@@ -68,5 +79,45 @@ public class CaptureApiMapper {
     } catch (IllegalArgumentException notBase64) {
       throw new InvalidLabelImageException();
     }
+  }
+
+  public CaptureDtos.ProduceModelResponse toResponse(ProduceModel model) {
+    return new CaptureDtos.ProduceModelResponse(
+        model.version(),
+        model.sha256(),
+        model.sizeBytes(),
+        "/api/capture/models/produce/" + model.version() + "/download",
+        model.labels(),
+        model.notFoundLabel(),
+        new CaptureDtos.ProduceModelInputResponse(
+            model.input().name(),
+            model.input().dtype(),
+            model.input().shape(),
+            model.input().layout(),
+            model.input().resize()),
+        new CaptureDtos.ProduceModelThresholdsResponse(
+            model.thresholds().preselect(), model.thresholds().suggest()));
+  }
+
+  public CaptureDtos.ProduceModelDownloadResponse toDownloadResponse(URI link) {
+    return new CaptureDtos.ProduceModelDownloadResponse(
+        link.toString(), ProduceModelService.DOWNLOAD_LINK_VALIDITY.toSeconds());
+  }
+
+  public CaptureDtos.ProduceListResponse toResponse(List<ProduceItemView> items) {
+    return new CaptureDtos.ProduceListResponse(items.stream().map(this::toResponse).toList());
+  }
+
+  CaptureDtos.ProduceItemResponse toResponse(ProduceItemView item) {
+    return new CaptureDtos.ProduceItemResponse(
+        item.slug(),
+        item.name(),
+        item.species(),
+        item.aliases(),
+        item.category() == null
+            ? null
+            : new CaptureDtos.ProduceCategoryResponse(
+                item.category().slug(), item.category().name(), item.category().path()),
+        item.defaultUnitCode());
   }
 }

@@ -1,5 +1,6 @@
 package com.mercado.backend.shopping.api;
 
+import com.mercado.backend.capture.application.CaptureFeedback;
 import com.mercado.backend.catalog.application.SkuView;
 import com.mercado.backend.common.api.Decimals;
 import com.mercado.backend.shopping.application.ShoppingCommands;
@@ -34,7 +35,16 @@ public class ShoppingApiMapper {
         request.priceAmount(),
         request.priceUnit(),
         request.entryMethod() == null ? null : EntryMethod.valueOf(request.entryMethod()),
-        priceSource(request.priceSource()));
+        priceSource(request.priceSource()),
+        request.produceSlug(),
+        toCommand(request.captureFeedback()));
+  }
+
+  private CaptureFeedback toCommand(ShoppingDtos.CaptureFeedbackRequest feedback) {
+    return feedback == null
+        ? null
+        : new CaptureFeedback(
+            feedback.modelVersion(), feedback.suggestedLabel(), feedback.confidence());
   }
 
   public ShoppingCommands.UpdateCartItem toCommand(ShoppingDtos.UpdateCartItemRequest request) {
@@ -47,7 +57,8 @@ public class ShoppingApiMapper {
         request.unit(),
         request.priceAmount(),
         request.priceUnit(),
-        priceSource(request.priceSource()));
+        priceSource(request.priceSource()),
+        request.produceSlug());
   }
 
   public ShoppingDtos.SessionResponse toResponse(ShoppingSessionView view) {
@@ -106,6 +117,10 @@ public class ShoppingApiMapper {
             : new ShoppingDtos.PriceResponse(
                 Decimals.money(item.comparablePrice().amount()), item.comparablePrice().unitCode()),
         toResponse(item.source()),
+        item.produce() == null
+            ? null
+            : new ShoppingDtos.ProduceResponse(
+                item.produce().slug(), item.produce().name(), item.produce().species()),
         item.skuId() == null ? null : item.contributedByShoppers(),
         item.addedAt(),
         item.updatedAt());

@@ -74,7 +74,7 @@ historical reads. Catalog lookup is optional; the domain pages explain each rela
 | Identity and access | User, pending registrations, authentication sessions, and refresh tokens | The user owns lists, shopping sessions, and purchases. Price authorship has its own privacy rule. |
 | Reference data | Dimensions, units, stores, and the seeded category taxonomy | Units give quantities meaning. Categories classify products. Stores contextualize prices and purchases. |
 | Catalog and pricing | Products, SKUs, identifiers, comparison groups and measures, price observations, external catalog sources and lookups | Product groups SKUs; identifiers resolve SKUs. Comparison measures express a presentation-specific equivalence within a shared basis; observations record dated price evidence. |
-| Planning and active shopping | Lists, planned items, sessions, checklist, cart, and substitutions | A reusable list seeds trip-specific checklist intent; cart lines record selected items and may link to checklist entries. Substitutions connect two lines in the same trip. |
+| Planning and active shopping | Lists, planned items, sessions, checklist, cart, substitutions, the produce reference list, and produce capture events | A reusable list seeds trip-specific checklist intent; cart lines record selected items and may link to checklist entries or name a produce item. Substitutions connect two lines in the same trip. Capture events record the produce model's answers apart from any user or line. |
 | Purchase history | Purchase and purchase lines | A completed session produces a purchase whose lines preserve the recorded data. |
 
 Domain reference pages: [Identity and access](domains/identity-and-access.md),

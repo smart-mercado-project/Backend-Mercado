@@ -7,5 +7,9 @@ public enum EntryMethod {
   CATALOG_SEARCH,
   HISTORY,
   SHELF_LABEL,
-  PRODUCE_SIGN
+  PRODUCE_SIGN,
+  /** Picked from the produce list. */
+  PRODUCE_LIST,
+  /** Recognized from a photo of the produce. */
+  PRODUCE_CAMERA
 }

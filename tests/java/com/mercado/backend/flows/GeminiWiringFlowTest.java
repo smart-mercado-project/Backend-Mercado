@@ -24,6 +24,6 @@ class GeminiWiringFlowTest extends IntegrationTestSupport {
   @Test
   void theLlmInterpreterUsesGemini() {
     assertThat(client).isInstanceOf(GeminiStructuredClient.class);
-    assertThat(interpreter.version()).isEqualTo("llm-label-1@gemini/gemini-3.5-flash-lite");
+    assertThat(interpreter.version()).isEqualTo("llm-label-2@gemini/gemini-3.5-flash-lite");
   }
 }

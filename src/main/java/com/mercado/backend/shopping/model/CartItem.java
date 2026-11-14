@@ -34,6 +34,9 @@ public class CartItem {
   @Column(name = "price_observation_id")
   private UUID priceObservationId;
 
+  @Column(name = "produce_item_id")
+  private UUID produceItemId;
+
   @Column(name = "name_snapshot", nullable = false, length = 200)
   private String nameSnapshot;
 
@@ -90,13 +93,18 @@ public class CartItem {
       UUID shoppingSessionId,
       UUID sessionListItemId,
       CartItemDetails details,
+      UUID produceItemId,
       EntryMethod entryMethod,
       CartPriceSource priceSource,
       Instant now) {
+    if (produceItemId != null && details.skuId() != null) {
+      throw new IllegalArgumentException("A cart line names a SKU or a produce item, not both");
+    }
     CartItem item = new CartItem();
     item.id = UUID.randomUUID();
     item.shoppingSessionId = Objects.requireNonNull(shoppingSessionId, "session is required");
     item.sessionListItemId = sessionListItemId;
+    item.produceItemId = produceItemId;
     item.entryMethod = Objects.requireNonNull(entryMethod, "entry method is required");
     item.priceSource = Objects.requireNonNull(priceSource, "price source is required");
     item.status = CartItemStatus.ACTIVE;
@@ -143,6 +151,16 @@ public class CartItem {
       priceSource = CartPriceSource.MANUAL;
     }
     apply(details, now);
+  }
+
+  /** Names a manual line after a produce item. */
+  public void nameProduce(UUID produceItemId, Instant now) {
+    requireActive();
+    if (skuId != null) {
+      throw new IllegalStateException("A catalog line cannot name a produce item");
+    }
+    this.produceItemId = Objects.requireNonNull(produceItemId, "produce item is required");
+    this.updatedAt = now;
   }
 
   public void link(UUID sessionListItemId, Instant now) {

@@ -26,11 +26,13 @@ public final class CaptureDtos {
               + "pixels, and optionally the crop of the label. Nothing is stored.")
   public record LabelReadingRequest(
       @Schema(
-              description = "What was photographed.",
-              allowableValues = {"SHELF_LABEL", "PRODUCE_SIGN"},
-              example = "SHELF_LABEL")
+              description =
+                  "What was photographed. AUTO lets the server tell a shelf label from a produce "
+                      + "sign; the answer's `kind` says which it chose.",
+              allowableValues = {"AUTO", "SHELF_LABEL", "PRODUCE_SIGN"},
+              example = "AUTO")
           @NotBlank
-          @Pattern(regexp = "SHELF_LABEL|PRODUCE_SIGN")
+          @Pattern(regexp = "AUTO|SHELF_LABEL|PRODUCE_SIGN")
           String kind,
       @Schema(description = "Lines in any order; the server sorts them by position.")
           @NotNull
@@ -83,7 +85,7 @@ public final class CaptureDtos {
           String interpreter,
       @Schema(
               description = "Version of the rules or of the prompt and model.",
-              example = "llm-label-1@gemini/gemini-3.5-flash-lite")
+              example = "llm-label-2@gemini/gemini-3.5-flash-lite")
           String interpreterVersion,
       @Schema(
               description =
@@ -112,7 +114,18 @@ public final class CaptureDtos {
               description =
                   "PRODUCT_MISMATCH, PRICE_INCONSISTENT, PRICE_NOT_IN_TEXT, MULTIBUY_NOT_APPLIED, "
                       + "MEMBER_PRICE_PRESENT.")
-          List<String> warnings) {}
+          List<String> warnings,
+      @Schema(
+              description =
+                  "Produce item a sign names, from GET /api/capture/produce; send its slug as "
+                      + "`produceSlug`. Only on produce signs.")
+          ProduceMatchResponse produceMatch) {}
+
+  @Schema(name = "LabelProduceMatch")
+  public record ProduceMatchResponse(
+      @Schema(example = "tomate-italiano") String slug,
+      @Schema(example = "Tomate italiano") String name,
+      @Schema(example = "tomate") String species) {}
 
   @Schema(name = "LabelPrice")
   public record PriceResponse(
@@ -141,4 +154,90 @@ public final class CaptureDtos {
   @Schema(name = "LabelContent")
   public record ContentResponse(
       @Schema(example = "200") String quantity, @Schema(example = "G") String unit) {}
+
+  @Schema(
+      name = "ProduceList",
+      description = "Produce items, each species followed by its varieties.")
+  public record ProduceListResponse(List<ProduceItemResponse> items) {}
+
+  @Schema(
+      name = "ProduceItem",
+      description =
+          "A loose fruit or vegetable to name a cart line: a species, or one of its varieties "
+              + "(same `species`). Reference data, not a catalog product.")
+  public record ProduceItemResponse(
+      @Schema(example = "banana-prata") String slug,
+      @Schema(example = "Banana prata") String name,
+      @Schema(description = "Species shared by its varieties.", example = "banana") String species,
+      @Schema(
+              description = "Regional synonyms, lowercase and accent-free, for search.",
+              example = "[\"macaxeira\", \"aipim\"]")
+          List<String> aliases,
+      ProduceCategoryResponse category,
+      @Schema(description = "Unit the item is usually sold by.", example = "KG")
+          String defaultUnit) {}
+
+  @Schema(name = "ProduceCategory")
+  public record ProduceCategoryResponse(
+      @Schema(example = "produce-fruits") String slug,
+      @Schema(example = "Fruits") String name,
+      @Schema(example = "Produce > Fruits") String path) {}
+
+  @Schema(
+      name = "ProduceModel",
+      description =
+          "The produce recognition model the app should run on the device. Download it when "
+              + "`version` differs from the one in use, check `sha256`, and keep the current model "
+              + "on any failure.")
+  public record ProduceModelResponse(
+      @Schema(example = "produce-v1") String version,
+      @Schema(
+              description = "SHA-256 of the model file, lowercase hex.",
+              example = "834f8967eddea51037ecee4d61de309247a12db077385d63c1b046e8032db565")
+          String sha256,
+      @Schema(example = "101669370") long sizeBytes,
+      @Schema(
+              description = "Where to ask for a download link.",
+              example = "/api/capture/models/produce/produce-v1/download")
+          String downloadPath,
+      @Schema(
+              description =
+                  "Class slugs in the order of the model's output: produce species, plus "
+                      + "`notFoundLabel`.",
+              example = "[\"abacaxi\", \"abobora\", \"other\"]")
+          List<String> labels,
+      @Schema(description = "The class that means \"not found\".", example = "other")
+          String notFoundLabel,
+      ProduceModelInputResponse input,
+      ProduceModelThresholdsResponse thresholds) {}
+
+  @Schema(name = "ProduceModelInput", description = "The tensor the model reads.")
+  public record ProduceModelInputResponse(
+      @Schema(example = "image") String name,
+      @Schema(example = "uint8") String dtype,
+      @Schema(description = "One photo, without the batch dimension.", example = "[224, 224, 3]")
+          List<Integer> shape,
+      @Schema(example = "NHWC, RGB") String layout,
+      @Schema(example = "whole photo to 224x224 (bilinear, aspect ratio not kept, no crop)")
+          String resize) {}
+
+  @Schema(name = "ProduceModelThresholds")
+  public record ProduceModelThresholdsResponse(
+      @Schema(
+              description =
+                  "Preselect the top class when its probability reaches this and it is not "
+                      + "`notFoundLabel`.",
+              example = "0.2")
+          double preselect,
+      @Schema(description = "List the classes whose probability reaches this.", example = "0.2")
+          double suggest) {}
+
+  @Schema(
+      name = "ProduceModelDownload",
+      description =
+          "A signed link to the model file. Download it without an Authorization header; start "
+              + "within `expiresInSeconds`, or ask for a new link.")
+  public record ProduceModelDownloadResponse(
+      @Schema(example = "https://release-assets.githubusercontent.com/...") String url,
+      @Schema(example = "300") long expiresInSeconds) {}
 }

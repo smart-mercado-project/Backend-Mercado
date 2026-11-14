@@ -8,6 +8,7 @@ import java.util.List;
  * the fields before adding a cart line.
  *
  * @param productMatch null unless the request named the scanned SKU
+ * @param produceMatch the produce item a sign names, or null
  */
 public record LabelReading(
     LabelKind kind,
@@ -23,7 +24,27 @@ public record LabelReading(
     String gtin,
     Check priceConsistency,
     Check productMatch,
-    List<Warning> warnings) {
+    List<Warning> warnings,
+    ProduceItemView produceMatch) {
+
+  public LabelReading withProduceMatch(ProduceItemView match) {
+    return new LabelReading(
+        kind,
+        interpreter,
+        interpreterVersion,
+        confidence,
+        prices,
+        unitPrice,
+        name,
+        brand,
+        packageQuantity,
+        packageUnit,
+        gtin,
+        priceConsistency,
+        productMatch,
+        warnings,
+        match);
+  }
 
   public enum Interpreter {
     LLM,

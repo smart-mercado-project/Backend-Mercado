@@ -1,5 +1,6 @@
 package com.mercado.backend.shopping.application;
 
+import com.mercado.backend.capture.application.CaptureFeedback;
 import com.mercado.backend.shopping.model.CartPriceSource;
 import com.mercado.backend.shopping.model.EntryMethod;
 import java.math.BigDecimal;
@@ -22,7 +23,8 @@ public final class ShoppingCommands {
    * a scanned barcode ({@code barcode}), or a history or comparison suggestion. A recognized
    * catalog presentation supplies the identity. An unknown barcode remains a private manual line.
    * The price always comes from the shopper. {@code entryMethod} and {@code priceSource} record how
-   * the client filled the line in; null means {@code MANUAL}.
+   * the client filled the line in; null means {@code MANUAL}. {@code captureFeedback} is what the
+   * produce model answered for a line recognized from a photo.
    */
   public record AddCartItem(
       UUID skuId,
@@ -37,7 +39,9 @@ public final class ShoppingCommands {
       BigDecimal priceAmount,
       String priceUnit,
       EntryMethod entryMethod,
-      CartPriceSource priceSource) {
+      CartPriceSource priceSource,
+      String produceSlug,
+      CaptureFeedback captureFeedback) {
 
     public EntryMethod entryMethodOrDefault() {
       return entryMethod == null ? EntryMethod.MANUAL : entryMethod;
@@ -61,5 +65,6 @@ public final class ShoppingCommands {
       String unit,
       BigDecimal priceAmount,
       String priceUnit,
-      CartPriceSource priceSource) {}
+      CartPriceSource priceSource,
+      String produceSlug) {}
 }
