@@ -25,3 +25,11 @@ services:
         sync: false
       - key: SEED_ENABLED
         value: "false"
+      - key: PUSH_PROVIDER
+        sync: false
+      - key: FIREBASE_CREDENTIALS_JSON
+        sync: false
+      - key: PUSH_REMINDER_URL_TEMPLATE
+        sync: false
+      - key: PUSH_IDLE_REMINDER_HOURS
+        value: "3"

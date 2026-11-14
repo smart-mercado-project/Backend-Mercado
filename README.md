@@ -201,6 +201,15 @@ and a `PATCH` that changes the price without `priceSource` records a correction 
 Completing a trip records a catalog line's price read from a shelf label as an `OCR_CONFIRMED`
 observation.
 
+### Notifications
+
+- `POST /api/me/push-devices` registers or refreshes the FCM token of the user's Android device (`token`, `platform=ANDROID`) and answers `204`. A token already registered by another account moves to the caller.
+- `DELETE /api/me/push-devices/{token}` removes the token (`204`). A token that is unknown or belongs to another user answers `404`.
+- `POST /api/authentication/logout-all` also removes all of the user's tokens.
+- An active shopping session with no changes for `PUSH_IDLE_REMINDER_HOURS` (default 3) triggers one reminder, at most once per session and never for completed or cancelled ones. The notification carries `type=shopping_session_idle` and a `url` built from `PUSH_REMINDER_URL_TEMPLATE`, where `{sessionId}` is replaced by the session id.
+
+Push notifications use Firebase Cloud Messaging and only Android is supported. Set `PUSH_PROVIDER=firebase` and `FIREBASE_CREDENTIALS_JSON` (the service account JSON, or its base64 on a single line) in the environments where devices should be notified. With the default `PUSH_PROVIDER=none` nothing is sent and no credentials are needed, which is the right setting for local runs and CI. Tokens that FCM reports as unregistered are deleted. Never commit the credentials.
+
 ### External product catalog
 
 Barcode lookups read the local catalog first, then an external catalog through a replaceable
@@ -271,6 +280,8 @@ The local PostgreSQL setup uses separate roles for application queries and Flywa
 
 A development-only seeder can create a demo user. It is enabled by the local Compose configuration, does not overwrite an existing user, and is disabled in the Render service configuration. Configure it with `SEED_ENABLED`, `SEED_USER_EMAIL`, and `SEED_USER_PASSWORD`; the values in `.env.example` create `developer@example.test` with the password `password123@`.
 
+Push notifications are configured with `PUSH_PROVIDER`, `FIREBASE_CREDENTIALS_JSON`, `PUSH_IDLE_REMINDER_HOURS`, and `PUSH_REMINDER_URL_TEMPLATE`; see `.env.example`.
+
 Flyway migrations live in `src/main/resources/db/migration`. V1–V5 form the initial baseline and replace the earlier template migrations; subsequent changes use new versioned migrations. The baseline requires a fresh or deliberately reset database; an existing database with the old Flyway history must be reset before it is deployed. Back up any data that must be retained before resetting it. Do not edit migrations already applied to shared environments. Hibernate validates the schema and does not manage schema changes at runtime.
 
 ## Authentication configuration
@@ -304,14 +315,16 @@ src/main/java/com/mercado/backend/
   catalog/        products, SKUs, identifiers, lookup, search, and the external-catalog port
   history/        purchase completion, digital receipts, Smart History summary, and item history
   measurement/    dimensions, units, and unit conversion
-  shopping/       shopping sessions, cart, pricing, and substitutions
+  notification/   push devices (FCM tokens), the sender port, and token cleanup
+  shopping/       shopping sessions, cart, pricing, substitutions and idle-trip reminder
   planning/model/ reusable shopping lists and list items
   pricing/        private price observations and normalized product comparisons
   user/           the authenticated user's profile (name and default budget)
   capture/        label reading: rules, model validation, checks, and the interpreter port
   store/model/    store references
-  integration/    replaceable adapters: openfacts/ and none/ (catalog), brevo/ (mail),
-                  llm/ (provider-neutral label prompt) and gemini/ (its Gemini client)
+  integration/    replaceable adapters: openfacts/ and none/ (catalog and push), brevo/ (mail),
+                  llm/ (provider-neutral label prompt), gemini/ (its Gemini client)
+                  and firebase/ (push)
 src/main/resources/db/migration/
 src/main/resources/integration/openfacts/categories.yml  Open Facts tags to Mercadô categories
 tests/                     tests grouped by kind (see Build and tests)
