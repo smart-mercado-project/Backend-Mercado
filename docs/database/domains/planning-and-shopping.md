@@ -151,7 +151,11 @@ becomes the row's primary key.
   of this user or another, returns 409 `CLIENT_ID_CONFLICT` without revealing that line.
 - A refused request creates nothing. A line refused with `CHECKLIST_ITEM_SKIPPED` can be sent again
   with the same ID and without `sessionListItemId`.
-- Without an ID, the server generates one and every request creates a new row, as before.
+- Without an ID, the server generates one and every request creates a new row, as before. An
+  empty string counts as an absent ID (the JSON reader turns it into null), so it is not
+  idempotent; a value that is not a UUID returns 400 `MALFORMED_REQUEST`.
+- IDs share one namespace across users, so clients send random UUIDs (version 4). Any version is
+  accepted; a predictable value such as the nil UUID can only be used once.
 
 Substitutions, completion, and lists do not take client IDs; completion is already idempotent.
 
