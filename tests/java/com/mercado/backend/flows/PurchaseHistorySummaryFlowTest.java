@@ -284,8 +284,8 @@ class PurchaseHistorySummaryFlowTest extends FakeCatalogTestSupport {
     assertThat(weekSeries.at("enoughData")).isEqualTo(true);
     assertThat(weekSeries.string("totalSpent")).isEqualTo("1832.40");
     assertThat(weekSeries.string("totalSpent")).isEqualTo(weekSummary.string("totalSpent"));
-    assertThat(weekSeries.string("averagePerBucket")).isEqualTo("140.95");
-    assertThat(weekSeries.list("buckets")).hasSize(13);
+    assertThat(weekSeries.string("averagePerBucket")).isEqualTo("130.89");
+    assertThat(weekSeries.list("buckets")).hasSize(14);
     assertThat(sumBucketTotals(weekSeries)).isEqualByComparingTo("1832.40");
 
     // First bucket: partial=true (Tuesday to Sunday)
@@ -303,11 +303,11 @@ class PurchaseHistorySummaryFlowTest extends FakeCatalogTestSupport {
     assertThat(weekSeries.at("buckets.1.purchaseCount")).isEqualTo(0);
 
     // Last bucket: partial=true (Monday to Tuesday), includes the 22:00 Recife purchase
-    assertThat(weekSeries.string("buckets.12.start")).isEqualTo("2026-11-09");
-    assertThat(weekSeries.string("buckets.12.end")).isEqualTo("2026-11-10");
-    assertThat(weekSeries.at("buckets.12.partial")).isEqualTo(true);
-    assertThat(weekSeries.string("buckets.12.totalSpent")).isEqualTo("1622.10");
-    assertThat(weekSeries.at("buckets.12.purchaseCount")).isEqualTo(1);
+    assertThat(weekSeries.string("buckets.13.start")).isEqualTo("2026-11-09");
+    assertThat(weekSeries.string("buckets.13.end")).isEqualTo("2026-11-10");
+    assertThat(weekSeries.at("buckets.13.partial")).isEqualTo(true);
+    assertThat(weekSeries.string("buckets.13.totalSpent")).isEqualTo("1622.10");
+    assertThat(weekSeries.at("buckets.13.purchaseCount")).isEqualTo(1);
 
     // Test DAY granularity (<= 14 days): 2026-11-01 .. 2026-11-14 (14 days)
     // Verify the 22:00 America/Recife purchase on 2026-11-10 lands in the 2026-11-10 bucket

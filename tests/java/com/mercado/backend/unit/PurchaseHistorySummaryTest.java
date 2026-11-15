@@ -487,8 +487,8 @@ class PurchaseHistorySummaryTest {
     assertThat(series3m.enoughData()).isTrue();
     assertThat(series3m.totalSpent()).isEqualTo("1832.40");
     assertThat(series3m.totalSpent()).isEqualTo(summary3m.totalSpent());
-    assertThat(series3m.averagePerBucket()).isEqualTo("140.95");
-    assertThat(series3m.buckets()).hasSize(13);
+    assertThat(series3m.averagePerBucket()).isEqualTo("130.89");
+    assertThat(series3m.buckets()).hasSize(14);
 
     // First bucket (Tue Aug 11 .. Sun Aug 16) is partial with 2 purchases totaling 210.30
     HistoryDtos.SpendingBucketResponse firstBucket = series3m.buckets().getFirst();
