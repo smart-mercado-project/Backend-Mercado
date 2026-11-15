@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.YearMonth;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,9 +43,9 @@ public class PurchaseHistorySummaryService {
 
     YearMonth anchorMonth = resolved.anchorMonth();
     YearMonth firstMonth = anchorMonth.minusMonths(MONTHLY_SERIES_MONTHS - 1L);
-    Instant seriesStart = firstMonth.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-    Instant seriesEndExclusive =
-        anchorMonth.plusMonths(1).atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+    ZoneId zone = resolved.timeZone();
+    Instant seriesStart = firstMonth.atDay(1).atStartOfDay(zone).toInstant();
+    Instant seriesEndExclusive = anchorMonth.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant();
 
     Instant queryStart =
         resolved.previousStartInclusive().isBefore(seriesStart)
@@ -77,7 +77,8 @@ public class PurchaseHistorySummaryService {
         PurchaseAnalytics.periodChange(totalSpent, previousTotalSpent);
 
     List<PurchaseHistorySummaryView.MonthlySpend> monthlySeries =
-        buildMonthlySeries(firstMonth, resolved.endExclusive(), allPurchases, linesByPurchase);
+        buildMonthlySeries(
+            firstMonth, zone, resolved.endExclusive(), allPurchases, linesByPurchase);
 
     List<PurchaseView.CategoryShare> topCategories =
         PurchaseAnalytics.categoryComposition(currentLines, totalSpent).stream()
@@ -130,15 +131,15 @@ public class PurchaseHistorySummaryService {
 
   private static List<PurchaseHistorySummaryView.MonthlySpend> buildMonthlySeries(
       YearMonth firstMonth,
+      ZoneId zone,
       Instant capEndExclusive,
       List<Purchase> allPurchases,
       Map<UUID, List<PurchaseLine>> linesByPurchase) {
     List<PurchaseHistorySummaryView.MonthlySpend> series = new ArrayList<>(MONTHLY_SERIES_MONTHS);
     for (int i = 0; i < MONTHLY_SERIES_MONTHS; i++) {
       YearMonth month = firstMonth.plusMonths(i);
-      Instant monthStart = month.atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-      Instant nextMonthStart =
-          month.plusMonths(1).atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+      Instant monthStart = month.atDay(1).atStartOfDay(zone).toInstant();
+      Instant nextMonthStart = month.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant();
       Instant effectiveEnd =
           capEndExclusive.isBefore(nextMonthStart) ? capEndExclusive : nextMonthStart;
 
