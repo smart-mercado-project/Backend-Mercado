@@ -18,4 +18,9 @@ public interface UserRepository extends JpaRepository<User, UUID> {
   Optional<User> findByEmailForUpdate(@Param("email") String email);
 
   boolean existsByEmail(String email);
+
+  /** Serializes the start of a shopping trip for one user. */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select u from User u where u.id = :id")
+  Optional<User> lockById(@Param("id") UUID id);
 }

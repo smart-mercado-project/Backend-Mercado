@@ -50,6 +50,7 @@ public class SubstitutionService {
     CartItem replacementItem =
         items.save(
             CartItem.create(
+                null,
                 session.getId(),
                 source.getSessionListItemId(),
                 line.details(),
