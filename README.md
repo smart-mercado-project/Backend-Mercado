@@ -9,7 +9,8 @@ The repository includes the JWT authentication API, the shopping API (budgeted s
 - Spring Boot REST API with request validation and RFC 9457 Problem Details.
 - PostgreSQL with a five-step Flyway baseline for the Mercadô data model.
 - JWT access-token authentication and BCrypt password hashing.
-- Shopping API with server-side totals, unit conversion, and idempotent purchase completion.
+- Shopping API with server-side totals, unit conversion, idempotent purchase completion, and
+  client-generated IDs that make session start and line creation safe to retry offline.
 - Barcode lookup and catalog search, with an Open Facts adapter behind a catalog port.
 - Shelf-label and produce-sign reading from on-device OCR text, with deterministic rules and an optional language model (Gemini) behind a validated port.
 - Scalar API reference backed by an OpenAPI specification.
@@ -170,11 +171,11 @@ presentation; it does not contain the product description or price. Leading zero
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/measurement-units` | Units available for quantities and prices |
-| POST | `/api/shopping-sessions` | Start a trip with an optional `budgetAmount` |
+| POST | `/api/shopping-sessions` | Start a trip with an optional `budgetAmount`; an optional client `id` makes a retry return the same session (200) |
 | GET | `/api/shopping-sessions/active` | The trip in progress, or 404 `NO_ACTIVE_SHOPPING_SESSION` |
 | GET, PATCH | `/api/shopping-sessions/{id}` | Read the trip; change or remove (`null`) the budget |
 | POST | `/api/shopping-sessions/{id}/cancel` | End the trip without a purchase |
-| POST | `/api/shopping-sessions/{id}/cart-items` | Add a manual, catalog (`skuId`), or scanned (`barcode` with a GTIN) item |
+| POST | `/api/shopping-sessions/{id}/cart-items` | Add a manual, catalog (`skuId`), or scanned (`barcode` with a GTIN) item; an optional client `id` makes a retry return the session (200) without a second line |
 | PATCH, DELETE | `/api/shopping-sessions/{id}/cart-items/{itemId}` | Edit or remove a line; DELETE is idempotent |
 | POST | `/api/shopping-sessions/{id}/cart-items/{itemId}/substitutions` | Replace a line with another option |
 | POST | `/api/shopping-sessions/{id}/substitutions/{substitutionId}/revert` | Undo the latest replacement |
