@@ -34,6 +34,10 @@ public final class PurchaseAnalytics {
 
   private PurchaseAnalytics() {}
 
+  public static BigDecimal zeroMoney() {
+    return BigDecimal.ZERO.setScale(SCALE, ROUNDING);
+  }
+
   public static BigDecimal sumLineTotals(Collection<PurchaseLine> lines) {
     return CartMoneyCalculator.purchaseTotal(
         lines.stream().map(PurchaseLine::getLineTotalAmount).toList());
