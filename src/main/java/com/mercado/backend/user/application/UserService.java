@@ -40,6 +40,12 @@ public class UserService {
     return view(users.save(user));
   }
 
+  /** Locks the user's row until the caller's transaction ends. */
+  @Transactional
+  public void lock(UUID userId) {
+    users.lockById(userId).orElseThrow(UserNotFoundException::new);
+  }
+
   private User find(UUID userId) {
     return users.findById(userId).orElseThrow(UserNotFoundException::new);
   }

@@ -10,8 +10,11 @@ import java.util.UUID;
 public final class ShoppingCommands {
   private ShoppingCommands() {}
 
-  /** Optionally starts from a private saved list; its contents are copied into the trip. */
-  public record StartShoppingSession(BigDecimal budgetAmount, UUID shoppingListId) {}
+  /**
+   * Optionally starts from a private saved list; its contents are copied into the trip. A non-null
+   * {@code id} is chosen by the client and makes a repeated start return the same session.
+   */
+  public record StartShoppingSession(UUID id, BigDecimal budgetAmount, UUID shoppingListId) {}
 
   /** {@code budgetPresent} distinguishes "remove the budget" (null) from "leave it unchanged". */
   public record ChangeBudget(boolean budgetPresent, BigDecimal budgetAmount) {}
@@ -24,9 +27,11 @@ public final class ShoppingCommands {
    * catalog presentation supplies the identity. An unknown barcode remains a private manual line.
    * The price always comes from the shopper. {@code entryMethod} and {@code priceSource} record how
    * the client filled the line in; null means {@code MANUAL}. {@code captureFeedback} is what the
-   * produce model answered for a line recognized from a photo.
+   * produce model answered for a line recognized from a photo. A non-null {@code id} is chosen by
+   * the client and makes a repeated add return the session without a second line.
    */
   public record AddCartItem(
+      UUID id,
       UUID skuId,
       String barcode,
       UUID sessionListItemId,

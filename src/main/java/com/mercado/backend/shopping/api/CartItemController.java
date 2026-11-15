@@ -5,6 +5,7 @@ import static com.mercado.backend.shopping.api.ShoppingSessionController.userId;
 import com.mercado.backend.common.api.ApiProblemDetail;
 import com.mercado.backend.common.application.InvalidOperationException;
 import com.mercado.backend.shopping.application.CartItemService;
+import com.mercado.backend.shopping.application.ShoppingSessionWrite;
 import com.mercado.backend.shopping.application.SubstitutionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -18,6 +19,7 @@ import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -44,7 +46,6 @@ public class CartItemController {
   private final ShoppingApiMapper mapper;
 
   @PostMapping("/cart-items")
-  @ResponseStatus(HttpStatus.CREATED)
   @Operation(
       summary = "Add a cart item",
       requestBody =
@@ -68,6 +69,11 @@ public class CartItemController {
         responseCode = "201",
         description = "Item added; the updated session is returned."),
     @ApiResponse(
+        responseCode = "200",
+        description =
+            "The `id` was already used by a line of this session, even if the trip has ended. "
+                + "The session is returned and nothing changes; a different payload is ignored."),
+    @ApiResponse(
         responseCode = "400",
         description =
             "`INVALID_GTIN` means the barcode is not an accepted GTIN (8, 12, 13, or 14 digits "
@@ -83,14 +89,17 @@ public class CartItemController {
     @ApiResponse(
         responseCode = "409",
         description =
-            "`SHOPPING_SESSION_NOT_ACTIVE`, `CHECKLIST_ITEM_SKIPPED`, or `CATALOG_IDENTITY_MISMATCH`.",
+            "`SHOPPING_SESSION_NOT_ACTIVE`, `CHECKLIST_ITEM_SKIPPED`, `CATALOG_IDENTITY_MISMATCH`, "
+                + "or `CLIENT_ID_CONFLICT` (the `id` belongs to a line outside this session).",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
   })
-  public ShoppingDtos.SessionResponse add(
+  public ResponseEntity<ShoppingDtos.SessionResponse> add(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable UUID sessionId,
       @Valid @RequestBody ShoppingDtos.AddCartItemRequest request) {
-    return mapper.toResponse(cartItems.add(userId(jwt), sessionId, mapper.toCommand(request)));
+    ShoppingSessionWrite result = cartItems.add(userId(jwt), sessionId, mapper.toCommand(request));
+    return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
+        .body(mapper.toResponse(result.session()));
   }
 
   @PatchMapping("/cart-items/{itemId}")

@@ -7,8 +7,10 @@ import com.mercado.backend.shopping.model.ShoppingSession;
 import com.mercado.backend.shopping.model.ShoppingSessionStatus;
 import com.mercado.backend.shopping.repository.SessionListItemRepository;
 import com.mercado.backend.shopping.repository.ShoppingSessionRepository;
+import com.mercado.backend.user.application.UserService;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -22,10 +24,26 @@ public class ShoppingSessionService {
   private final ShoppingSessionViews views;
   private final ShoppingListService lists;
   private final SessionListItemRepository checklist;
+  private final UserService users;
   private final Clock clock;
 
+  /**
+   * Starts a trip. A client-chosen ID the user already has returns that session unchanged, whatever
+   * its status, so a retried start never fails on its own first attempt. Starts of one user run one
+   * at a time, so the ID check and the insert cannot interleave.
+   */
   @Transactional
-  public ShoppingSessionView start(UUID userId, ShoppingCommands.StartShoppingSession command) {
+  public ShoppingSessionWrite start(UUID userId, ShoppingCommands.StartShoppingSession command) {
+    users.lock(userId);
+    if (command.id() != null) {
+      Optional<ShoppingSession> existing = sessions.findByIdAndUserId(command.id(), userId);
+      if (existing.isPresent()) {
+        return new ShoppingSessionWrite(views.assemble(existing.get()), false);
+      }
+      if (sessions.existsById(command.id())) {
+        throw new ClientIdConflictException();
+      }
+    }
     if (sessions.findFirstByUserIdAndStatus(userId, ShoppingSessionStatus.ACTIVE).isPresent()) {
       throw new ActiveShoppingSessionExistsException();
     }
@@ -34,6 +52,7 @@ public class ShoppingSessionService {
     Instant now = Instant.now(clock);
     ShoppingSession session =
         ShoppingSession.start(
+            command.id(),
             userId,
             command.budgetAmount(),
             list == null ? null : list.getId(),
@@ -52,7 +71,7 @@ public class ShoppingSessionService {
               .toList());
       list.used(now);
     }
-    return views.assemble(session);
+    return new ShoppingSessionWrite(views.assemble(session), true);
   }
 
   @Transactional(readOnly = true)

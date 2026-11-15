@@ -553,7 +553,8 @@ class PurchaseHistorySummaryTest {
 
     private Purchase recordPurchase(
         UUID userId, BigDecimal budget, Instant completedAt, LineSpec... specs) {
-      ShoppingSession session = ShoppingSession.start(userId, budget, null, null, completedAt);
+      ShoppingSession session =
+          ShoppingSession.start(null, userId, budget, null, null, completedAt);
       session.complete(completedAt);
       storedSessions.add(session);
 
@@ -574,6 +575,7 @@ class PurchaseHistorySummaryTest {
                 spec.priceUnitId());
         CartItem item =
             CartItem.create(
+                null,
                 session.getId(),
                 null,
                 details,

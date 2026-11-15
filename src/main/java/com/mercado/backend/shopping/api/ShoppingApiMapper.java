@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 public class ShoppingApiMapper {
   public ShoppingCommands.StartShoppingSession toCommand(ShoppingDtos.StartSessionRequest request) {
     return new ShoppingCommands.StartShoppingSession(
-        request.budgetAmount(), request.shoppingListId());
+        request.id(), request.budgetAmount(), request.shoppingListId());
   }
 
   public ShoppingCommands.ChangeBudget toCommand(ShoppingDtos.UpdateSessionRequest request) {
@@ -23,6 +23,7 @@ public class ShoppingApiMapper {
 
   public ShoppingCommands.AddCartItem toCommand(ShoppingDtos.AddCartItemRequest request) {
     return new ShoppingCommands.AddCartItem(
+        request.id(),
         request.skuId(),
         request.barcode(),
         request.sessionListItemId(),
