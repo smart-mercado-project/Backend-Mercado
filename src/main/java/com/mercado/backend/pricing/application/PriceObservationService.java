@@ -68,6 +68,15 @@ public class PriceObservationService {
     return toView(saved);
   }
 
+  /**
+   * Records several observations in one transaction: one that fails (an unknown SKU, a negative
+   * price) records none, so a retry never duplicates the others.
+   */
+  @Transactional
+  public List<ObservationView> recordAll(UUID userId, List<RecordCommand> commands) {
+    return commands.stream().map(command -> record(userId, command)).toList();
+  }
+
   @Transactional(readOnly = true)
   public List<ObservationView> list(UUID userId, UUID skuId) {
     Objects.requireNonNull(userId, "userId is required");

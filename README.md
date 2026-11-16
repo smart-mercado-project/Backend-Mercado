@@ -188,6 +188,7 @@ presentation; it does not contain the product description or price. Leading zero
 | GET, POST | `/api/comparisons` | Compare N products on a normalized unit-price basis (read-only) |
 | GET | `/api/comparison-groups` | Active comparison groups (`KG`, `L`, ...) |
 | GET, POST | `/api/price-observations` | List or record private price observations for catalog SKUs |
+| POST | `/api/price-observations/batch` | Record up to 20 private price observations at once, all or none |
 | POST | `/api/capture/label-readings` | Read a shelf label or produce sign from OCR lines; stores nothing |
 | GET | `/api/capture/produce` | Produce reference list: species, varieties, synonyms, category, unit |
 | GET | `/api/capture/models/produce` | The on-device produce recognition model: version, SHA-256, labels, input, thresholds |
