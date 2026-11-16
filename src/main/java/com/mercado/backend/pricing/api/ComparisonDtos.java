@@ -37,7 +37,7 @@ public final class ComparisonDtos {
           UUID comparisonGroupId,
       @Schema(
               description =
-                  "Optional target unit code (such as KG or L). Inferred from the reference product when omitted.",
+                  "Optional target unit code (KG, L, UNIT, M or WASH). Inferred from the reference product when omitted.",
               example = "KG")
           @Size(max = 32)
           String comparisonUnit) {}

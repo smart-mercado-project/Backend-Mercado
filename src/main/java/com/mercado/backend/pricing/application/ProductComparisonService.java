@@ -9,6 +9,7 @@ import com.mercado.backend.catalog.repository.ComparisonGroupRepository;
 import com.mercado.backend.catalog.repository.SkuComparisonMeasureRepository;
 import com.mercado.backend.common.application.InvalidOperationException;
 import com.mercado.backend.common.application.ResourceNotFoundException;
+import com.mercado.backend.measurement.application.ComparisonBasis;
 import com.mercado.backend.measurement.application.MeasurementUnitCatalog;
 import com.mercado.backend.measurement.application.Unit;
 import com.mercado.backend.measurement.application.UnitConverter;
@@ -42,8 +43,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ProductComparisonService {
-  private static final String MASS = "MASS";
-  private static final String VOLUME = "VOLUME";
   private static final String PACKAGE = "PACKAGE";
   private static final String UNIT = "UNIT";
   private static final int CURRENCY_SCALE = 2;
@@ -242,20 +241,27 @@ public class ProductComparisonService {
     return new TargetBasis(null, null);
   }
 
+  /**
+   * The same order as the cart's comparable price: a price per mass or volume first, then the
+   * package contents, then a price per unit, metre or wash.
+   */
   private Optional<TargetBasis> inferBasisForSku(
       SkuView sku, PriceObservation observation, List<SkuComparisonMeasure> allMeasures) {
-    if (observation != null) {
-      Unit basisUnit = units.byId(observation.getBasisUnitId());
-      if (isMeasured(basisUnit)) {
-        Unit target = naturalComparisonUnit(basisUnit);
-        return Optional.of(basisForUnit(target));
-      }
+    Unit basisUnit = observation == null ? null : units.byId(observation.getBasisUnitId());
+    if (basisUnit != null && ComparisonBasis.isContinuous(basisUnit)) {
+      return ComparisonBasis.targetFor(basisUnit, units).map(this::basisForUnit);
     }
     if (sku.packageUnitCode() != null) {
-      Unit pkgUnit = units.require(sku.packageUnitCode());
-      if (isMeasured(pkgUnit)) {
-        Unit target = naturalComparisonUnit(pkgUnit);
-        return Optional.of(basisForUnit(target));
+      Optional<Unit> target =
+          ComparisonBasis.targetFor(units.require(sku.packageUnitCode()), units);
+      if (target.isPresent()) {
+        return Optional.of(basisForUnit(target.get()));
+      }
+    }
+    if (basisUnit != null) {
+      Optional<Unit> target = ComparisonBasis.targetFor(basisUnit, units);
+      if (target.isPresent()) {
+        return Optional.of(basisForUnit(target.get()));
       }
     }
     for (SkuComparisonMeasure measure : allMeasures) {
@@ -372,7 +378,7 @@ public class ProductComparisonService {
     if (measure != null && measure.getComparisonUnitId().equals(targetUnit.id())) {
       return true;
     }
-    if (!isMeasured(targetUnit)) {
+    if (ComparisonBasis.targetFor(targetUnit, units).isEmpty()) {
       return false;
     }
     if (sku.packageUnitCode() != null) {
@@ -402,7 +408,7 @@ public class ProductComparisonService {
       }
     }
 
-    if (!isMeasured(targetUnit)) {
+    if (ComparisonBasis.targetFor(targetUnit, units).isEmpty()) {
       return Optional.empty();
     }
 
@@ -422,9 +428,8 @@ public class ProductComparisonService {
     if (basisQuantity == null || basisQuantity.signum() <= 0) {
       return Optional.empty();
     }
-    if (basisUnit.sameDimensionAs(targetUnit)) {
-      return Optional.of(UnitConverter.convert(basisQuantity, basisUnit, targetUnit));
-    }
+    // A price per package or per item is spread over what each holds, before a count price is
+    // taken as the rate: 12 eggs at R$ 14,40 the pack are R$ 1,20 each, not R$ 14,40.
     if (isPackageOrUnit(basisUnit)
         && sku.packageQuantity() != null
         && sku.packageUnitCode() != null) {
@@ -434,6 +439,9 @@ public class ProductComparisonService {
             UnitConverter.convert(sku.packageQuantity(), pkgUnit, targetUnit);
         return Optional.of(basisQuantity.multiply(singlePackageInTarget));
       }
+    }
+    if (basisUnit.sameDimensionAs(targetUnit)) {
+      return Optional.of(UnitConverter.convert(basisQuantity, basisUnit, targetUnit));
     }
     return Optional.empty();
   }
@@ -447,14 +455,6 @@ public class ProductComparisonService {
         .map(item -> item.sku().id())
         .findFirst()
         .orElseGet(() -> command.skuIds().getFirst());
-  }
-
-  private Unit naturalComparisonUnit(Unit unit) {
-    return units.require(MASS.equals(unit.dimension()) ? "KG" : "L");
-  }
-
-  private static boolean isMeasured(Unit unit) {
-    return MASS.equals(unit.dimension()) || VOLUME.equals(unit.dimension());
   }
 
   private static boolean isPackageOrUnit(Unit unit) {

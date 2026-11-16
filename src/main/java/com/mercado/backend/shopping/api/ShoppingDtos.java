@@ -328,7 +328,10 @@ public final class ShoppingDtos {
       @Schema(example = "SHELF_LABEL", description = "How the line's price was filled in.")
           String priceSource,
       @Schema(example = "55.60") String lineTotal,
-      @Schema(description = "Price per KG or L when it can be derived.")
+      @Schema(
+              description =
+                  "Price per comparison unit when it can be derived: KG, L, UNIT, M or WASH, by the"
+                      + " dimension of the line's contents or price unit.")
           PriceResponse comparablePrice,
       @Schema(description = "External catalog attribution for catalog products.")
           SourceResponse source,
