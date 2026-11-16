@@ -9,8 +9,10 @@ The repository includes the JWT authentication API, the shopping API (budgeted s
 - Spring Boot REST API with request validation and RFC 9457 Problem Details.
 - PostgreSQL with a five-step Flyway baseline for the Mercadô data model.
 - JWT access-token authentication and BCrypt password hashing.
-- Shopping API with server-side totals, unit conversion, and idempotent purchase completion.
+- Shopping API with server-side totals, unit conversion, idempotent purchase completion, and
+  client-generated IDs that make session start and line creation safe to retry offline.
 - Barcode lookup and catalog search, with an Open Facts adapter behind a catalog port.
+- Shelf-label and produce-sign reading from on-device OCR text, with deterministic rules and an optional language model (Gemini) behind a validated port.
 - Scalar API reference backed by an OpenAPI specification.
 - Spring Boot Actuator health checks and Prometheus metrics.
 - Docker Compose for local API and database development.
@@ -88,18 +90,19 @@ The container includes Docker tooling for running the project’s Compose servic
 
 ### Authentication
 
-- `POST /api/authentication/register` starts a sign-up with `fullName`, `email`, and `password` and emails a six-digit code (`202`, no tokens yet).
-- `POST /api/authentication/register/verify` confirms the code, creates the user, and starts a device session (`201` with tokens).
+- `POST /api/authentication/register` starts a sign-up with `fullName`, `email`, `password`, and `acceptedTermsVersion` (the version of the terms of use and privacy policy the user accepted, stored as received) and emails a six-digit code (`202`, no tokens yet). Without the acceptance it answers `400`.
+- `POST /api/authentication/register/verify` confirms the code, creates the user with the accepted terms version and the confirmation time, and starts a device session (`201` with tokens).
 - `POST /api/authentication/register/resend` sends a new code; it is rate limited and does not reveal whether the email has a pending sign-up.
 - `POST /api/authentication/login` starts a new device session.
 - `POST /api/authentication/refresh` rotates the refresh token and returns a new access and refresh token.
 - `POST /api/authentication/logout` revokes the device session identified by a refresh token in the request body.
 - `POST /api/authentication/logout-all` revokes every session for the authenticated user.
-- `POST /api/authentication/forgot-password` generates a time-limited reset token (TTL: 30 minutes) and dispatches an email if the account exists.
-- `POST /api/authentication/reset-password` validates the token, updates the password hash, and invalidates active sessions.
+- `POST /api/authentication/forgot-password` emails a six-digit reset code (valid for 10 minutes) if the account exists. It always returns `200`; calling it again sends a new code, at most once every 30 seconds and five times per hour.
+- `POST /api/authentication/verify-reset-code` checks the code without consuming it (`204`), so the app can ask for the new password.
+- `POST /api/authentication/reset-password` takes `email`, `code`, and `newPassword`, replaces the password, consumes the code, and revokes active sessions (`204`). A wrong, expired, or unknown code returns `400 INVALID_RESET_CODE`; five wrong attempts invalidate the code.
 - `GET /api/users/me` returns the authenticated user's name, email, and default budget; `PATCH /api/users/me` updates the name or the default budget (`null` clears it).
 
-Sign-up codes and password-reset links are sent by email. Set `MAIL_PROVIDER=brevo` with `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` in any environment where people register; with the default `MAIL_PROVIDER=none`, the code is only written to the application log, which is meant for local development.
+Sign-up and password-reset codes are sent by email. Set `MAIL_PROVIDER=brevo` with `BREVO_API_KEY` and `BREVO_SENDER_EMAIL` in any environment where people register; with the default `MAIL_PROVIDER=none`, codes are only written to the application log, which is meant for local development only: anyone who can read the log can reset any password.
 
 This API uses one HTTP JSON contract for native and web clients. Login and registration return
 both tokens in the response body; no user ID is returned separately because the user ID is in
@@ -168,27 +171,40 @@ presentation; it does not contain the product description or price. Leading zero
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/measurement-units` | Units available for quantities and prices |
-| POST | `/api/shopping-sessions` | Start a trip with an optional `budgetAmount` |
+| POST | `/api/shopping-sessions` | Start a trip with an optional `budgetAmount`; an optional client `id` makes a retry return the same session (200) |
 | GET | `/api/shopping-sessions/active` | The trip in progress, or 404 `NO_ACTIVE_SHOPPING_SESSION` |
 | GET, PATCH | `/api/shopping-sessions/{id}` | Read the trip; change or remove (`null`) the budget |
 | POST | `/api/shopping-sessions/{id}/cancel` | End the trip without a purchase |
-| POST | `/api/shopping-sessions/{id}/cart-items` | Add a manual, catalog (`skuId`), or scanned (`barcode` with a GTIN) item |
+| POST | `/api/shopping-sessions/{id}/cart-items` | Add a manual, catalog (`skuId`), or scanned (`barcode` with a GTIN) item; an optional client `id` makes a retry return the session (200) without a second line |
 | PATCH, DELETE | `/api/shopping-sessions/{id}/cart-items/{itemId}` | Edit or remove a line; DELETE is idempotent |
 | POST | `/api/shopping-sessions/{id}/cart-items/{itemId}/substitutions` | Replace a line with another option |
 | POST | `/api/shopping-sessions/{id}/substitutions/{substitutionId}/revert` | Undo the latest replacement |
 | POST | `/api/shopping-sessions/{id}/complete` | Record the purchase; repeating returns the same purchase |
-| GET | `/api/purchases`, `/api/purchases/{id}` | Purchase history |
+| GET | `/api/purchases`, `/api/purchases/{id}` | Digital receipts with optional period/date filters (`7D`, `30D`, `3M`, `6M`, `1Y`, or `from`/`to`), budget result, and category composition |
+| GET | `/api/purchases/summary` | Smart History period summary, previous-period change, 6-month series, and rule-based insights |
 | GET | `/api/me/item-history?q=&sort=recent\|frequent` | Items bought before with their last price |
 | GET | `/api/catalog/lookup?barcode=` | Product identity by barcode/GTIN; never a price |
 | GET | `/api/catalog/skus?q=` | Local catalog search by name, brand, or barcode prefix |
 | GET, POST | `/api/comparisons` | Compare N products on a normalized unit-price basis (read-only) |
 | GET | `/api/comparison-groups` | Active comparison groups (`KG`, `L`, ...) |
 | GET, POST | `/api/price-observations` | List or record private price observations for catalog SKUs |
+| POST | `/api/price-observations/batch` | Record up to 20 private price observations at once, all or none |
+| POST | `/api/capture/label-readings` | Read a shelf label or produce sign from OCR lines; stores nothing |
+| GET | `/api/capture/produce` | Produce reference list: species, varieties, synonyms, category, unit |
+| GET | `/api/capture/models/produce` | The on-device produce recognition model: version, SHA-256, labels, input, thresholds |
+| GET | `/api/capture/models/produce/{version}/download` | A short-lived, credential-free link to the model file |
 
 Every session change returns the whole session with a `summary` (`totalAmount`,
 `remainingAmount`, `budgetUsedPercent`, `overBudget`). The budget is informational: it never
 blocks a change, and the remaining amount may be negative. Starting from a shopping list is not
 available yet and returns 400 `SHOPPING_LISTS_NOT_SUPPORTED`.
+
+Each cart line records how it was filled in: `entryMethod` (`MANUAL`, `BARCODE`, `CATALOG_SEARCH`,
+`HISTORY`, `SHELF_LABEL`, `PRODUCE_SIGN`, `PRODUCE_LIST`, `PRODUCE_CAMERA`) for its identity and `priceSource` (`MANUAL`,
+`SHELF_LABEL`, `PRODUCE_SIGN`) for its price. Both default to `MANUAL`; `entryMethod` never changes,
+and a `PATCH` that changes the price without `priceSource` records a correction (`MANUAL`).
+Completing a trip records a catalog line's price read from a shelf label as an `OCR_CONFIRMED`
+observation.
 
 ### External product catalog
 
@@ -197,7 +213,9 @@ adapter selected by `CATALOG_PROVIDER`:
 
 - `none` (default): local catalog only.
 - `open-facts`: Open Food Facts, Open Products Facts, Open Beauty Facts, and Open Pet Food Facts,
-  queried in that order. Set `OPEN_FACTS_USER_AGENT` to `AppName/Version (project contact email)`.
+  asked at once and preferred in that order, within `OPEN_FACTS_TIMEOUT` (2 s) for all of them; a
+  database that has not answered by then counts as failed and is retried after an hour. Set
+  `OPEN_FACTS_USER_AGENT` to `AppName/Version (project contact email)`.
 
 Answers are stored as provisional catalog products, and unknown codes are cached for seven days.
 An external catalog failure returns `found: false`, so the app continues with manual entry. Open
@@ -214,6 +232,75 @@ java -jar build/libs/*-SNAPSHOT.jar --spring.profiles.active=import \
 
 The import needs the same environment variables as a normal start, stores products exactly as
 lookups do, and stops when it finishes. Running it again updates the same products.
+
+### Label reading
+
+`POST /api/capture/label-readings` receives the lines the device's OCR read from one photographed
+shelf label (`SHELF_LABEL`) or produce sign (`PRODUCE_SIGN`), each with its box, and optionally a
+crop of the label. With `kind: AUTO` (one photograph button in the app), the server tells a shelf
+label from a produce sign and reports its choice in the answer's `kind`; a produce sign also
+returns `produceMatch`, the produce item it names. The crop is JPEG or WebP, base64, up to
+400 KB. The answer holds candidate prices (at most one `selected`), the printed unit price, the
+product name, brand and contents, the printed GTIN, a `confidence`, and warnings. Nothing read is
+stored or logged, and nothing read creates a catalog product.
+
+The reading also names the catalog product, so the app needs one request per photo. Send the
+barcode the device read in the photo as `printedBarcode`: the server looks it up as a scan would
+(`GET /api/catalog/lookup`) and returns the product as `catalogProduct` with `source: PRINTED_CODE`.
+Without it and without a scanned product, the GTIN read in the text is looked up instead
+(`source: LABEL_TEXT`). The lookup starts before the model is asked and the reading waits for it at
+most `CAPTURE_CATALOG_LOOKUP_TIMEOUT` (2 s); a slower lookup finishes in the background, so the
+product is in the catalog for the next scan. A `context.skuId` that is unknown or no longer active
+is ignored rather than refused.
+
+Deterministic rules always run. With `CAPTURE_INTERPRETER=llm`, a language model also reads the
+label through a provider-neutral layer (`integration/llm`); the provider is chosen by
+`CAPTURE_LLM_PROVIDER` (`gemini`, with `GEMINI_API_KEY` and `CAPTURE_GEMINI_MODEL`, default
+`gemini-3.5-flash-lite`). The model's reading is checked against the OCR text: a price the text does
+not show is never preselected (`PRICE_NOT_IN_TEXT`), a value printed as a unit or loyalty price
+keeps that role, and confidence is computed by the server. Timeouts (`CAPTURE_LLM_TIMEOUT`, 4 s),
+provider errors, a circuit breaker, and the limits `CAPTURE_LLM_USER_HOURLY` (20),
+`CAPTURE_LLM_USER_DAILY` (60) and `CAPTURE_LLM_GLOBAL_DAILY` (400) all fall back to the rules
+(`interpreter: RULES`) instead of failing.
+
+Every reading answers with a `Server-Timing` header (`rules`, `model`, `lookup`, `total`, in
+milliseconds), and the log line carries the same times.
+
+### Produce
+
+Loose fruits and vegetables are named from a reference list, not from the catalog:
+`GET /api/capture/produce` returns about 30 species and their varieties, with regional synonyms
+(macaxeira and aipim for mandioca), a category and the unit they are usually sold by. Send an item's
+`slug` as `produceSlug` when adding a line without `skuId` or `barcode`: the line takes the item's
+name unless `name` is sent, shows it under `produce`, and keeps its category in purchase history.
+An unknown slug returns 400 `UNKNOWN_PRODUCE_ITEM`.
+
+The app recognizes produce from a photo on the device; the photo never reaches the server.
+`GET /api/capture/models/produce` describes the model to run: its version, SHA-256 and size, the
+labels in output order (produce species plus `other`, "not found"), the input tensor and the
+probability thresholds for preselecting and suggesting. The active model is the bundle metadata in
+`src/main/resources/capture/produce-model/` (`manifest.json` and `labels.json`, copied unchanged
+from a release of the Mercado-ML repository): changing the model is a change to those files.
+When the version differs from the one in use, the app asks
+`GET /api/capture/models/produce/{version}/download` for a signed link, downloads the file without
+an Authorization header, and checks the SHA-256 before switching. With
+`PRODUCE_MODEL_STORE=github`, the server asks GitHub for that link with `GITHUB_MODELS_TOKEN`, a
+fine-grained token with read-only Contents access to `smart-mercado-project/Mercado-ML`; the file
+goes from GitHub to the device and never through this server. With the default `none`, the model is
+described but its download returns 503 `PRODUCE_MODEL_UNAVAILABLE`. Only the active version can be
+downloaded (404 `PRODUCE_MODEL_NOT_FOUND` otherwise).
+
+A line recognized from a photo is added with `entryMethod: PRODUCE_CAMERA`, the confirmed
+`produceSlug`, and `captureFeedback` (`modelVersion`, the model's top `suggestedLabel`, and its
+`confidence` from 0 to 1). The server stores that answer in `capture_events`, apart from the user and
+the line and with only the day, to measure how often the model's first answer is accepted.
+When the shopper renames the item, the line goes without `produceSlug` and still carries
+`captureFeedback`: the event is stored with no chosen item, which counts as a rejected suggestion.
+`captureFeedback` with any other entry method returns 400 `INVALID_CART_ITEM`.
+
+Use Gemini only on a Google Cloud project with billing enabled (the paid tier does not use prompts
+to improve Google products), and set a daily request quota on the Generative Language API as the
+hard spending cap; budget alerts only notify.
 
 ### Domain model
 
@@ -268,14 +355,17 @@ src/main/java/com/mercado/backend/
     repository/   accent-insensitive text search shared by catalog and history
   config/         Spring Security, OpenAPI, and clock configuration
   catalog/        products, SKUs, identifiers, lookup, search, and the external-catalog port
-  history/        purchase completion, purchases, and item history
+  history/        purchase completion, digital receipts, Smart History summary, and item history
   measurement/    dimensions, units, and unit conversion
   shopping/       shopping sessions, cart, pricing, and substitutions
   planning/model/ reusable shopping lists and list items
   pricing/        private price observations and normalized product comparisons
   user/           the authenticated user's profile (name and default budget)
+  capture/        label reading (rules, model validation, checks, interpreter port) and the
+                  produce reference list
   store/model/    store references
-  integration/    replaceable external-catalog adapters: openfacts/ and none/
+  integration/    replaceable adapters: openfacts/ and none/ (catalog), brevo/ (mail),
+                  llm/ (provider-neutral label prompt) and gemini/ (its Gemini client)
 src/main/resources/db/migration/
 src/main/resources/integration/openfacts/categories.yml  Open Facts tags to Mercadô categories
 tests/                     tests grouped by kind (see Build and tests)
@@ -299,14 +389,23 @@ Tests live in `tests/`, grouped by kind rather than by production package:
 ```text
 tests/java/com/mercado/backend/
   architecture/  ArchUnit dependency rules (layers and the external-catalog boundary)
-  unit/          pure domain logic: GTINs, unit conversion, cart pricing, Open Facts mapping
-  adapters/      the Open Facts adapter over real HTTP against a local server
+  unit/          pure domain logic: GTINs, unit conversion, cart pricing, Open Facts mapping,
+                 label reading rules, model validation, and usage limits
+  adapters/      the Open Facts and Gemini adapters over real HTTP against a local server
+  evaluation/    the manual label-reading evaluation (`./gradlew captureEval`)
+  migrations/    upgrades of databases that already ran earlier migrations
   flows/         HTTP flows against PostgreSQL (Testcontainers), one class per user journey
   support/       shared base class, request helpers, GTIN generator, fake external catalog
 tests/resources/openfacts/  responses recorded from the real Open Facts databases
+tests/resources/gemini/     Gemini-shaped responses for the Gemini client tests
+tests/resources/capture/labels/  recorded labels for the label-reading evaluation
 ```
 
 The flow tests start PostgreSQL with Testcontainers and exercise Flyway migrations, Hibernate schema validation, authentication, the shopping session and cart, catalog lookups through the catalog port, purchase completion, history, and substitutions. `PurchaseJourneyFlowTest` replays the prototype's screens request by request. Docker must be available to run these tests.
+
+To compare the rules and the language model on recorded labels, run `./gradlew captureEval`
+(with `GEMINI_API_KEY` set to include the model). It writes `build/reports/capture-eval.md` and is
+not part of `check`.
 
 Apply the configured Java formatter with:
 

@@ -1,5 +1,7 @@
 package com.mercado.backend.shopping.application;
 
+import com.mercado.backend.capture.application.ProduceCatalogService;
+import com.mercado.backend.capture.application.ProduceItemView;
 import com.mercado.backend.catalog.application.CatalogQueryService;
 import com.mercado.backend.catalog.application.SkuView;
 import com.mercado.backend.measurement.application.MeasurementUnitCatalog;
@@ -28,6 +30,7 @@ public class ShoppingSessionViews {
   private final CartItemSubstitutionRepository substitutions;
   private final SessionListItemRepository checklist;
   private final CatalogQueryService catalog;
+  private final ProduceCatalogService produceCatalog;
   private final CartPricing pricing;
   private final MeasurementUnitCatalog units;
 
@@ -37,6 +40,9 @@ public class ShoppingSessionViews {
             session.getId(), CartItemStatus.ACTIVE);
     Map<UUID, SkuView> skus =
         catalog.describe(active.stream().map(CartItem::getSkuId).filter(Objects::nonNull).toList());
+    Map<UUID, ProduceItemView> produce =
+        produceCatalog.describe(
+            active.stream().map(CartItem::getProduceItemId).filter(Objects::nonNull).toList());
 
     List<ShoppingSessionView.CartItemView> lines = new ArrayList<>();
     List<BigDecimal> totals = new ArrayList<>();
@@ -44,7 +50,11 @@ public class ShoppingSessionViews {
       BigDecimal lineTotal = pricing.lineTotal(item.details());
       totals.add(lineTotal);
       lines.add(
-          itemView(item, lineTotal, item.getSkuId() == null ? null : skus.get(item.getSkuId())));
+          itemView(
+              item,
+              lineTotal,
+              item.getSkuId() == null ? null : skus.get(item.getSkuId()),
+              item.getProduceItemId() == null ? null : produce.get(item.getProduceItemId())));
     }
     List<ShoppingSessionView.SubstitutionView> applied =
         substitutions
@@ -104,7 +114,7 @@ public class ShoppingSessionViews {
   }
 
   private ShoppingSessionView.CartItemView itemView(
-      CartItem item, BigDecimal lineTotal, SkuView sku) {
+      CartItem item, BigDecimal lineTotal, SkuView sku, ProduceItemView produce) {
     CartItemDetails details = item.details();
     return new ShoppingSessionView.CartItemView(
         item.getId(),
@@ -119,9 +129,12 @@ public class ShoppingSessionViews {
         units.byId(details.quantityUnitId()).code(),
         details.priceAmount(),
         units.byId(details.priceUnitId()).code(),
+        item.getEntryMethod(),
+        item.getPriceSource(),
         lineTotal,
         pricing.comparablePrice(details).orElse(null),
         sku == null ? null : sku.source(),
+        produce,
         sku != null && sku.contributedByShopper(),
         item.getAddedAt(),
         item.getUpdatedAt());

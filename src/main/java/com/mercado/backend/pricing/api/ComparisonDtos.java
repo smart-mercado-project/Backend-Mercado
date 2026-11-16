@@ -1,6 +1,7 @@
 package com.mercado.backend.pricing.api;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotEmpty;
@@ -37,7 +38,7 @@ public final class ComparisonDtos {
           UUID comparisonGroupId,
       @Schema(
               description =
-                  "Optional target unit code (such as KG or L). Inferred from the reference product when omitted.",
+                  "Optional target unit code (KG, L, UNIT, M or WASH). Inferred from the reference product when omitted.",
               example = "KG")
           @Size(max = 32)
           String comparisonUnit) {}
@@ -130,6 +131,17 @@ public final class ComparisonDtos {
           @Size(max = 32)
           String unit,
       Instant observedAt) {}
+
+  @Schema(
+      name = "RecordPriceObservationBatchRequest",
+      description =
+          "Several private price observations at once, such as the prices seen while comparing"
+              + " products on a shelf. All are recorded, or none.")
+  public record RecordPriceObservationBatchRequest(
+      @NotEmpty @Size(max = RECORD_BATCH_LIMIT) List<@Valid RecordPriceObservationRequest> items) {}
+
+  /** How many observations one batch may carry: a shelf comparison, not a price list. */
+  public static final int RECORD_BATCH_LIMIT = 20;
 
   @Schema(name = "PriceObservation")
   public record PriceObservationResponse(

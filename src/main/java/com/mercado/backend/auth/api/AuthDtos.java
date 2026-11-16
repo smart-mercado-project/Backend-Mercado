@@ -32,7 +32,15 @@ public final class AuthDtos {
               example = "200.50")
           @DecimalMin("0.00")
           @Digits(integer = 12, fraction = 2)
-          BigDecimal defaultBudgetAmount) {}
+          BigDecimal defaultBudgetAmount,
+      @Schema(
+              description =
+                  "Version of the terms of use and privacy policy the user accepted, as shown by"
+                      + " the app. Stored as received.",
+              example = "2026-11-07")
+          @NotBlank
+          @Size(max = 32)
+          String acceptedTermsVersion) {}
 
   @Schema(name = "VerifyRegistrationRequest", description = "Verifies a new user registration.")
   public record VerifyRegistrationRequest(
@@ -90,10 +98,31 @@ public final class AuthDtos {
           @Size(max = 254)
           String email) {}
 
-  @Schema(name = "ResetPasswordRequest", description = "Password reset token and new password.")
+  @Schema(
+      name = "VerifyResetCodeRequest",
+      description = "Checks a password-reset code before the new password is chosen.")
+  public record VerifyResetCodeRequest(
+      @Schema(description = "User email address.", example = "developer@example.test")
+          @NotBlank
+          @Email
+          @Size(max = 254)
+          String email,
+      @Schema(description = "6-digit code sent by email.", example = "483920")
+          @NotBlank
+          @Pattern(regexp = "\\d{6}")
+          String code) {}
+
+  @Schema(name = "ResetPasswordRequest", description = "Password-reset code and the new password.")
   public record ResetPasswordRequest(
-      @Schema(description = "Opaque password reset token received via email.") @NotBlank
-          String token,
+      @Schema(description = "User email address.", example = "developer@example.test")
+          @NotBlank
+          @Email
+          @Size(max = 254)
+          String email,
+      @Schema(description = "6-digit code sent by email.", example = "483920")
+          @NotBlank
+          @Pattern(regexp = "\\d{6}")
+          String code,
       @Schema(
               description =
                   "New password with at least 12 characters and no more than 72 UTF-8 bytes.")

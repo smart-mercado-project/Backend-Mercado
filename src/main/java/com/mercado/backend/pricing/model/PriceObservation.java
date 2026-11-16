@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -48,7 +49,7 @@ public class PriceObservation {
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
 
-  /** Records the price a shopper confirmed for a catalog SKU; private to that shopper. */
+  /** Records the price a shopper typed for a catalog SKU; private to that shopper. */
   public static PriceObservation recordedByShopper(
       UUID skuId,
       UUID storeId,
@@ -57,6 +58,30 @@ public class PriceObservation {
       UUID basisUnitId,
       UUID userId,
       Instant observedAt) {
+    return recordedByShopper(
+        skuId,
+        storeId,
+        amount,
+        basisQuantity,
+        basisUnitId,
+        userId,
+        observedAt,
+        PriceSource.USER_INPUT);
+  }
+
+  /**
+   * Records a price the shopper confirmed, either typed ({@code USER_INPUT}) or read from a shelf
+   * label and then confirmed ({@code OCR_CONFIRMED}).
+   */
+  public static PriceObservation recordedByShopper(
+      UUID skuId,
+      UUID storeId,
+      BigDecimal amount,
+      BigDecimal basisQuantity,
+      UUID basisUnitId,
+      UUID userId,
+      Instant observedAt,
+      PriceSource source) {
     PriceObservation observation = new PriceObservation();
     observation.id = UUID.randomUUID();
     observation.skuId = skuId;
@@ -64,7 +89,7 @@ public class PriceObservation {
     observation.amount = amount;
     observation.basisQuantity = basisQuantity;
     observation.basisUnitId = basisUnitId;
-    observation.source = PriceSource.USER_INPUT;
+    observation.source = Objects.requireNonNull(source, "source is required");
     observation.createdByUserId = userId;
     observation.observedAt = observedAt;
     observation.createdAt = observedAt;

@@ -132,6 +132,33 @@ Each user may have at most one ACTIVE shopping session. Completing or cancelling
 allows the user to start another trip. A partial unique index enforces this rule even when two
 requests attempt to start a session concurrently.
 
+### Client-generated IDs
+
+The app's offline queue may send a request again after losing its response, so session start and
+cart line creation accept an optional `id` chosen by the client. No column is added: the client ID
+becomes the row's primary key.
+
+- **Session start.** If the user already has a session with that ID, the API returns it with 200,
+  whatever its status, before checking for another ACTIVE session. A retried start therefore never
+  fails with `ACTIVE_SHOPPING_SESSION_EXISTS` because of its own first attempt. An ID that
+  identifies another user's session returns 409 `CLIENT_ID_CONFLICT`. Starts of one user are
+  serialized by locking the user's row, so two concurrent retries create one session and copy the
+  checklist once.
+- **Cart line.** The API locks the session first and then looks the ID up. The same ID in the same
+  session returns the session with 200 and changes nothing, even after the trip was completed or
+  cancelled. The first write wins: a different payload in the retry is ignored, and no catalog
+  check, checklist check, or capture event runs again. An ID used by a line of any other session,
+  of this user or another, returns 409 `CLIENT_ID_CONFLICT` without revealing that line.
+- A refused request creates nothing. A line refused with `CHECKLIST_ITEM_SKIPPED` can be sent again
+  with the same ID and without `sessionListItemId`.
+- Without an ID, the server generates one and every request creates a new row, as before. An
+  empty string counts as an absent ID (the JSON reader turns it into null), so it is not
+  idempotent; a value that is not a UUID returns 400 `MALFORMED_REQUEST`.
+- IDs share one namespace across users, so clients send random UUIDs (version 4). Any version is
+  accepted; a predictable value such as the nil UUID can only be used once.
+
+Substitutions, completion, and lists do not take client IDs; completion is already idempotent.
+
 ## session_list_items — checklist for one trip
 
 SessionListItem is a per-trip copy of a planned item, with a frozen name and optional planned
@@ -185,6 +212,7 @@ quantity and price basis along with display snapshots, whether the line has a ca
 | sku_id | UUID<br>optional<br>FK → skus.id / delete RESTRICT; price_observations.sku_id / delete RESTRICT | Optional catalog presentation. |
 | session_list_item_id | UUID<br>optional<br>FK → session_list_items.id / delete RESTRICT | Optional checklist entry this cart line addresses; it must belong to the same session. |
 | price_observation_id | UUID<br>optional<br>FK → price_observations.id / delete RESTRICT | Optional observation that provides context for the line's price; its SKU must match the cart line. Completion can create a separate dated observation. |
+| produce_item_id | UUID<br>optional<br>FK → produce_items.id / delete RESTRICT<br>CHECK | Produce item a line without a SKU names, such as "Tomate italiano"; never set together with sku_id. |
 | name_snapshot | VARCHAR(200)<br>required | Required name used in this session. |
 | brand_snapshot | VARCHAR(120)<br>optional | Optional brand used in this session. |
 | variant_snapshot | VARCHAR(160)<br>optional | Optional variant used in this session. |
@@ -196,6 +224,8 @@ quantity and price basis along with display snapshots, whether the line has a ca
 | price_basis_quantity | NUMERIC(18, 6)<br>required | Positive quantity to which price_amount applies. |
 | price_basis_unit_id | UUID<br>required<br>FK → measurement_units.id / delete RESTRICT | Unit for the price basis. |
 | status | VARCHAR(16)<br>required<br>default 'ACTIVE' | ACTIVE, REPLACED, or REMOVED. Only ACTIVE contributes to the current cart total. |
+| entry_method | VARCHAR(16)<br>required<br>default 'MANUAL'<br>CHECK | How the line's identity was filled in: MANUAL, BARCODE, CATALOG_SEARCH, HISTORY, SHELF_LABEL, PRODUCE_SIGN, PRODUCE_LIST, or PRODUCE_CAMERA. Set when the line is added and never changed. |
+| price_source | VARCHAR(16)<br>required<br>default 'MANUAL'<br>CHECK | How the price was filled in: MANUAL, SHELF_LABEL, or PRODUCE_SIGN. |
 | added_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the line was added. |
 | updated_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the line was last changed. |
 | version | BIGINT<br>required<br>default 0 | Concurrency marker used to detect conflicting updates. |
@@ -215,10 +245,65 @@ quantity and price basis along with display snapshots, whether the line has a ca
 - Only ACTIVE lines contribute to the current subtotal and are copied into PurchaseLine records.
 - A session-list reference and any price/SKU reference must remain consistent with the same
   shopping context.
+- `entry_method` and `price_source` are reported by the client, which alone knows how a field was
+  filled in; they feed product metrics and never affect totals or access. Lines added before they
+  existed are MANUAL. The defaults stay in the schema so that an older application version can
+  still insert lines; the application always writes both.
+- Changing `price_amount` without a new `price_source` makes the line MANUAL (the shopper corrected
+  the read price); sending the same price keeps the source. A replacement line carries its own
+  values, and the replaced line keeps its own.
 
 ShoppingListItem is the reusable plan; CartItem is a selected item in one active trip. A CartItem
 may link to a SessionListItem when it fulfills that trip's checklist, but it is never a replacement
 for the reusable ShoppingListItem.
+
+## produce_items — produce reference list
+
+ProduceItem names a loose fruit or vegetable so a manual cart line gets a real name and category
+without becoming a catalog SKU. A species row has `slug = species`; its varieties share the species
+("banana", "banana-prata", "banana-nanica"). The list is seeded by migration and read by the app
+through `GET /api/capture/produce`; produce signs are matched against names and synonyms.
+
+**One row represents:** one species or variety of produce.
+
+| Field | Stored form | Meaning |
+| --- | --- | --- |
+| id | UUID<br>required<br>PK | UUID identifying the item. |
+| slug | VARCHAR(60)<br>required<br>unique, CHECK | Stable key sent by clients as `produceSlug`. |
+| name | VARCHAR(120)<br>required | Display name used as the cart line name. |
+| species | VARCHAR(60)<br>required<br>CHECK | Species shared by its varieties; the label recognition models use. |
+| category_id | UUID<br>required<br>FK → categories.id / delete RESTRICT | Produce category copied into purchase history. |
+| default_unit_id | UUID<br>required<br>FK → measurement_units.id / delete RESTRICT | Unit the item is usually sold by (KG or UNIT); used when a sign prints no unit. |
+| aliases | TEXT[]<br>required<br>default '{}' | Regional synonyms, lowercase and accent-free (macaxeira, aipim). |
+| sort_order | INTEGER<br>required | Display order: a species before its varieties. |
+| active | BOOLEAN<br>required | Inactive items are not listed and cannot name new lines. |
+
+- A line names either a SKU or a produce item (`ck_cart_items_sku_or_produce`).
+- Completion copies the produce item's category into the purchase line snapshot.
+
+## capture_events — produce model answers
+
+CaptureEvent records what the on-device produce model suggested for a photo and the produce item the
+shopper confirmed, to measure the model in real use (how often its top answer is accepted). The app
+sends it as `captureFeedback` with a cart line whose `entryMethod` is `PRODUCE_CAMERA`; it is
+written in the same transaction as the line, or the replacement line of a substitution.
+
+**One row represents:** one cart line added from a photo of produce.
+
+| Field | Stored form | Meaning |
+| --- | --- | --- |
+| id | UUID<br>required<br>PK | UUID identifying the event. |
+| model_version | VARCHAR(40)<br>required<br>CHECK | Version of the model that ran on the device, such as `produce-v1`. |
+| suggested_label | VARCHAR(60)<br>required<br>CHECK | The model's top label: a species, or `other` ("not found"). |
+| confidence | NUMERIC(5,4)<br>required<br>CHECK 0 to 1 | The model's probability for that label. |
+| chosen_produce_item_id | UUID<br>optional<br>FK → produce_items.id / delete SET NULL | Produce item the shopper confirmed; its species against `suggested_label` tells whether the top answer was accepted. |
+| recorded_on | DATE<br>required | UTC day of the line. |
+
+- No user, session, cart line, or photo is stored. Only the day is kept, so a row cannot be joined
+  back to a cart line by its time.
+- Application rule: `captureFeedback` requires `entryMethod = PRODUCE_CAMERA`; otherwise the line
+  is rejected with 400 `INVALID_CART_ITEM`. A line without a `produceSlug` (the shopper renamed the
+  item) records the event with `chosen_produce_item_id` null: a rejected suggestion.
 
 ## cart_item_substitutions — substitution history
 
@@ -278,6 +363,12 @@ The database also does not validate unit dimension or selling-mode compatibility
 quantitative checklist fulfillment, or run the complete substitution use case. Those operations
 must use the domain rules above; applying or reversing a substitution must update both cart lines
 and its audit row atomically.
+
+The primary key makes a client-generated ID unique across all users, but it cannot tell a retry
+from a collision. The application checks, under the session lock (cart lines) or the user lock
+(session start), that a reused ID belongs to the same session and user before answering 200, and
+it must check before saving: an entity with an assigned ID is saved with a JPA merge, which would
+overwrite an existing row with that ID.
 
 ## See also
 

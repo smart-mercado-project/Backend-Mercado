@@ -27,6 +27,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-restclient")
+    implementation("com.github.ben-manes.caffeine:caffeine")
     implementation(libs.springdoc.scalar)
     implementation(libs.micrometer.prometheus)
     runtimeOnly(libs.postgresql)
@@ -59,6 +60,31 @@ sourceSets {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+}
+
+tasks.test {
+    useJUnitPlatform { excludeTags("capture-eval") }
+}
+
+// Manual evaluation of label reading on tests/resources/capture/labels; calls the real model when
+// GEMINI_API_KEY is set. Not part of check: it costs money and its results vary.
+val captureEval by tasks.registering(Test::class) {
+    group = "verification"
+    description = "Compares rule-based and LLM label reading on recorded labels."
+    testClassesDirs =
+        sourceSets.test
+            .get()
+            .output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { includeTags("capture-eval") }
+    outputs.upToDateWhen { false }
+    environment(
+        "CAPTURE_EVAL_REPORT",
+        layout.buildDirectory
+            .file("reports/capture-eval.md")
+            .get()
+            .asFile.path,
+    )
 }
 
 tasks.register("resolveAllDependencies") {

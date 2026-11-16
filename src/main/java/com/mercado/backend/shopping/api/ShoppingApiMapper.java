@@ -1,16 +1,19 @@
 package com.mercado.backend.shopping.api;
 
+import com.mercado.backend.capture.application.CaptureFeedback;
 import com.mercado.backend.catalog.application.SkuView;
 import com.mercado.backend.common.api.Decimals;
 import com.mercado.backend.shopping.application.ShoppingCommands;
 import com.mercado.backend.shopping.application.ShoppingSessionView;
+import com.mercado.backend.shopping.model.CartPriceSource;
+import com.mercado.backend.shopping.model.EntryMethod;
 import org.springframework.stereotype.Component;
 
 @Component
 public class ShoppingApiMapper {
   public ShoppingCommands.StartShoppingSession toCommand(ShoppingDtos.StartSessionRequest request) {
     return new ShoppingCommands.StartShoppingSession(
-        request.budgetAmount(), request.shoppingListId());
+        request.id(), request.budgetAmount(), request.shoppingListId());
   }
 
   public ShoppingCommands.ChangeBudget toCommand(ShoppingDtos.UpdateSessionRequest request) {
@@ -20,6 +23,7 @@ public class ShoppingApiMapper {
 
   public ShoppingCommands.AddCartItem toCommand(ShoppingDtos.AddCartItemRequest request) {
     return new ShoppingCommands.AddCartItem(
+        request.id(),
         request.skuId(),
         request.barcode(),
         request.sessionListItemId(),
@@ -30,7 +34,18 @@ public class ShoppingApiMapper {
         request.quantity(),
         request.unit(),
         request.priceAmount(),
-        request.priceUnit());
+        request.priceUnit(),
+        request.entryMethod() == null ? null : EntryMethod.valueOf(request.entryMethod()),
+        priceSource(request.priceSource()),
+        request.produceSlug(),
+        toCommand(request.captureFeedback()));
+  }
+
+  private CaptureFeedback toCommand(ShoppingDtos.CaptureFeedbackRequest feedback) {
+    return feedback == null
+        ? null
+        : new CaptureFeedback(
+            feedback.modelVersion(), feedback.suggestedLabel(), feedback.confidence());
   }
 
   public ShoppingCommands.UpdateCartItem toCommand(ShoppingDtos.UpdateCartItemRequest request) {
@@ -42,7 +57,9 @@ public class ShoppingApiMapper {
         request.quantity(),
         request.unit(),
         request.priceAmount(),
-        request.priceUnit());
+        request.priceUnit(),
+        priceSource(request.priceSource()),
+        request.produceSlug());
   }
 
   public ShoppingDtos.SessionResponse toResponse(ShoppingSessionView view) {
@@ -64,6 +81,11 @@ public class ShoppingApiMapper {
             Decimals.money(view.summary().remainingAmount()),
             view.summary().budgetUsedPercent(),
             view.summary().overBudget()));
+  }
+
+  /** Values were checked against the allowed list by Bean Validation. */
+  private static CartPriceSource priceSource(String value) {
+    return value == null ? null : CartPriceSource.valueOf(value);
   }
 
   private ShoppingCommands.PackageContent toCommand(ShoppingDtos.PackageContentRequest content) {
@@ -88,12 +110,18 @@ public class ShoppingApiMapper {
         item.unitCode(),
         Decimals.money(item.priceAmount()),
         item.priceUnitCode(),
+        item.entryMethod().name(),
+        item.priceSource().name(),
         Decimals.money(item.lineTotal()),
         item.comparablePrice() == null
             ? null
             : new ShoppingDtos.PriceResponse(
                 Decimals.money(item.comparablePrice().amount()), item.comparablePrice().unitCode()),
         toResponse(item.source()),
+        item.produce() == null
+            ? null
+            : new ShoppingDtos.ProduceResponse(
+                item.produce().slug(), item.produce().name(), item.produce().species()),
         item.skuId() == null ? null : item.contributedByShoppers(),
         item.addedAt(),
         item.updatedAt());

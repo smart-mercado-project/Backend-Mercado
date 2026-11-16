@@ -85,9 +85,67 @@ class CartPricingTest {
   }
 
   @Test
-  void noComparablePriceWithoutMeasuredContent() {
-    assertThat(pricing.comparablePrice(line("4.99", "2", Units.UNIT, Units.UNIT))).isEmpty();
-    assertThat(pricing.comparablePrice(packaged("8.00", "1", "12", Units.UNIT))).isEmpty();
+  void countedContentIsComparedPerUnit() {
+    CartPricing.ComparablePrice perEgg =
+        pricing.comparablePrice(packaged("14.40", "1", "12", Units.UNIT)).orElseThrow();
+    assertThat(perEgg.amount()).isEqualByComparingTo("1.20");
+    assertThat(perEgg.unitCode()).isEqualTo("UNIT");
+  }
+
+  @Test
+  void anItemPricedEachIsComparedPerUnit() {
+    CartPricing.ComparablePrice perMango =
+        pricing.comparablePrice(line("4.99", "2", Units.UNIT, Units.UNIT)).orElseThrow();
+    assertThat(perMango.amount()).isEqualByComparingTo("4.99");
+    assertThat(perMango.unitCode()).isEqualTo("UNIT");
+  }
+
+  @Test
+  void contentsComeBeforeACountPriceUnit() {
+    // Bought "each", but each is a 500 g bag: the kilo is what compares.
+    CartItemDetails bag =
+        new CartItemDetails(
+            null,
+            "Item",
+            null,
+            null,
+            new BigDecimal("500"),
+            Units.G.id(),
+            BigDecimal.ONE,
+            Units.UNIT.id(),
+            new BigDecimal("4.50"),
+            Units.UNIT.id());
+
+    CartPricing.ComparablePrice perKg = pricing.comparablePrice(bag).orElseThrow();
+    assertThat(perKg.amount()).isEqualByComparingTo("9.00");
+    assertThat(perKg.unitCode()).isEqualTo("KG");
+  }
+
+  @Test
+  void lengthIsComparedPerMetre() {
+    CartPricing.ComparablePrice perMetre =
+        pricing.comparablePrice(packaged("18.90", "1", "120", Units.M)).orElseThrow();
+    assertThat(perMetre.amount()).isEqualByComparingTo("0.16");
+    assertThat(perMetre.unitCode()).isEqualTo("M");
+
+    CartPricing.ComparablePrice fromCentimetres =
+        pricing.comparablePrice(packaged("18.90", "1", "12000", Units.CM)).orElseThrow();
+    assertThat(fromCentimetres.amount()).isEqualByComparingTo("0.16");
+    assertThat(fromCentimetres.unitCode()).isEqualTo("M");
+  }
+
+  @Test
+  void washesAreComparedPerWash() {
+    CartPricing.ComparablePrice perWash =
+        pricing.comparablePrice(packaged("26.90", "1", "40", Units.WASH)).orElseThrow();
+    assertThat(perWash.amount()).isEqualByComparingTo("0.67");
+    assertThat(perWash.unitCode()).isEqualTo("WASH");
+  }
+
+  @Test
+  void packagesAndServingsDoNotSayWhatIsInside() {
+    assertThat(pricing.comparablePrice(line("4.99", "2", Units.PACKAGE, Units.PACKAGE))).isEmpty();
+    assertThat(pricing.comparablePrice(packaged("8.00", "1", "4", Units.SERVING))).isEmpty();
   }
 
   @Test

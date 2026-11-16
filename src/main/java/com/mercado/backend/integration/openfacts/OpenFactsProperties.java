@@ -11,8 +11,9 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Open Facts adapter settings. Databases are queried in the listed order and the first match wins.
- * Open Facts asks every client to identify itself with {@code AppName/Version (contact email)}.
+ * Open Facts adapter settings. Databases are asked at once; in the listed order, the first match
+ * wins. {@code timeout} bounds the whole lookup, all databases together. Open Facts asks every
+ * client to identify itself with {@code AppName/Version (contact email)}.
  */
 @Validated
 @ConfigurationProperties("app.catalog.open-facts")

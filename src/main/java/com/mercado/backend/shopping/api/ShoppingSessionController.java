@@ -5,6 +5,7 @@ import com.mercado.backend.common.application.InvalidOperationException;
 import com.mercado.backend.shopping.application.ChecklistService;
 import com.mercado.backend.shopping.application.ShoppingSessionService;
 import com.mercado.backend.shopping.application.ShoppingSessionView;
+import com.mercado.backend.shopping.application.ShoppingSessionWrite;
 import com.mercado.backend.shopping.model.ChecklistStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -50,20 +51,30 @@ public class ShoppingSessionController {
   @ApiResponses({
     @ApiResponse(responseCode = "201", description = "Session started."),
     @ApiResponse(
+        responseCode = "200",
+        description =
+            "The `id` already identifies a session of this user. That session is returned "
+                + "whatever its status, and nothing changes."),
+    @ApiResponse(
         responseCode = "400",
         description = "`VALIDATION_FAILED`.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
     @ApiResponse(
         responseCode = "409",
-        description = "`ACTIVE_SHOPPING_SESSION_EXISTS`.",
+        description =
+            "`ACTIVE_SHOPPING_SESSION_EXISTS`, or `CLIENT_ID_CONFLICT` (the `id` identifies "
+                + "another user's session).",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
   })
   public ResponseEntity<ShoppingDtos.SessionResponse> start(
       @AuthenticationPrincipal Jwt jwt,
       @Valid @RequestBody ShoppingDtos.StartSessionRequest request) {
-    ShoppingSessionView view = sessions.start(userId(jwt), mapper.toCommand(request));
-    return ResponseEntity.created(URI.create("/api/shopping-sessions/" + view.id()))
-        .body(mapper.toResponse(view));
+    ShoppingSessionWrite result = sessions.start(userId(jwt), mapper.toCommand(request));
+    ShoppingSessionView view = result.session();
+    return result.created()
+        ? ResponseEntity.created(URI.create("/api/shopping-sessions/" + view.id()))
+            .body(mapper.toResponse(view))
+        : ResponseEntity.ok(mapper.toResponse(view));
   }
 
   @GetMapping("/active")

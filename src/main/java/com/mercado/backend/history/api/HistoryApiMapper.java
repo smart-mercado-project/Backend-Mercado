@@ -2,6 +2,7 @@ package com.mercado.backend.history.api;
 
 import com.mercado.backend.common.api.Decimals;
 import com.mercado.backend.history.application.ItemHistoryService;
+import com.mercado.backend.history.application.PurchaseHistorySummaryView;
 import com.mercado.backend.history.application.PurchaseView;
 import java.math.BigDecimal;
 import org.springframework.stereotype.Component;
@@ -17,13 +18,38 @@ public class HistoryApiMapper {
         Decimals.money(purchase.budgetAmount()),
         Decimals.money(purchase.totalAmount()),
         Decimals.money(purchase.remainingAmount()),
+        toResponse(purchase.budgetResult()),
         purchase.lineCount(),
+        purchase.categoryComposition() == null
+            ? null
+            : purchase.categoryComposition().stream().map(this::toResponse).toList(),
         purchase.lines() == null ? null : purchase.lines().stream().map(this::toResponse).toList(),
         purchase.shoppingListId(),
         purchase.shoppingListName(),
         purchase.checklist() == null
             ? null
             : purchase.checklist().stream().map(this::toResponse).toList());
+  }
+
+  public HistoryDtos.PurchaseHistorySummaryResponse toResponse(PurchaseHistorySummaryView summary) {
+    return new HistoryDtos.PurchaseHistorySummaryResponse(
+        new HistoryDtos.PeriodWindowResponse(
+            summary.period().preset(),
+            summary.period().from(),
+            summary.period().to(),
+            summary.period().previousFrom(),
+            summary.period().previousTo()),
+        summary.currency(),
+        Decimals.money(summary.totalSpent()),
+        Decimals.money(summary.averagePerPurchase()),
+        summary.purchaseCount(),
+        summary.totalItems(),
+        toResponse(summary.changeFromPreviousPeriod()),
+        summary.monthlySeries().stream().map(this::toResponse).toList(),
+        new HistoryDtos.InsightsResponse(
+            toResponse(summary.insights().spendingChange()),
+            summary.insights().topCategories().stream().map(this::toResponse).toList(),
+            toResponse(summary.insights().largestPriceIncrease())));
   }
 
   public HistoryDtos.HistoryItemResponse toResponse(ItemHistoryService.HistoryItem item) {
@@ -39,6 +65,57 @@ public class HistoryApiMapper {
             item.lastPriceObservedAt()),
         item.timesPurchased(),
         item.lastPurchasedAt());
+  }
+
+  private HistoryDtos.BudgetResultResponse toResponse(PurchaseView.BudgetResult result) {
+    return result == null
+        ? null
+        : new HistoryDtos.BudgetResultResponse(
+            result.status().name(), result.overBudget(), Decimals.money(result.amount()));
+  }
+
+  private HistoryDtos.CategoryShareResponse toResponse(PurchaseView.CategoryShare share) {
+    return new HistoryDtos.CategoryShareResponse(
+        share.categoryId(),
+        share.categoryName(),
+        share.categoryPath(),
+        share.uncategorized(),
+        share.itemCount(),
+        Decimals.money(share.amount()),
+        Decimals.money(share.sharePercent()));
+  }
+
+  private HistoryDtos.PeriodChangeResponse toResponse(PurchaseHistorySummaryView.PeriodChange c) {
+    return new HistoryDtos.PeriodChangeResponse(
+        Decimals.money(c.currentTotalSpent()),
+        Decimals.money(c.previousTotalSpent()),
+        Decimals.money(c.differenceAmount()),
+        Decimals.money(c.changePercent()),
+        c.direction().name());
+  }
+
+  private HistoryDtos.MonthlySpendResponse toResponse(PurchaseHistorySummaryView.MonthlySpend m) {
+    return new HistoryDtos.MonthlySpendResponse(
+        m.month(), Decimals.money(m.totalSpent()), m.purchaseCount(), m.totalItems());
+  }
+
+  private HistoryDtos.PriceIncreaseInsightResponse toResponse(
+      PurchaseHistorySummaryView.PriceIncreaseInsight insight) {
+    return insight == null
+        ? null
+        : new HistoryDtos.PriceIncreaseInsightResponse(
+            insight.skuId(),
+            insight.name(),
+            insight.brand(),
+            insight.variant(),
+            quantity(insight.packageQuantity(), insight.packageUnitCode()),
+            insight.priceUnitCode(),
+            Decimals.money(insight.earlierPriceAmount()),
+            insight.earlierObservedAt(),
+            Decimals.money(insight.laterPriceAmount()),
+            insight.laterObservedAt(),
+            Decimals.money(insight.increaseAmount()),
+            Decimals.money(insight.increasePercent()));
   }
 
   private HistoryDtos.LineResponse toResponse(PurchaseView.Line line) {

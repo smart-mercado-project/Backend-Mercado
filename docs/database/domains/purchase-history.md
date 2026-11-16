@@ -28,9 +28,21 @@ these records.
    and marks the session `COMPLETED`. Manual lines have no SKU and create no observation. Any
    failure rolls the transaction back. The first completion returns `201`; a retry returns the
    existing purchase with `200`.
-3. `GET /api/purchases` returns paged summaries and line counts. `GET /api/purchases/{purchaseId}`
-   returns purchase-line snapshots and resolves their unit codes from reference data; it does not
-   reload historical descriptions from the current catalog.
+3. `GET /api/purchases` returns paged digital receipt summaries (filtered optionally by preset
+   `period` `7D`, `30D`, `3M`, `6M`, `1Y` or explicit `from`/`to` dates) with `totalAmount`
+   derived from `purchase_lines`, `budgetResult` (`WITHIN_BUDGET` or `OVER_BUDGET` and the
+   non-negative difference), and `categoryComposition` grouped by category snapshots (with lines
+   lacking a category grouped under `Uncategorized`). `GET /api/purchases/{purchaseId}` adds the
+   purchase-line snapshots and resolves their unit codes from reference data; it does not reload
+   historical descriptions from the current catalog. Store data is not exposed on purchase
+   responses.
+4. `GET /api/purchases/summary` computes Smart History overview metrics on the fly using
+   `BigDecimal` over the authenticated user's stored `purchases` and `purchase_lines` (defaulting
+   to `30D`): period `totalSpent`, change against the immediately preceding period of equal
+   length, `averagePerPurchase`, `purchaseCount`, `totalItems`, a chronological 6-month UTC
+   spending series, and rule-based insights (`spendingChange`, `topCategories`, and
+   `largestPriceIncrease` across purchases in the period). Empty periods return zeros rather than
+   errors, and no derived summary totals are persisted.
 
 ![Purchase completion and write flow](../../diagrams/purchase-completion-flow.svg)
 
@@ -112,6 +124,8 @@ cart line, but both its source cart link and its catalog SKU are optional to pre
   do not rewrite the past.
 - Category snapshots preserve the classification used for historical analysis when a hierarchy is
   reorganized. When present, `category_path_snapshot` records the displayed path at purchase time.
+  A catalog line takes its product's category; a produce line (no SKU, linked to a produce item)
+  takes the produce item's category, such as "Produce > Fruits".
 - source_cart_item_id is optional because not every historical line must originate from a
   catalog-resolved cart row.
 - A source cart line may appear at most once in a given purchase.
@@ -140,12 +154,17 @@ The purchase total equals the sum of its already-rounded line totals. Monetary c
 ## Analytics boundaries
 
 - Purchase lines represent actual recorded outlay, not a comparison estimate.
-- Price observations are time-bound evidence. Any comparison using an older observation must
-  preserve its observation time and must not present it as a guaranteed current price.
-- Manual items remain usable in history even when no SKU exists.
-- Category and SKU analysis can be derived from snapshots and references; catalog changes must not
-  silently rewrite old purchases.
-- Remaining under budget must not be reported as substitution savings.
+- Summary totals, monthly spending series, receipt totals, budget results, category composition,
+  and rule-based insights are derived at read time with `BigDecimal` from `purchase_lines` and
+  `purchases`; no derived summary aggregate is persisted.
+- Price observations and historical purchase-line prices are time-bound evidence. Any insight or
+  comparison using historical prices preserves their observation timestamps and never presents them
+  as guaranteed current prices.
+- Manual items remain usable in history, category composition (`Uncategorized`), and rule-based
+  price-increase insights even when no SKU exists.
+- Category and SKU analysis is derived strictly from snapshots and references; catalog changes must
+  not silently rewrite old purchases.
+- Remaining under budget (`WITHIN_BUDGET`) must not be reported as substitution savings.
 - A historical price observation is not proof of a current price.
 
 ## What the database guarantees

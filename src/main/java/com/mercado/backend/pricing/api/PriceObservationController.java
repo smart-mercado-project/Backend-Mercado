@@ -1,7 +1,12 @@
 package com.mercado.backend.pricing.api;
 
+import com.mercado.backend.common.api.ApiProblemDetail;
 import com.mercado.backend.pricing.application.PriceObservationService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -43,6 +48,40 @@ public class PriceObservationController {
       @Valid @RequestBody ComparisonDtos.RecordPriceObservationRequest request) {
     return mapper.toResponse(
         observations.record(UUID.fromString(jwt.getSubject()), mapper.toCommand(request)));
+  }
+
+  @PostMapping("/batch")
+  @ResponseStatus(HttpStatus.CREATED)
+  @Operation(
+      summary = "Record several private price observations",
+      description =
+          "Records up to "
+              + ComparisonDtos.RECORD_BATCH_LIMIT
+              + " dated shelf-price observations at once, such as the prices seen while comparing"
+              + " products, private to the authenticated user. All are recorded, or none: an"
+              + " unknown SKU answers 404 and records nothing.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "201", description = "All observations recorded."),
+    @ApiResponse(
+        responseCode = "400",
+        description = "Empty, too many, or an invalid observation.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
+    @ApiResponse(
+        responseCode = "404",
+        description = "An observation names an unknown SKU; none was recorded.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
+  })
+  public ComparisonDtos.PriceObservationListResponse recordAll(
+      @AuthenticationPrincipal Jwt jwt,
+      @Valid @RequestBody ComparisonDtos.RecordPriceObservationBatchRequest request) {
+    return new ComparisonDtos.PriceObservationListResponse(
+        observations
+            .recordAll(
+                UUID.fromString(jwt.getSubject()),
+                request.items().stream().map(mapper::toCommand).toList())
+            .stream()
+            .map(mapper::toResponse)
+            .toList());
   }
 
   @GetMapping

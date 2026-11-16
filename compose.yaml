@@ -53,6 +53,15 @@ services:
       CATALOG_PROVIDER: ${CATALOG_PROVIDER:-none}
       OPEN_FACTS_USER_AGENT: ${OPEN_FACTS_USER_AGENT:-Mercado/0.1 (mercado-dev@example.com)}
       MAIL_PROVIDER: ${MAIL_PROVIDER:-none}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:-no-reply@mercadobackend.app}
+      BREVO_SENDER_NAME: ${BREVO_SENDER_NAME:-Mercadô}
+      CAPTURE_INTERPRETER: ${CAPTURE_INTERPRETER:-rules}
+      CAPTURE_LLM_PROVIDER: ${CAPTURE_LLM_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      PRODUCE_MODEL_STORE: ${PRODUCE_MODEL_STORE:-none}
+      GITHUB_MODELS_TOKEN: ${GITHUB_MODELS_TOKEN:-}
+      CAPTURE_GEMINI_MODEL: ${CAPTURE_GEMINI_MODEL:-gemini-3.5-flash-lite}
     ports:
       - "${API_PORT:-18080}:8080"
     depends_on:

@@ -1,0 +1,10 @@
+{
+  "candidates": [
+    {
+      "content": { "role": "model", "parts": [ { "text": "{\"notALabel\":false,\"prices\":[{\"amou" } ] },
+      "finishReason": "MAX_TOKENS",
+      "index": 0
+    }
+  ],
+  "usageMetadata": { "promptTokenCount": 958, "candidatesTokenCount": 512, "totalTokenCount": 1470 }
+}

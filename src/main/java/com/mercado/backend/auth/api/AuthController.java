@@ -49,12 +49,16 @@ public class AuthController {
       summary = "Register",
       description =
           "Starts the registration. Sends a 6-digit verification code to the given email. "
-              + "The user is only created after the code is confirmed in `/register/verify`.")
+              + "The user is only created after the code is confirmed in `/register/verify`. "
+              + "`acceptedTermsVersion` is required: it records which version of the terms of "
+              + "use and privacy policy the user accepted, and is stored as received.")
   @ApiResponses({
     @ApiResponse(responseCode = "202", description = "Verification code sent."),
     @ApiResponse(
         responseCode = "400",
-        description = "Request validation failed or the password exceeds the supported byte limit.",
+        description =
+            "Request validation failed (including a missing terms acceptance) or the password "
+                + "exceeds the supported byte limit.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
     @ApiResponse(
         responseCode = "409",
@@ -249,12 +253,14 @@ public class AuthController {
   @Operation(
       summary = "Forgot password",
       description =
-          "Generates a time-limited password reset token and sends an email to the user if the "
-              + "account exists. Always returns 200 OK to prevent user enumeration.")
+          "Emails a 6-digit password-reset code, valid for 10 minutes, if the account exists. "
+              + "Calling it again sends a new code and invalidates the previous one. A code is not "
+              + "sent within 30 seconds of the previous one or after 5 codes in one hour. Always "
+              + "returns 200 OK so the response does not reveal whether the account exists.")
   @ApiResponses({
     @ApiResponse(
         responseCode = "200",
-        description = "Reset request accepted. An email is sent if the account exists."),
+        description = "Request accepted. A code is emailed if the account exists."),
     @ApiResponse(
         responseCode = "400",
         description = "Request validation failed.",
@@ -266,23 +272,47 @@ public class AuthController {
     return ResponseEntity.ok().build();
   }
 
+  @PostMapping("/verify-reset-code")
+  @Operation(
+      summary = "Verify password-reset code",
+      description =
+          "Checks a password-reset code so the app can ask for the new password. The code is not "
+              + "consumed. A wrong code uses up one of 5 attempts; after that, a new code must be "
+              + "requested.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "204", description = "The code is valid."),
+    @ApiResponse(
+        responseCode = "400",
+        description =
+            "Request validation failed, or `INVALID_RESET_CODE`: the code is wrong, expired, out "
+                + "of attempts, or no code exists for the email.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
+  })
+  public ResponseEntity<Void> verifyResetCode(
+      @Valid @RequestBody AuthDtos.VerifyResetCodeRequest request) {
+    authService.verifyPasswordResetCode(mapper.toCommand(request));
+    return ResponseEntity.noContent().build();
+  }
+
   @PostMapping("/reset-password")
   @Operation(
       summary = "Reset password",
       description =
-          "Validates a time-limited reset token, updates the user's password, and revokes active sessions.")
+          "Validates the password-reset code, replaces the password, consumes the code, and "
+              + "revokes every active session of the user.")
   @ApiResponses({
-    @ApiResponse(responseCode = "200", description = "Password reset successfully."),
+    @ApiResponse(responseCode = "204", description = "Password replaced."),
     @ApiResponse(
         responseCode = "400",
         description =
-            "The token is invalid, expired, already consumed, or the password is invalid.",
+            "Request validation failed, `PASSWORD_TOO_LONG`, or `INVALID_RESET_CODE`: the code is "
+                + "wrong, expired, out of attempts, or no code exists for the email.",
         content = @Content(schema = @Schema(implementation = ApiProblemDetail.class)))
   })
   public ResponseEntity<Void> resetPassword(
       @Valid @RequestBody AuthDtos.ResetPasswordRequest request) {
     authService.resetPassword(mapper.toCommand(request));
-    return ResponseEntity.ok().build();
+    return ResponseEntity.noContent().build();
   }
 
   private ResponseEntity<TokenResponse> issueResponse(

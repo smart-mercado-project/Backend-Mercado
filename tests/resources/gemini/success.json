@@ -1,0 +1,22 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          { "text": "Reading the label.", "thought": true },
+          { "text": "{\"notALabel\":false,\"prices\":[{\"amount\":\"4.79\",\"type\":\"REGULAR\"}],\"unitPrice\":{\"amount\":\"23.95\",\"unit\":\"KG\"},\"name\":\"Biscoito Amanteigado Triplo\",\"brand\":\"Vitarella\",\"packageQuantity\":\"200\",\"packageUnit\":\"G\",\"multibuy\":false}" }
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 958,
+    "candidatesTokenCount": 71,
+    "thoughtsTokenCount": 12,
+    "totalTokenCount": 1041
+  },
+  "modelVersion": "gemini-3.5-flash-lite"
+}

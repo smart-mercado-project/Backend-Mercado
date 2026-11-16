@@ -2,6 +2,7 @@ package com.mercado.backend.integration.openfacts;
 
 import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.Optional;
 import org.springframework.http.HttpHeaders;
@@ -21,8 +22,15 @@ class OpenFactsClient {
   private final RestClient http;
   private final JsonMapper json;
 
+  /** A host that does not accept the connection by then is down; no need to wait for the rest. */
+  private static final Duration MAX_CONNECT_TIMEOUT = Duration.ofSeconds(1);
+
   OpenFactsClient(OpenFactsProperties properties, RestClient.Builder builder, JsonMapper json) {
-    HttpClient httpClient = HttpClient.newBuilder().connectTimeout(properties.timeout()).build();
+    Duration connectTimeout =
+        properties.timeout().compareTo(MAX_CONNECT_TIMEOUT) < 0
+            ? properties.timeout()
+            : MAX_CONNECT_TIMEOUT;
+    HttpClient httpClient = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
     JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
     requestFactory.setReadTimeout(properties.timeout());
     this.http =

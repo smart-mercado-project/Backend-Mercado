@@ -153,6 +153,7 @@ def register_and_verify(email, password):
         "fullName": "Smoke Tester",
         "email": email,
         "password": password,
+        "acceptedTermsVersion": "2026-11-07",
     }, expected=202)
     request("/api/authentication/login", "POST", {"email": email, "password": password}, expected=401)
 
@@ -174,7 +175,7 @@ def register_and_verify(email, password):
 
 
 def shopping_flow():
-    """Start a budgeted trip, add a manual item, complete it, and find it in the history."""
+    """Read a shelf label, add its item to a budgeted trip, complete it, and find it in the history."""
     email = f"smoke-{time.time_ns()}@example.test"
     user = register_and_verify(email, "smoke-test-password")
     token = user["accessToken"]
@@ -185,6 +186,29 @@ def shopping_flow():
     units = json.loads(request("/api/measurement-units", token=token))
     assert any(unit["code"] == "PACKAGE" for unit in units["items"]), "PACKAGE unit is missing"
 
+    reading = json.loads(request("/api/capture/label-readings", "POST", {
+        "kind": "SHELF_LABEL",
+        "lines": [
+            {"text": "CAFE PILAO TRAD 500G", "box": {"left": 10, "top": 8, "width": 300, "height": 18}},
+            {"text": "R$ 13,90", "box": {"left": 90, "top": 40, "width": 140, "height": 44}},
+            {"text": "R$ 27,80/KG", "box": {"left": 10, "top": 96, "width": 200, "height": 14}},
+        ],
+    }, token=token))
+    selected = [price for price in reading["prices"] if price["selected"]]
+    assert selected and selected[0]["amount"] == "13.90", f"Unexpected label reading: {reading}"
+    assert reading["priceConsistency"] == "MATCHES", f"Unexpected label check: {reading}"
+
+    produce = json.loads(request("/api/capture/produce", token=token))
+    mandioca = next(item for item in produce["items"] if item["slug"] == "mandioca")
+    assert "macaxeira" in mandioca["aliases"], f"Produce synonyms missing: {mandioca}"
+    sign = json.loads(request("/api/capture/label-readings", "POST", {
+        "kind": "AUTO",
+        "lines": [{"text": "TOMATE ITALIANO R$ 7,49 KG",
+                   "box": {"left": 10, "top": 0, "width": 300, "height": 30}}],
+    }, token=token))
+    assert sign["kind"] == "PRODUCE_SIGN", f"Sign not recognized: {sign}"
+    assert sign["produceMatch"]["slug"] == "tomate-italiano", f"Unexpected produce match: {sign}"
+
     session = json.loads(request("/api/shopping-sessions", "POST", {"budgetAmount": "200.50"},
                                  token=token, expected=201))
     cart = json.loads(request(f"/api/shopping-sessions/{session['id']}/cart-items", "POST", {
@@ -193,8 +217,12 @@ def shopping_flow():
         "packageContent": {"quantity": "500", "unit": "G"},
         "quantity": "4",
         "unit": "PACKAGE",
-        "priceAmount": "13.90",
+        "priceAmount": selected[0]["amount"],
+        "entryMethod": "SHELF_LABEL",
+        "priceSource": "SHELF_LABEL",
     }, token=token, expected=201))
+    line = cart["items"][0]
+    assert line["entryMethod"] == "SHELF_LABEL" and line["priceSource"] == "SHELF_LABEL", line
     summary = cart["summary"]
     assert summary["totalAmount"] == "55.60", f"Unexpected cart total: {summary}"
     assert summary["remainingAmount"] == "144.90", f"Unexpected remaining budget: {summary}"

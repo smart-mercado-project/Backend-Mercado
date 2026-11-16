@@ -23,8 +23,12 @@ normalization.
    provider. An unknown barcode with a name creates a private manual line with no `sku_id` or
    shared identifier. Quantity and price are supplied by the shopper.
 3. When the session is assembled, `CartPricing` may calculate `comparablePrice` for each active
-   line. It normalizes a mass/volume price unit to KG/L, or uses known package contents as the
-   denominator. Invalid or unavailable measurements produce `null`.
+   line, in the comparison unit of its dimension (`ComparisonBasis`): KG for mass, L for volume,
+   UNIT for counts, M for length and WASH for washes; packages and servings have none. A
+   mass/volume price unit is already a rate; otherwise known package contents are the
+   denominator; otherwise a count, length or wash price unit is the rate (a mango priced each).
+   Contents come before a count price unit, because UNIT as a price unit means each item bought.
+   Invalid or unavailable measurements produce `null`.
 
 `comparablePrice` reports a normalized unit price for a cart line. Cross-SKU comparison requires a
 shared group and compatible SKU measures, as described below. The catalog-to-cart path is shown
@@ -59,7 +63,7 @@ below; price normalization is diagrammed under its runtime calculation.
 
 ### Per-line price normalization
 
-![Per-line price normalization to a mass or volume unit](../../diagrams/comparable-price-flow.svg)
+![Per-line price normalization to the comparison unit of its dimension](../../diagrams/comparable-price-flow.svg)
 
 ### External catalog lookup
 
@@ -230,8 +234,9 @@ deduplication while the original code remains available.
 
 ## comparison_groups — comparison bases
 
-ComparisonGroup defines the common denominator unit for a comparison. The baseline data seeds KG
-and L groups; other dimensions require an explicit, reliable measure before they can be compared.
+ComparisonGroup defines the common denominator unit for a comparison. Each dimension with a
+comparison unit has a group (`ComparisonBasis`): KG, L, UNIT, M and WASH. Packages and servings have
+none, since neither says what is inside.
 
 **One row represents:** one comparison basis and its denominator unit. It does not state that every
 SKU has a valid measure for that basis.
@@ -245,7 +250,8 @@ SKU has a valid measure for that basis.
 | created_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the group was created. |
 | updated_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the group was last changed. |
 
-The baseline seeds two groups: “Price per kilogram” (KG) and “Price per litre” (L).
+The baseline seeds “Price per kilogram” (KG) and “Price per litre” (L); V15 adds “Price per unit”
+(UNIT), “Price per metre” (M) and “Price per wash” (WASH).
 
 Category and ComparisonGroup are different. A category organizes and filters; a group allows
 comparison only when reliable equivalence data exists. A Product does not have one unique group:
@@ -331,7 +337,9 @@ copies the selected line price and its base of one unit into the observation.
   the CartItem and later on the PurchaseLine snapshot.
 - Purchase completion records a dated observation for each SKU-linked cart line. Reading history
   does not create a new observation.
-- `OCR_CONFIRMED` records that an observation was confirmed through an OCR-based source.
+- `OCR_CONFIRMED` records a price read from a shelf label and confirmed by the shopper: completion
+  writes it for an SKU-linked line whose `cart_items.price_source` is SHELF_LABEL. Every other
+  completed line records `USER_INPUT`.
 - Any comparison using an observation must validate dimensional compatibility; foreign keys alone
   do not establish mathematical equivalence.
 - Mercadô must not invent a price from an external average or promise current savings from stale or
