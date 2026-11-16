@@ -325,6 +325,44 @@ class ProductComparisonTest {
   }
 
   @Test
+  void comparesCountedPackagesPerUnit() {
+    SkuView dozen = sku("Ovos brancos", "Mantiqueira", "12", "UNIT");
+    SkuView tray = sku("Ovos brancos", "Granja", "30", "UNIT");
+
+    givenActiveSkus(dozen, tray);
+    when(priceObservations.findByCreatedByUserIdAndSkuIdInOrderByObservedAtDescCreatedAtDesc(
+            eq(USER_ID), any()))
+        .thenReturn(
+            List.of(
+                PriceObservation.recordedByShopper(
+                    dozen.id(),
+                    null,
+                    new BigDecimal("14.40"),
+                    BigDecimal.ONE,
+                    Units.PACKAGE.id(),
+                    USER_ID,
+                    T2),
+                PriceObservation.recordedByShopper(
+                    tray.id(),
+                    null,
+                    new BigDecimal("29.90"),
+                    BigDecimal.ONE,
+                    Units.PACKAGE.id(),
+                    USER_ID,
+                    T2)));
+
+    ProductComparisonView view =
+        comparisonService.compare(
+            USER_ID, new CompareCommand(List.of(dozen.id(), tray.id()), dozen.id(), null, null));
+
+    assertThat(view.comparisonUnitCode()).isEqualTo("UNIT");
+    assertThat(view.items().get(0).status()).isEqualTo(ComparisonStatus.COMPARABLE);
+    assertThat(view.items().get(0).normalizedPrice().amount()).isEqualByComparingTo("1.20");
+    assertThat(view.items().get(1).status()).isEqualTo(ComparisonStatus.COMPARABLE);
+    assertThat(view.items().get(1).normalizedPrice().amount()).isEqualByComparingTo("1.00");
+  }
+
+  @Test
   void normalizesUsingExplicitSkuComparisonMeasuresInCustomGroup() {
     SkuView liquidDetergent = sku("Lava Roupas Líquido", "Omo", "2", "L");
     SkuView powderDetergent = sku("Lava Roupas em Pó", "Tixan", "1000", "G");
