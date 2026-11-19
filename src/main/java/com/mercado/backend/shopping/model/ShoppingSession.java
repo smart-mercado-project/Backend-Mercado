@@ -65,8 +65,12 @@ public class ShoppingSession {
 
   public static final String DEFAULT_CURRENCY = "BRL";
 
-  /** Starts a trip. The budget is an optional, informational ceiling. */
+  /**
+   * Starts a trip. The budget is an optional, informational ceiling. A null {@code id} gets a
+   * generated one; a client-chosen ID must be checked as unused by the caller.
+   */
   public static ShoppingSession start(
+      UUID id,
       UUID userId,
       BigDecimal budgetAmount,
       UUID shoppingListId,
@@ -74,7 +78,7 @@ public class ShoppingSession {
       Instant now) {
     requireValidBudget(budgetAmount);
     ShoppingSession session = new ShoppingSession();
-    session.id = UUID.randomUUID();
+    session.id = id == null ? UUID.randomUUID() : id;
     session.userId = Objects.requireNonNull(userId, "userId is required");
     session.status = ShoppingSessionStatus.ACTIVE;
     session.budgetAmount = budgetAmount;

@@ -140,6 +140,33 @@ Each user may have at most one ACTIVE shopping session. Completing or cancelling
 allows the user to start another trip. A partial unique index enforces this rule even when two
 requests attempt to start a session concurrently.
 
+### Client-generated IDs
+
+The app's offline queue may send a request again after losing its response, so session start and
+cart line creation accept an optional `id` chosen by the client. No column is added: the client ID
+becomes the row's primary key.
+
+- **Session start.** If the user already has a session with that ID, the API returns it with 200,
+  whatever its status, before checking for another ACTIVE session. A retried start therefore never
+  fails with `ACTIVE_SHOPPING_SESSION_EXISTS` because of its own first attempt. An ID that
+  identifies another user's session returns 409 `CLIENT_ID_CONFLICT`. Starts of one user are
+  serialized by locking the user's row, so two concurrent retries create one session and copy the
+  checklist once.
+- **Cart line.** The API locks the session first and then looks the ID up. The same ID in the same
+  session returns the session with 200 and changes nothing, even after the trip was completed or
+  cancelled. The first write wins: a different payload in the retry is ignored, and no catalog
+  check, checklist check, or capture event runs again. An ID used by a line of any other session,
+  of this user or another, returns 409 `CLIENT_ID_CONFLICT` without revealing that line.
+- A refused request creates nothing. A line refused with `CHECKLIST_ITEM_SKIPPED` can be sent again
+  with the same ID and without `sessionListItemId`.
+- Without an ID, the server generates one and every request creates a new row, as before. An
+  empty string counts as an absent ID (the JSON reader turns it into null), so it is not
+  idempotent; a value that is not a UUID returns 400 `MALFORMED_REQUEST`.
+- IDs share one namespace across users, so clients send random UUIDs (version 4). Any version is
+  accepted; a predictable value such as the nil UUID can only be used once.
+
+Substitutions, completion, and lists do not take client IDs; completion is already idempotent.
+
 ## session_list_items — checklist for one trip
 
 SessionListItem is a per-trip copy of a planned item, with a frozen name and optional planned
@@ -345,6 +372,12 @@ The database also does not validate unit dimension or selling-mode compatibility
 quantitative checklist fulfillment, or run the complete substitution use case. Those operations
 must use the domain rules above; applying or reversing a substitution must update both cart lines
 and its audit row atomically.
+
+The primary key makes a client-generated ID unique across all users, but it cannot tell a retry
+from a collision. The application checks, under the session lock (cart lines) or the user lock
+(session start), that a reused ID belongs to the same session and user before answering 200, and
+it must check before saving: an entity with an assigned ID is saved with a JPA merge, which would
+overwrite an existing row with that ID.
 
 ## See also
 

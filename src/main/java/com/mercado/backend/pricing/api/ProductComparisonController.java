@@ -38,7 +38,7 @@ public class ProductComparisonController {
       summary = "Compare products by normalized unit price",
       description =
           "Accepts N products (with no 3-product limit), normalizes comparable products to the "
-              + "same supported unit (such as KG or L), and returns each product's observed price, "
+              + "same supported unit (KG, L, UNIT, M or WASH), and returns each product's observed price, "
               + "observation date, normalized unit price, and difference or savings against the "
               + "selected reference. Missing observations and incompatible units are reported "
               + "explicitly per product. Never modifies the active shopping session or cart.")

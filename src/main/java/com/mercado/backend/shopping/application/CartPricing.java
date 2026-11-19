@@ -1,5 +1,6 @@
 package com.mercado.backend.shopping.application;
 
+import com.mercado.backend.measurement.application.ComparisonBasis;
 import com.mercado.backend.measurement.application.MeasurementUnitCatalog;
 import com.mercado.backend.measurement.application.Unit;
 import com.mercado.backend.measurement.application.UnitConverter;
@@ -11,14 +12,11 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 /**
- * Server-side cart arithmetic: line totals, the cart summary, and the comparable price per kilogram
- * or litre shown next to a line.
+ * Server-side cart arithmetic: line totals, the cart summary, and the comparable price shown next
+ * to a line: per kilogram, litre, unit, metre or wash (see {@link ComparisonBasis}).
  */
 @Component
 public class CartPricing {
-  private static final String MASS = "MASS";
-  private static final String VOLUME = "VOLUME";
-
   private final MeasurementUnitCatalog units;
 
   public CartPricing(MeasurementUnitCatalog units) {
@@ -35,28 +33,34 @@ public class CartPricing {
   }
 
   /**
-   * Price per kilogram or litre, when it can be derived reliably: from a mass or volume price unit,
-   * or from a package or unit price with mass or volume package contents.
+   * The price per comparison unit, when it can be derived reliably. In order:
+   *
+   * <ol>
+   *   <li>a price per mass or volume is already a rate (tomatoes at R$ 7,50 the kilo);
+   *   <li>otherwise the package contents decide, so a pack of 12 eggs is priced per egg and a bag
+   *       of 500 g per kilo, whatever the line is bought by;
+   *   <li>otherwise a price per unit, metre or wash is the rate (a mango at R$ 1,20 each).
+   * </ol>
+   *
+   * Contents come before a count price unit because "UNIT" as a price unit means each item bought,
+   * while the contents say what each holds.
    */
   public Optional<ComparablePrice> comparablePrice(CartItemDetails item) {
     Unit priceUnit = units.byId(item.priceUnitId());
-    if (isMeasured(priceUnit)) {
-      Unit target = comparisonUnit(priceUnit);
-      return perUnit(
-          item.priceAmount(), UnitConverter.convert(BigDecimal.ONE, priceUnit, target), target);
+    if (ComparisonBasis.isContinuous(priceUnit)) {
+      return perPriceUnit(item, priceUnit);
     }
-    if (item.packageQuantity() == null) {
-      return Optional.empty();
+    if (item.packageQuantity() != null) {
+      Unit contentUnit = units.byId(item.packageUnitId());
+      Optional<Unit> target = ComparisonBasis.targetFor(contentUnit, units);
+      if (target.isPresent()) {
+        return perUnit(
+            item.priceAmount(),
+            UnitConverter.convert(item.packageQuantity(), contentUnit, target.get()),
+            target.get());
+      }
     }
-    Unit contentUnit = units.byId(item.packageUnitId());
-    if (!isMeasured(contentUnit)) {
-      return Optional.empty();
-    }
-    Unit target = comparisonUnit(contentUnit);
-    return perUnit(
-        item.priceAmount(),
-        UnitConverter.convert(item.packageQuantity(), contentUnit, target),
-        target);
+    return perPriceUnit(item, priceUnit);
   }
 
   public CartSummaryView summarize(BigDecimal budget, Collection<BigDecimal> lineTotals) {
@@ -76,12 +80,14 @@ public class CartPricing {
         lineTotals.size(), total, remaining, usedPercent, total.compareTo(budget) > 0);
   }
 
-  private static boolean isMeasured(Unit unit) {
-    return MASS.equals(unit.dimension()) || VOLUME.equals(unit.dimension());
-  }
-
-  private Unit comparisonUnit(Unit unit) {
-    return units.require(MASS.equals(unit.dimension()) ? "KG" : "L");
+  private Optional<ComparablePrice> perPriceUnit(CartItemDetails item, Unit priceUnit) {
+    return ComparisonBasis.targetFor(priceUnit, units)
+        .flatMap(
+            target ->
+                perUnit(
+                    item.priceAmount(),
+                    UnitConverter.convert(BigDecimal.ONE, priceUnit, target),
+                    target));
   }
 
   private static Optional<ComparablePrice> perUnit(
@@ -94,6 +100,6 @@ public class CartPricing {
             price.divide(quantityInTarget, 2, RoundingMode.HALF_UP), target.code()));
   }
 
-  /** A price expressed per one kilogram or one litre. */
+  /** A price expressed per one comparison unit: kilogram, litre, unit, metre or wash. */
   public record ComparablePrice(BigDecimal amount, String unitCode) {}
 }

@@ -23,6 +23,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -41,15 +42,33 @@ public class CartItemService {
   private final CaptureEventService captureEvents;
   private final Clock clock;
 
+  /**
+   * Adds a line. A client-chosen ID already used in this session returns the session unchanged,
+   * even after the trip ended: the first write wins. The check runs under the session lock, so
+   * concurrent retries create one line.
+   */
   @Transactional
-  public ShoppingSessionView add(
+  public ShoppingSessionWrite add(
       UUID userId, UUID sessionId, ShoppingCommands.AddCartItem command) {
-    ShoppingSession session = sessions.lockActive(userId, sessionId);
+    ShoppingSession session = sessions.lock(userId, sessionId);
+    if (command.id() != null) {
+      Optional<CartItem> existing = items.findById(command.id());
+      if (existing.isPresent()) {
+        if (!existing.get().getShoppingSessionId().equals(session.getId())) {
+          throw new ClientIdConflictException();
+        }
+        return new ShoppingSessionWrite(views.assemble(session), false);
+      }
+    }
+    if (!session.isActive()) {
+      throw new ShoppingSessionNotActiveException();
+    }
     if (command.sessionListItemId() != null)
       checklist.requireLinkable(sessionId, command.sessionListItemId());
     NewLine line = resolveLine(command);
     items.save(
         CartItem.create(
+            command.id(),
             session.getId(),
             command.sessionListItemId(),
             line.details(),
@@ -57,8 +76,11 @@ public class CartItemService {
             command.entryMethodOrDefault(),
             command.priceSourceOrDefault(),
             Instant.now(clock)));
+
+    session.touch(Instant.now(clock));
+
     recordCapture(command, line);
-    return views.assemble(session);
+    return new ShoppingSessionWrite(views.assemble(session), true);
   }
 
   @Transactional

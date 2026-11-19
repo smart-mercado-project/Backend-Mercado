@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1140" height="1165"
  viewBox="0 0 1140 1165" role="img" aria-labelledby="title desc">
 <title id="title">Per-line comparable-price calculation</title>
-<desc id="desc">Two per-line normalization paths to KG or L, with validation and decimal division.</desc>
+<desc id="desc">Per-line normalization to the comparison unit of the dimension (KG, L, UNIT, M or WASH), with validation and decimal division.</desc>
 <defs>
   <marker id="arrow" markerWidth="9" markerHeight="9" refX="7.5" refY="4.5"
     orient="auto" markerUnits="strokeWidth"><path d="M0 0 L9 4.5 L0 9 Z" fill="#91a4ba"/></marker>
@@ -26,13 +26,13 @@
 <rect x="125" y="410" width="405" height="145" rx="16" fill="#1b2735" stroke="#72dfca" stroke-width="2"/>
 <path d="M141 410 H514 Q530 410 530 426 V462 H125 V426 Q125 410 141 410 Z" fill="#173c3a"/>
 <text x="141" y="440" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#f3f5f8">Route A · price in MASS/VOLUME</text>
-<text x="143" y="487" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Convert one price unit to KG or L.</text>
+<text x="143" y="487" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Convert one price unit to its comparison unit.</text>
 <text x="143" y="510" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Denominator = converted quantity.</text>
 <rect x="610" y="410" width="405" height="145" rx="16" fill="#1b2735" stroke="#ffd17a" stroke-width="2"/>
 <path d="M626 410 H999 Q1015 410 1015 426 V462 H610 V426 Q610 410 626 410 Z" fill="#4a3517"/>
 <text x="626" y="440" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#f3f5f8">Route B · PACKAGE/other price unit</text>
 <text x="628" y="487" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Requires known MASS/VOLUME package contents.</text>
-<text x="628" y="510" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Convert packageQuantity to KG or L.</text>
+<text x="628" y="510" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="450" fill="#c5d0dc">Convert packageQuantity to its comparison unit.</text>
 <path d="M530 482 L610 482" fill="none" stroke="#91a4ba" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 7" marker-end="url(#arrow)"/>
 <rect x="525.6" y="444" width="88.8" height="30" rx="15" fill="#101720" stroke="#71869d" stroke-width="1.2"/><text x="570" y="464" text-anchor="middle" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="650" fill="#bac7d6">otherwise</text>
 <path d="M570 590 L570 620" fill="none" stroke="#bac7d6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
@@ -55,7 +55,7 @@
 <rect x="138" y="900" width="912" height="105" rx="16" fill="#1b2735" stroke="#72dfca" stroke-width="2"/>
 <path d="M154 900 H1034 Q1050 900 1050 916 V952 H138 V916 Q138 900 154 900 Z" fill="#173c3a"/>
 <text x="154" y="930" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="700" fill="#f3f5f8">Return one value per line</text>
-<text x="156" y="977" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">DTO returns amount + unitCode KG or L; the value is not persisted.</text>
+<text x="156" y="977" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">DTO returns amount + unitCode; the value is not persisted.</text>
 <rect x="90" y="1045" width="960" height="76" rx="14" fill="#263443" stroke="#bac7d6" stroke-width="1.3"/>
 <text x="106" y="1072" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="700" fill="#bac7d6">Price versus outlay</text>
 <text x="106" y="1097" text-anchor="start" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="450" fill="#c5d0dc">This normalized unit price describes one line; actual outlay uses the selected quantity and is calculated separately.</text>

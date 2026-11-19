@@ -89,7 +89,9 @@ public class CartItem {
   @Column(nullable = false)
   private long version;
 
+  /** A null {@code id} gets a generated one; a client-chosen ID must be checked by the caller. */
   public static CartItem create(
+      UUID id,
       UUID shoppingSessionId,
       UUID sessionListItemId,
       CartItemDetails details,
@@ -101,7 +103,7 @@ public class CartItem {
       throw new IllegalArgumentException("A cart line names a SKU or a produce item, not both");
     }
     CartItem item = new CartItem();
-    item.id = UUID.randomUUID();
+    item.id = id == null ? UUID.randomUUID() : id;
     item.shoppingSessionId = Objects.requireNonNull(shoppingSessionId, "session is required");
     item.sessionListItemId = sessionListItemId;
     item.produceItemId = produceItemId;
