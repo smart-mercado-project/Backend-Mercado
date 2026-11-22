@@ -14,6 +14,7 @@ import com.mercado.backend.history.application.PurchaseAnalytics;
 import com.mercado.backend.history.application.PurchaseHistorySummaryService;
 import com.mercado.backend.history.application.PurchaseHistorySummaryView;
 import com.mercado.backend.history.application.PurchaseQueryService;
+import com.mercado.backend.history.application.PurchaseSpendingSeriesService;
 import com.mercado.backend.history.application.PurchaseView;
 import com.mercado.backend.history.application.PurchaseViews;
 import com.mercado.backend.history.model.Purchase;
@@ -32,7 +33,9 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -43,8 +46,11 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
 class PurchaseHistorySummaryTest {
+  private static final ZoneId RECIFE = ZoneId.of("America/Recife");
   private static final Instant FIXED_NOW = Instant.parse("2026-10-27T12:00:00Z");
   private static final Clock FIXED_CLOCK = Clock.fixed(FIXED_NOW, ZoneOffset.UTC);
+  private static final Clock RECIFE_CLOCK =
+      Clock.fixed(Instant.parse("2026-11-10T18:00:00Z"), RECIFE);
   private static final CartPricing PRICING = new CartPricing(Units.CATALOG);
   private static final HistoryApiMapper MAPPER = new HistoryApiMapper();
 
@@ -58,24 +64,27 @@ class PurchaseHistorySummaryTest {
       UUID.fromString("20000000-0000-0000-0000-000000000004");
 
   @Test
-  void resolvesPresetAndExplicitDatePeriodsWithEqualLengthPreviousWindow() {
+  void resolvesPresetAndExplicitDatePeriodsWithEqualLengthPreviousWindowInClockTimeZone() {
     HistoryPeriod sevenDays =
         HistoryPeriod.resolveOrDefault(
             "7d", null, null, HistoryPeriod.Preset.LAST_30_DAYS, FIXED_CLOCK);
     assertThat(sevenDays.preset()).isEqualTo(HistoryPeriod.Preset.LAST_7_DAYS);
-    assertThat(sevenDays.startInclusive()).isEqualTo(Instant.parse("2026-10-20T12:00:00Z"));
-    assertThat(sevenDays.displayEnd()).isEqualTo(FIXED_NOW);
-    assertThat(sevenDays.previousStartInclusive()).isEqualTo(Instant.parse("2026-10-13T12:00:00Z"));
-    assertThat(sevenDays.previousEndExclusive()).isEqualTo(Instant.parse("2026-10-20T12:00:00Z"));
+    assertThat(sevenDays.fromDate()).isEqualTo(LocalDate.of(2026, 10, 21));
+    assertThat(sevenDays.toDate()).isEqualTo(LocalDate.of(2026, 10, 27));
+    assertThat(sevenDays.startInclusive()).isEqualTo(Instant.parse("2026-10-21T00:00:00Z"));
+    assertThat(sevenDays.endExclusive()).isEqualTo(Instant.parse("2026-10-28T00:00:00Z"));
+    assertThat(sevenDays.displayEnd()).isEqualTo(Instant.parse("2026-10-27T23:59:59.999999Z"));
+    assertThat(sevenDays.previousStartInclusive()).isEqualTo(Instant.parse("2026-10-14T00:00:00Z"));
+    assertThat(sevenDays.previousEndExclusive()).isEqualTo(Instant.parse("2026-10-21T00:00:00Z"));
     assertThat(sevenDays.contains(FIXED_NOW)).isTrue();
-    assertThat(sevenDays.contains(Instant.parse("2026-10-20T12:00:00Z"))).isTrue();
-    assertThat(sevenDays.previousContains(Instant.parse("2026-10-20T12:00:00Z"))).isFalse();
+    assertThat(sevenDays.contains(Instant.parse("2026-10-21T00:00:00Z"))).isTrue();
+    assertThat(sevenDays.previousContains(Instant.parse("2026-10-21T00:00:00Z"))).isFalse();
 
     for (String preset : List.of("30D", "3M", "6M", "1Y")) {
       HistoryPeriod resolved =
           HistoryPeriod.resolveOrDefault(
               preset, null, null, HistoryPeriod.Preset.LAST_30_DAYS, FIXED_CLOCK);
-      Duration currentLength = Duration.between(resolved.startInclusive(), resolved.displayEnd());
+      Duration currentLength = Duration.between(resolved.startInclusive(), resolved.endExclusive());
       Duration previousLength =
           Duration.between(resolved.previousStartInclusive(), resolved.previousEndExclusive());
       assertThat(previousLength).isEqualTo(currentLength);
@@ -182,8 +191,6 @@ class PurchaseHistorySummaryTest {
             "Pantry > Rice, Beans & Grains"));
 
     // 2) September 2026 (40 days ago -> inside previous 30D window): within budget!
-    // Budget 120.00, Coffee 2 * 13.90 = 27.80 + Milk 4 * 5.00 = 20.00 -> Total 47.80 (within by
-    // 72.20)
     Purchase withinBudgetPurchase =
         fixture.recordPurchase(
             userId,
@@ -217,8 +224,6 @@ class PurchaseHistorySummaryTest {
                 "Dairy & Eggs > Milk"));
 
     // 3) October 15, 2026 (12 days ago -> inside current 30D, outside 7D): over budget!
-    // Budget 50.00, Coffee 2 * 15.00 = 30.00 + Manual Bread 1.5 KG * 16.00 = 24.00 -> Total 54.00
-    // (over by 4.00)
     Purchase overBudgetPurchase =
         fixture.recordPurchase(
             userId,
@@ -252,7 +257,6 @@ class PurchaseHistorySummaryTest {
                 null));
 
     // 4) October 25, 2026 (2 days ago -> inside both 7D and 30D): no budget
-    // Coffee 1 * 16.90 = 16.90 + Milk 2 * 5.25 = 10.50 + Detergent 1 * 8.00 = 8.00 -> Total 35.40
     fixture.recordPurchase(
         userId,
         null,
@@ -371,7 +375,6 @@ class PurchaseHistorySummaryTest {
     assertThat(summary7d.insights().largestPriceIncrease()).isNull();
 
     // Verify 6M summary: Coffee went 13.90 (Sep) -> 16.90 (Oct) = +3.00 (+21.58%), beating Milk
-    // 5.00 -> 5.25 (+5.00%)
     HistoryDtos.PurchaseHistorySummaryResponse summary6m =
         MAPPER.toResponse(fixture.summaryService.summarize(userId, "6M", null, null));
     assertThat(summary6m.totalSpent()).isEqualTo("177.20");
@@ -404,6 +407,150 @@ class PurchaseHistorySummaryTest {
     assertThat(withinReceipt.budgetResult().status()).isEqualTo("WITHIN_BUDGET");
     assertThat(withinReceipt.budgetResult().overBudget()).isFalse();
     assertThat(withinReceipt.budgetResult().amount()).isEqualTo("72.20");
+  }
+
+  @Test
+  void computesSpendingSeriesAcrossGranularityBandsPartialBucketsAndRecifeTimeZone() {
+    UUID userId = UUID.randomUUID();
+    Fixture fixture = new Fixture(RECIFE_CLOCK);
+
+    // 1) Purchase on 2026-08-11 at 14:00 Recife (17:00Z): R$ 110.30
+    fixture.recordPurchase(
+        userId,
+        null,
+        Instant.parse("2026-08-11T17:00:00Z"),
+        new LineSpec(
+            null,
+            "Compra Feira",
+            null,
+            null,
+            null,
+            "1",
+            Units.PACKAGE.id(),
+            "110.30",
+            Units.PACKAGE.id(),
+            null,
+            null,
+            null));
+
+    // 2) Purchase on 2026-08-15 at 10:00 Recife (13:00Z): R$ 100.00 -> first week total = 210.30
+    fixture.recordPurchase(
+        userId,
+        null,
+        Instant.parse("2026-08-15T13:00:00Z"),
+        new LineSpec(
+            null,
+            "Compra Mercado",
+            null,
+            null,
+            null,
+            "1",
+            Units.PACKAGE.id(),
+            "100.00",
+            Units.PACKAGE.id(),
+            null,
+            null,
+            null));
+
+    // 3) Late-evening purchase on 2026-11-10 at 22:00 America/Recife (which is 2026-11-11T01:00:00Z
+    // in UTC): must land on 2026-11-10 in America/Recife and match summary total!
+    fixture.recordPurchase(
+        userId,
+        null,
+        Instant.parse("2026-11-11T01:00:00Z"),
+        new LineSpec(
+            null,
+            "Compra Noite",
+            null,
+            null,
+            null,
+            "1",
+            Units.PACKAGE.id(),
+            "1622.10",
+            Units.PACKAGE.id(),
+            null,
+            null,
+            null));
+
+    // 3M preset on 2026-11-10 in America/Recife -> 2026-08-11..2026-11-10 (92 days -> WEEK, 13
+    // buckets)
+    HistoryDtos.SpendingSeriesResponse series3m =
+        MAPPER.toResponse(fixture.spendingSeriesService.series(userId, "3M", null, null));
+    HistoryDtos.PurchaseHistorySummaryResponse summary3m =
+        MAPPER.toResponse(fixture.summaryService.summarize(userId, "3M", null, null));
+
+    assertThat(series3m.from()).isEqualTo(LocalDate.of(2026, 8, 11));
+    assertThat(series3m.to()).isEqualTo(LocalDate.of(2026, 11, 10));
+    assertThat(series3m.timeZone()).isEqualTo("America/Recife");
+    assertThat(series3m.granularity()).isEqualTo("WEEK");
+    assertThat(series3m.currency()).isEqualTo("BRL");
+    assertThat(series3m.enoughData()).isTrue();
+    assertThat(series3m.totalSpent()).isEqualTo("1832.40");
+    assertThat(series3m.totalSpent()).isEqualTo(summary3m.totalSpent());
+    assertThat(series3m.averagePerBucket()).isEqualTo("130.89");
+    assertThat(series3m.buckets()).hasSize(14);
+
+    // First bucket (Tue Aug 11 .. Sun Aug 16) is partial with 2 purchases totaling 210.30
+    HistoryDtos.SpendingBucketResponse firstBucket = series3m.buckets().getFirst();
+    assertThat(firstBucket.start()).isEqualTo(LocalDate.of(2026, 8, 11));
+    assertThat(firstBucket.end()).isEqualTo(LocalDate.of(2026, 8, 16));
+    assertThat(firstBucket.partial()).isTrue();
+    assertThat(firstBucket.totalSpent()).isEqualTo("210.30");
+    assertThat(firstBucket.purchaseCount()).isEqualTo(2);
+
+    // Interior buckets (Mon..Sun) are not partial and zero-filled when empty
+    HistoryDtos.SpendingBucketResponse secondBucket = series3m.buckets().get(1);
+    assertThat(secondBucket.start()).isEqualTo(LocalDate.of(2026, 8, 17));
+    assertThat(secondBucket.end()).isEqualTo(LocalDate.of(2026, 8, 23));
+    assertThat(secondBucket.partial()).isFalse();
+    assertThat(secondBucket.totalSpent()).isEqualTo("0.00");
+    assertThat(secondBucket.purchaseCount()).isZero();
+
+    // Last bucket (Mon Nov 09 .. Tue Nov 10) is partial and holds the 22:00 Recife purchase
+    HistoryDtos.SpendingBucketResponse lastBucket = series3m.buckets().getLast();
+    assertThat(lastBucket.start()).isEqualTo(LocalDate.of(2026, 11, 9));
+    assertThat(lastBucket.end()).isEqualTo(LocalDate.of(2026, 11, 10));
+    assertThat(lastBucket.partial()).isTrue();
+    assertThat(lastBucket.totalSpent()).isEqualTo("1622.10");
+    assertThat(lastBucket.purchaseCount()).isEqualTo(1);
+
+    // 7D preset -> DAY granularity (7 daily buckets, partial = false, enoughData = false with 1
+    // purchase)
+    HistoryDtos.SpendingSeriesResponse series7d =
+        MAPPER.toResponse(fixture.spendingSeriesService.series(userId, "7D", null, null));
+    HistoryDtos.PurchaseHistorySummaryResponse summary7d =
+        MAPPER.toResponse(fixture.summaryService.summarize(userId, "7D", null, null));
+    assertThat(series7d.granularity()).isEqualTo("DAY");
+    assertThat(series7d.enoughData()).isFalse();
+    assertThat(series7d.buckets()).hasSize(7);
+    assertThat(series7d.buckets()).allSatisfy(b -> assertThat(b.partial()).isFalse());
+    assertThat(series7d.buckets().getLast().start()).isEqualTo(LocalDate.of(2026, 11, 10));
+    assertThat(series7d.buckets().getLast().totalSpent()).isEqualTo("1622.10");
+    assertThat(series7d.totalSpent()).isEqualTo(summary7d.totalSpent());
+
+    // 6M preset -> MONTH granularity (> 120 days, partial first & last months)
+    HistoryDtos.SpendingSeriesResponse series6m =
+        MAPPER.toResponse(fixture.spendingSeriesService.series(userId, "6M", null, null));
+    HistoryDtos.PurchaseHistorySummaryResponse summary6m =
+        MAPPER.toResponse(fixture.summaryService.summarize(userId, "6M", null, null));
+    assertThat(series6m.granularity()).isEqualTo("MONTH");
+    assertThat(series6m.enoughData()).isTrue();
+    assertThat(series6m.buckets()).hasSize(7);
+    assertThat(series6m.buckets().getFirst().start()).isEqualTo(LocalDate.of(2026, 5, 11));
+    assertThat(series6m.buckets().getFirst().end()).isEqualTo(LocalDate.of(2026, 5, 31));
+    assertThat(series6m.buckets().getFirst().partial()).isTrue();
+    assertThat(series6m.buckets().get(1).partial()).isFalse();
+    assertThat(series6m.buckets().getLast().start()).isEqualTo(LocalDate.of(2026, 11, 1));
+    assertThat(series6m.buckets().getLast().end()).isEqualTo(LocalDate.of(2026, 11, 10));
+    assertThat(series6m.buckets().getLast().partial()).isTrue();
+    assertThat(series6m.totalSpent()).isEqualTo(summary6m.totalSpent());
+
+    // Custom range exceeding 60 buckets (> 60 months) throws 400 INVALID_PERIOD
+    assertThatThrownBy(
+            () -> fixture.spendingSeriesService.series(userId, null, "2020-01-01", "2026-01-01"))
+        .isInstanceOf(InvalidOperationException.class)
+        .extracting(ex -> ((InvalidOperationException) ex).code())
+        .isEqualTo("INVALID_PERIOD");
   }
 
   @Test
@@ -444,6 +591,7 @@ class PurchaseHistorySummaryTest {
     private final List<PurchaseLine> storedLines = new ArrayList<>();
     private final List<ShoppingSession> storedSessions = new ArrayList<>();
     private final PurchaseHistorySummaryService summaryService;
+    private final PurchaseSpendingSeriesService spendingSeriesService;
     private final PurchaseQueryService queryService;
 
     private Fixture(Clock clock) {
@@ -547,6 +695,7 @@ class PurchaseHistorySummaryTest {
       PurchaseViews views = new PurchaseViews(Units.CATALOG, checklistRepo, sessionRepo);
       this.summaryService =
           new PurchaseHistorySummaryService(purchaseRepo, lineRepo, Units.CATALOG, clock);
+      this.spendingSeriesService = new PurchaseSpendingSeriesService(purchaseRepo, lineRepo, clock);
       this.queryService =
           new PurchaseQueryService(purchaseRepo, lineRepo, sessionRepo, views, clock);
     }

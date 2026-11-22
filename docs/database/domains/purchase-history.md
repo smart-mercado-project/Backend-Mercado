@@ -38,11 +38,21 @@ these records.
    responses.
 4. `GET /api/purchases/summary` computes Smart History overview metrics on the fly using
    `BigDecimal` over the authenticated user's stored `purchases` and `purchase_lines` (defaulting
-   to `30D`): period `totalSpent`, change against the immediately preceding period of equal
-   length, `averagePerPurchase`, `purchaseCount`, `totalItems`, a chronological 6-month UTC
-   spending series, and rule-based insights (`spendingChange`, `topCategories`, and
-   `largestPriceIncrease` across purchases in the period). Empty periods return zeros rather than
-   errors, and no derived summary totals are persisted.
+   to `30D`, aligned to the configured application time zone `America/Recife`): period
+   `totalSpent`, change against the immediately preceding period of equal length,
+   `averagePerPurchase`, `purchaseCount`, `totalItems`, a chronological 6-month spending series,
+   and rule-based insights (`spendingChange`, `topCategories`, and `largestPriceIncrease` across
+   purchases in the period). Empty periods return zeros rather than errors, and no derived summary
+   totals are persisted.
+5. `GET /api/purchases/spending-series` returns the adaptive spending-over-time series for the
+   Smart History bar chart over `period` (`7D`, `30D`, `3M`, `6M`, `1Y`, defaulting to `30D`) or a
+   custom `from`/`to` range (up to 60 buckets). The server selects the bucket granularity
+   automatically (`DAY` up to 14 days, `WEEK` Monday–Sunday for 15–120 days, `MONTH` over 120 days)
+   in the configured application time zone (`America/Recife` by default), zero-fills empty buckets,
+   flags partial boundary weeks or months with `partial: true`, computes `averagePerBucket` across
+   all buckets, sets `enoughData` (`true` when at least 2 purchases exist in the range), and
+   guarantees that `totalSpent` equals both the sum of the buckets and `GET /api/purchases/summary`
+   for the same range.
 
 ![Purchase completion and write flow](../../diagrams/purchase-completion-flow.svg)
 

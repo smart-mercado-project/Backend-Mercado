@@ -29,6 +29,7 @@ server:
   shutdown: graceful
 
 app:
+  time-zone: ${APP_TIME_ZONE:America/Recife}
   security:
     jwt:
       secret: ${JWT_SECRET}

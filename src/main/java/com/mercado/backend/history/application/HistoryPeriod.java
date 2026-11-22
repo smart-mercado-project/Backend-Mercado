@@ -7,22 +7,26 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
-import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Resolved purchase-history time window and its immediately preceding period of equal duration.
+ * Resolved purchase-history time window and its immediately preceding period of equal duration,
+ * aligned to the configured application time zone (defaulting to {@code America/Recife}).
  *
  * <p>All database and in-memory checks use half-open microsecond-aligned bounds {@code
  * [startInclusive, endExclusive)} and {@code [previousStartInclusive, previousEndExclusive)}, while
- * {@code displayEnd} and {@code previousDisplayEnd} expose user-facing bounds.
+ * {@code displayEnd} and {@code previousDisplayEnd} expose user-facing bounds and {@code fromDate}
+ * / {@code toDate} expose the local calendar dates in {@code timeZone}.
  */
 public record HistoryPeriod(
     Preset preset,
+    LocalDate fromDate,
+    LocalDate toDate,
+    ZoneId timeZone,
     Instant startInclusive,
     Instant endExclusive,
     Instant displayEnd,
@@ -74,7 +78,7 @@ public record HistoryPeriod(
   }
 
   public YearMonth anchorMonth() {
-    return YearMonth.from(displayEnd.atZone(ZoneOffset.UTC));
+    return YearMonth.from(toDate);
   }
 
   /**
@@ -90,8 +94,9 @@ public record HistoryPeriod(
   }
 
   /**
-   * Resolves a required period for {@code GET /api/purchases/summary}, defaulting to {@code
-   * defaultPreset} when neither {@code period} nor explicit dates were supplied.
+   * Resolves a required period for {@code GET /api/purchases/summary} and {@code GET
+   * /api/purchases/spending-series}, defaulting to {@code defaultPreset} when neither {@code
+   * period} nor explicit dates were supplied.
    */
   public static HistoryPeriod resolveOrDefault(
       String period, String from, String to, Preset defaultPreset, Clock clock) {
@@ -102,29 +107,44 @@ public record HistoryPeriod(
   }
 
   public static HistoryPeriod fromPreset(Preset preset, Clock clock) {
-    Instant now = Instant.now(clock).truncatedTo(ChronoUnit.MICROS);
-    ZonedDateTime endZdt = now.atZone(ZoneOffset.UTC);
-    ZonedDateTime startZdt =
+    ZoneId zone = clock.getZone();
+    LocalDate toDate = Instant.now(clock).atZone(zone).toLocalDate();
+    LocalDate fromDate =
         switch (preset) {
-          case LAST_7_DAYS -> endZdt.minusDays(7);
-          case LAST_30_DAYS -> endZdt.minusDays(30);
-          case LAST_3_MONTHS -> endZdt.minusMonths(3);
-          case LAST_6_MONTHS -> endZdt.minusMonths(6);
-          case LAST_1_YEAR -> endZdt.minusYears(1);
+          case LAST_7_DAYS -> toDate.minusDays(6);
+          case LAST_30_DAYS -> toDate.minusDays(29);
+          case LAST_3_MONTHS -> toDate.minusMonths(3).plusDays(1);
+          case LAST_6_MONTHS -> toDate.minusMonths(6).plusDays(1);
+          case LAST_1_YEAR -> toDate.minusYears(1).plusDays(1);
           case CUSTOM -> throw new IllegalArgumentException("CUSTOM requires explicit dates");
         };
-    Instant startInclusive = startZdt.toInstant();
-    Instant endExclusive = now.plus(1, ChronoUnit.MICROS);
-    Duration length = Duration.between(startInclusive, now);
-    Instant previousStartInclusive = startInclusive.minus(length);
+    return fromLocalDateRange(preset, fromDate, toDate, zone);
+  }
+
+  private static HistoryPeriod fromLocalDateRange(
+      Preset preset, LocalDate fromDate, LocalDate toDate, ZoneId zone) {
+    if (fromDate.isAfter(toDate)) {
+      throw invalidPeriod("`from` must not be after `to`.");
+    }
+    Instant startInclusive = fromDate.atStartOfDay(zone).toInstant();
+    Instant endExclusive = toDate.plusDays(1).atStartOfDay(zone).toInstant();
+    Instant displayEnd = endExclusive.minus(1, ChronoUnit.MICROS);
+    long days = ChronoUnit.DAYS.between(fromDate, toDate) + 1;
+    LocalDate previousFromDate = fromDate.minusDays(days);
+    Instant previousStartInclusive = previousFromDate.atStartOfDay(zone).toInstant();
+    Instant previousEndExclusive = startInclusive;
+    Instant previousDisplayEnd = previousEndExclusive.minus(1, ChronoUnit.MICROS);
     return new HistoryPeriod(
         preset,
+        fromDate,
+        toDate,
+        zone,
         startInclusive,
         endExclusive,
-        now,
+        displayEnd,
         previousStartInclusive,
-        startInclusive,
-        startInclusive);
+        previousEndExclusive,
+        previousDisplayEnd);
   }
 
   private static HistoryPeriod resolvePresent(String period, String from, String to, Clock clock) {
@@ -140,12 +160,17 @@ public record HistoryPeriod(
     if (from == null || to == null || from.isBlank() || to.isBlank()) {
       throw invalidPeriod("Both `from` and `to` are required when filtering by explicit dates.");
     }
-    return fromExplicitDates(from.strip(), to.strip());
+    return fromExplicitDates(from.strip(), to.strip(), clock.getZone());
   }
 
-  private static HistoryPeriod fromExplicitDates(String fromRaw, String toRaw) {
-    Instant startInclusive = parseStart(fromRaw);
-    ParsedEnd parsedEnd = parseEnd(toRaw);
+  private static HistoryPeriod fromExplicitDates(String fromRaw, String toRaw, ZoneId zone) {
+    if (looksLikeLocalDate(fromRaw) && looksLikeLocalDate(toRaw)) {
+      LocalDate fromDate = parseLocalDate(fromRaw);
+      LocalDate toDate = parseLocalDate(toRaw);
+      return fromLocalDateRange(Preset.CUSTOM, fromDate, toDate, zone);
+    }
+    Instant startInclusive = parseStart(fromRaw, zone);
+    ParsedEnd parsedEnd = parseEnd(toRaw, zone);
     if (startInclusive.isAfter(parsedEnd.displayEnd())
         || !startInclusive.isBefore(parsedEnd.endExclusive())) {
       throw invalidPeriod("`from` must not be after `to`.");
@@ -164,8 +189,13 @@ public record HistoryPeriod(
         parsedEnd.calendarDate() || zeroInstantSpan
             ? previousEndExclusive.minus(1, ChronoUnit.MICROS)
             : previousEndExclusive;
+    LocalDate fromDate = startInclusive.atZone(zone).toLocalDate();
+    LocalDate toDate = parsedEnd.displayEnd().atZone(zone).toLocalDate();
     return new HistoryPeriod(
         Preset.CUSTOM,
+        fromDate,
+        toDate,
+        zone,
         startInclusive,
         parsedEnd.endExclusive(),
         parsedEnd.displayEnd(),
@@ -174,13 +204,17 @@ public record HistoryPeriod(
         previousDisplayEnd);
   }
 
-  private static Instant parseStart(String raw) {
+  private static LocalDate parseLocalDate(String raw) {
+    try {
+      return LocalDate.parse(raw);
+    } catch (DateTimeParseException exception) {
+      throw invalidDate(raw);
+    }
+  }
+
+  private static Instant parseStart(String raw, ZoneId zone) {
     if (looksLikeLocalDate(raw)) {
-      try {
-        return LocalDate.parse(raw).atStartOfDay(ZoneOffset.UTC).toInstant();
-      } catch (DateTimeParseException exception) {
-        throw invalidDate(raw);
-      }
+      return parseLocalDate(raw).atStartOfDay(zone).toInstant();
     }
     try {
       return OffsetDateTime.parse(raw).toInstant().truncatedTo(ChronoUnit.MICROS);
@@ -189,15 +223,11 @@ public record HistoryPeriod(
     }
   }
 
-  private static ParsedEnd parseEnd(String raw) {
+  private static ParsedEnd parseEnd(String raw, ZoneId zone) {
     if (looksLikeLocalDate(raw)) {
-      try {
-        LocalDate date = LocalDate.parse(raw);
-        Instant endExclusive = date.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-        return new ParsedEnd(endExclusive, endExclusive.minus(1, ChronoUnit.MICROS), true);
-      } catch (DateTimeParseException exception) {
-        throw invalidDate(raw);
-      }
+      LocalDate date = parseLocalDate(raw);
+      Instant endExclusive = date.plusDays(1).atStartOfDay(zone).toInstant();
+      return new ParsedEnd(endExclusive, endExclusive.minus(1, ChronoUnit.MICROS), true);
     }
     try {
       Instant endInclusive = OffsetDateTime.parse(raw).toInstant().truncatedTo(ChronoUnit.MICROS);

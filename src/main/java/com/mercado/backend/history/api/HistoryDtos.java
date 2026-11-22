@@ -2,6 +2,7 @@ package com.mercado.backend.history.api;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
@@ -213,4 +214,47 @@ public final class HistoryDtos {
 
   @Schema(name = "ItemHistory")
   public record ItemHistoryResponse(List<HistoryItemResponse> items) {}
+
+  @Schema(
+      name = "PurchaseSpendingSeries",
+      description =
+          "Adaptive spending-over-time series for the Smart History bar chart. Granularity is "
+              + "selected automatically by range length (`DAY` up to 14 days, `WEEK` Monday–Sunday "
+              + "for 15–120 days, `MONTH` over 120 days) in the configured application time zone.")
+  public record SpendingSeriesResponse(
+      @Schema(example = "2026-08-11") LocalDate from,
+      @Schema(example = "2026-11-10") LocalDate to,
+      @Schema(example = "America/Recife") String timeZone,
+      @Schema(
+              allowableValues = {"DAY", "WEEK", "MONTH"},
+              example = "WEEK")
+          String granularity,
+      @Schema(example = "BRL") String currency,
+      @Schema(
+              example = "true",
+              description =
+                  "`false` when the selected range contains fewer than 2 purchases; the zero-filled "
+                      + "buckets are still returned.")
+          boolean enoughData,
+      @Schema(example = "1832.40") String totalSpent,
+      @Schema(
+              example = "140.95",
+              description =
+                  "`totalSpent` divided by the total number of buckets (counting empty buckets), "
+                      + "rounded to two decimal places.")
+          String averagePerBucket,
+      List<SpendingBucketResponse> buckets) {}
+
+  @Schema(name = "SpendingBucket")
+  public record SpendingBucketResponse(
+      @Schema(example = "2026-08-11") LocalDate start,
+      @Schema(example = "2026-08-16") LocalDate end,
+      @Schema(
+              example = "true",
+              description =
+                  "`true` when the first or last bucket covers only part of a week or calendar "
+                      + "month.")
+          boolean partial,
+      @Schema(example = "210.30") String totalSpent,
+      @Schema(example = "2") long purchaseCount) {}
 }
