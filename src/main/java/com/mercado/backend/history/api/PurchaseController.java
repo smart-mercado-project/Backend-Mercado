@@ -4,6 +4,7 @@ import com.mercado.backend.common.api.ApiProblemDetail;
 import com.mercado.backend.history.application.PurchaseCompletionService;
 import com.mercado.backend.history.application.PurchaseHistorySummaryService;
 import com.mercado.backend.history.application.PurchaseQueryService;
+import com.mercado.backend.history.application.PurchaseSpendingSeriesService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -35,6 +36,7 @@ public class PurchaseController {
   private final PurchaseCompletionService completion;
   private final PurchaseQueryService purchases;
   private final PurchaseHistorySummaryService summaries;
+  private final PurchaseSpendingSeriesService spendingSeries;
   private final HistoryApiMapper mapper;
 
   @PostMapping("/api/shopping-sessions/{sessionId}/complete")
@@ -149,6 +151,52 @@ public class PurchaseController {
           @RequestParam(required = false)
           String to) {
     return mapper.toResponse(summaries.summarize(userId(jwt), period, from, to));
+  }
+
+  @GetMapping("/api/purchases/spending-series")
+  @Operation(
+      summary = "Get spending series for the Smart History chart",
+      description =
+          "Returns an adaptive spending-over-time series for the authenticated user over a period "
+              + "(defaults to `30D` when omitted) or custom `from`/`to` dates. Granularity is "
+              + "chosen automatically by the server (`DAY` up to 14 days, `WEEK` Monday–Sunday for "
+              + "15–120 days, `MONTH` over 120 days) in the application time zone (`America/Recife` "
+              + "by default). Every bucket in the range is returned, zero-filled when empty, and "
+              + "`totalSpent` matches `GET /api/purchases/summary` for the same range.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Spending series computed."),
+    @ApiResponse(
+        responseCode = "400",
+        description =
+            "`INVALID_PERIOD` when period or date parameters are invalid or produce more than "
+                + "60 buckets.",
+        content = @Content(schema = @Schema(implementation = ApiProblemDetail.class))),
+    @ApiResponse(responseCode = "401", description = "Missing or invalid bearer access token.")
+  })
+  public HistoryDtos.SpendingSeriesResponse spendingSeries(
+      @AuthenticationPrincipal Jwt jwt,
+      @Parameter(
+              description =
+                  "Preset time window (`7D`, `30D`, `3M`, `6M`, or `1Y`). Defaults to `30D` when "
+                      + "`period`, `from`, and `to` are omitted.",
+              schema = @Schema(allowableValues = {"7D", "30D", "3M", "6M", "1Y"}))
+          @RequestParam(required = false)
+          String period,
+      @Parameter(
+              description =
+                  "Explicit start date (`YYYY-MM-DD`, in the application time zone) or ISO-8601 "
+                      + "timestamp; must be paired with `to`.",
+              example = "2026-08-11")
+          @RequestParam(required = false)
+          String from,
+      @Parameter(
+              description =
+                  "Explicit end date (`YYYY-MM-DD`, in the application time zone) or ISO-8601 "
+                      + "timestamp; must be paired with `from`.",
+              example = "2026-11-10")
+          @RequestParam(required = false)
+          String to) {
+    return mapper.toResponse(spendingSeries.series(userId(jwt), period, from, to));
   }
 
   @GetMapping("/api/purchases/{purchaseId}")

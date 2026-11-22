@@ -3,6 +3,7 @@ package com.mercado.backend.history.api;
 import com.mercado.backend.common.api.Decimals;
 import com.mercado.backend.history.application.ItemHistoryService;
 import com.mercado.backend.history.application.PurchaseHistorySummaryView;
+import com.mercado.backend.history.application.PurchaseSpendingSeriesView;
 import com.mercado.backend.history.application.PurchaseView;
 import java.math.BigDecimal;
 import org.springframework.stereotype.Component;
@@ -65,6 +66,28 @@ public class HistoryApiMapper {
             item.lastPriceObservedAt()),
         item.timesPurchased(),
         item.lastPurchasedAt());
+  }
+
+  public HistoryDtos.SpendingSeriesResponse toResponse(PurchaseSpendingSeriesView series) {
+    return new HistoryDtos.SpendingSeriesResponse(
+        series.from(),
+        series.to(),
+        series.timeZone(),
+        series.granularity().name(),
+        series.currency(),
+        series.enoughData(),
+        Decimals.money(series.totalSpent()),
+        Decimals.money(series.averagePerBucket()),
+        series.buckets().stream().map(this::toResponse).toList());
+  }
+
+  private HistoryDtos.SpendingBucketResponse toResponse(PurchaseSpendingSeriesView.Bucket bucket) {
+    return new HistoryDtos.SpendingBucketResponse(
+        bucket.start(),
+        bucket.end(),
+        bucket.partial(),
+        Decimals.money(bucket.totalSpent()),
+        bucket.purchaseCount());
   }
 
   private HistoryDtos.BudgetResultResponse toResponse(PurchaseView.BudgetResult result) {

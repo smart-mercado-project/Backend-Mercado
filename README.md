@@ -182,6 +182,7 @@ presentation; it does not contain the product description or price. Leading zero
 | POST | `/api/shopping-sessions/{id}/complete` | Record the purchase; repeating returns the same purchase |
 | GET | `/api/purchases`, `/api/purchases/{id}` | Digital receipts with optional period/date filters (`7D`, `30D`, `3M`, `6M`, `1Y`, or `from`/`to`), budget result, and category composition |
 | GET | `/api/purchases/summary` | Smart History period summary, previous-period change, 6-month series, and rule-based insights |
+| GET | `/api/purchases/spending-series` | Adaptive spending-over-time series (`DAY`, `WEEK`, or `MONTH` buckets in `APP_TIME_ZONE`, default `America/Recife`) for the Smart History chart |
 | GET | `/api/me/item-history?q=&sort=recent\|frequent` | Items bought before with their last price |
 | GET | `/api/catalog/lookup?barcode=` | Product identity by barcode/GTIN; never a price |
 | GET | `/api/catalog/skus?q=` | Local catalog search by name, brand, or barcode prefix |
@@ -322,7 +323,7 @@ The baseline seeds base conversions for mass, volume, length, unit count, packag
 
 The local PostgreSQL setup uses separate roles for application queries and Flyway migrations. The database initialization script creates the roles and grants their privileges when the PostgreSQL volume is first initialized. If you change database credentials after initialization, update the roles in PostgreSQL or recreate the local volume.
 
-A development-only seeder can create a demo user. It is enabled by the local Compose configuration, does not overwrite an existing user, and is disabled in the Render service configuration. Configure it with `SEED_ENABLED`, `SEED_USER_EMAIL`, and `SEED_USER_PASSWORD`; the values in `.env.example` create `developer@example.test` with the password `password123@`.
+A development-only seeder can create a demo user. It is enabled by the local Compose configuration, does not overwrite an existing user, and is disabled in the Render service configuration. Configure it with `SEED_ENABLED`, `SEED_USER_EMAIL`, and `SEED_USER_PASSWORD`; the values in `.env.example` create `developer@example.test` with the password `password123@`. To populate 15 backdated purchases over the last 6 months for that demo user (so the Smart History chart and summary have data across all period filters without adding a Flyway migration), run `python3 ./scripts/seed-demo-purchases.py` after starting the Compose stack.
 
 Flyway migrations live in `src/main/resources/db/migration`. V1–V5 form the initial baseline and replace the earlier template migrations; subsequent changes use new versioned migrations. The baseline requires a fresh or deliberately reset database; an existing database with the old Flyway history must be reset before it is deployed. Back up any data that must be retained before resetting it. Do not edit migrations already applied to shared environments. Hibernate validates the schema and does not manage schema changes at runtime.
 
