@@ -4,13 +4,22 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Real time plus an offset that tests can move forward. */
 public class AdjustableClock extends Clock {
-  private final AtomicReference<Duration> offset = new AtomicReference<>(Duration.ZERO);
+  private final AtomicReference<Duration> offset;
+  private final ZoneId zone;
+
+  public AdjustableClock(ZoneId zone) {
+    this(new AtomicReference<>(Duration.ZERO), zone);
+  }
+
+  private AdjustableClock(AtomicReference<Duration> offset, ZoneId zone) {
+    this.offset = offset;
+    this.zone = zone;
+  }
 
   public void advance(Duration duration) {
     offset.updateAndGet(current -> current.plus(duration));
@@ -18,12 +27,12 @@ public class AdjustableClock extends Clock {
 
   @Override
   public ZoneId getZone() {
-    return ZoneOffset.UTC;
+    return zone;
   }
 
   @Override
   public Clock withZone(ZoneId zone) {
-    return this;
+    return new AdjustableClock(offset, zone);
   }
 
   @Override
