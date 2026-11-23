@@ -378,6 +378,7 @@ public class AuthService {
 
     // Revoke existing active sessions for security after password reset
     sessions.revokeActiveSessionsForUser(user.getId(), now);
+    events.publishEvent(new AllSessionsRevokedEvent(user.getId()));
   }
 
   private User checkPasswordResetCode(String email, String code, Instant now) {
