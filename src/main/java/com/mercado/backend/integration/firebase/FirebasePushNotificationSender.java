@@ -108,7 +108,7 @@ public class FirebasePushNotificationSender implements PushNotificationSender {
   }
 
   /** Accepts the service account JSON itself or its base64 encoding (a single line). */
-  static String credentialsJson(String configured) {
+  public static String credentialsJson(String configured) {
     if (configured == null || configured.isBlank()) {
       throw new IllegalStateException(
           "FIREBASE_CREDENTIALS_JSON is required when PUSH_PROVIDER=firebase");

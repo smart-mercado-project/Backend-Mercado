@@ -1,8 +1,9 @@
-package com.mercado.backend.integration.firebase;
+package com.mercado.backend.adapters;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.mercado.backend.integration.firebase.FirebasePushNotificationSender;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
