@@ -119,7 +119,7 @@ budget, optional list, and optional store describe this trip, not a recurring pr
 | completed_at | TIMESTAMP(6) WITH TIME ZONE<br>optional | Time of completion when status is COMPLETED. |
 | created_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the session record was created. |
 | version | BIGINT<br>required<br>default 0 | Concurrency marker used to detect conflicting updates. |
-| last_activity_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the trip was started or last changed (cart lines, substitutions, budget, cancellation). Reading the session does not change it. |
+| last_activity_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the trip was started or last changed (cart lines, checklist, substitutions, budget, cancellation). Reading the session does not change it. |
 | idle_reminder_sent_at | TIMESTAMP(6) WITH TIME ZONE<br>optional | Time the idle-trip reminder was reserved for this session; empty until then. A session is reminded at most once. |
 
 ### Relationships and rules
@@ -132,7 +132,7 @@ budget, optional list, and optional store describe this trip, not a recurring pr
 - Cart total, remaining budget, and budget-used percentage are derived from active cart lines.
 - A completed or cancelled session should no longer accept ordinary cart edits.
 - An `ACTIVE` session whose `last_activity_at` is older than the configured idle time and whose
-  `idle_reminder_sent_at` is empty is due for one push reminder (see
+  `idle_reminder_sent_at` is empty is due for one push reminder once its owner has a device (see
   [Notifications](notifications.md)). Completed and cancelled sessions are never reminded. The
   partial index `idx_shopping_sessions_idle` serves this lookup.
 

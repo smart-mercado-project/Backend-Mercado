@@ -40,27 +40,32 @@ app, together with the account it currently belongs to.
   user: the device changed accounts and must not keep notifying the previous one.
 - Removing a token is allowed only for its owner. A token that is unknown or belongs to another
   user is reported as not found, so a client cannot discover other users' tokens.
-- A token that FCM reports as unregistered is deleted the next time a notification is sent to it.
-- Logging out from every device (`logout-all`) deletes all of the user's tokens. Logging out of one
-  device does not delete its token unless the app removes it.
-- Tokens are credentials for sending notifications to a device: they are not written to logs.
+- A token that FCM rejects for good (unregistered, registered to another sender, or malformed) is
+  deleted the next time a notification is sent to it.
+- Logging out from every device (`logout-all`) or resetting the password deletes all of the user's
+  tokens. Logging out of one device does not delete its token unless the app removes it.
+- Tokens are credentials for sending notifications to a device: the application does not write
+  them to its logs. `DELETE /api/me/push-devices/{token}` carries the token in the path, so it can
+  appear in access logs kept outside the application.
 - No device name, model, location, or hardware identifier is stored; the token and the platform
   are the only device data.
 - `last_seen_at` is not a heartbeat. No scheduled cleanup removes tokens by age; they disappear
-  when FCM reports them as unregistered, when the user logs out everywhere, or when the user is
-  deleted.
+  when FCM rejects them for good, when the user logs out everywhere or resets the password, or
+  when the user is deleted.
 
 ## Runtime flow
 
 1. `POST /api/me/push-devices` registers or refreshes a token for the authenticated user.
 2. `DELETE /api/me/push-devices/{token}` removes it.
 3. A scheduled job looks for `ACTIVE` shopping sessions whose `last_activity_at` is older than the
-   configured number of hours and whose `idle_reminder_sent_at` is empty.
+   configured number of hours, whose `idle_reminder_sent_at` is empty, and whose owner has at
+   least one device. Sessions without a device wait until one is registered.
 4. For each one, the job reserves the reminder by setting `idle_reminder_sent_at` with a
    conditional update, so only one run (or one application instance) sends it. It then notifies
    every device of the session's owner, with a `url` that opens the cart.
-5. If no device received the notification, the reservation is released and the next run tries
-   again. If at least one did, the session is never reminded again.
+5. If no device received the notification because of a temporary FCM failure, the reservation is
+   released and the next run tries again. Otherwise the session is never reminded again: one
+   delivery, or one attempt that failed for good, uses up the reminder.
 
 The job only runs when a push provider is configured. Without one, the sender does nothing and
 the reminder state is left untouched.
@@ -74,7 +79,7 @@ the reminder state is left untouched.
 | Required fields | A device always has a token, a platform, and both timestamps. |
 
 The supported platform values, token validation, the move of a token between accounts, ownership
-checks on removal, the removal of tokens reported as unregistered, and the reminder rules
+checks on removal, the removal of tokens FCM rejects for good, and the reminder rules
 (idle time, completed and cancelled sessions, at most once per session) are application
 responsibilities. The database stores the rows and enforces their references.
 

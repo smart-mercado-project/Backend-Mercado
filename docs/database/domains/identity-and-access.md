@@ -185,7 +185,7 @@ authentication session.
 | Token successor reference | A non-null successor must point to an existing token. Deleting that successor sets the pointer to null. |
 
 Authentication sessions are dependent records. Push devices are also dependent records
-and are deleted with the user.Shopping history and authored price observations retain
+and are deleted with the user. Shopping history and authored price observations retain
 their user reference, so the database prevents deleting a user while those records
 exist. A user can be deleted only after dependent records have been handled according
 to their ownership and retention rules.

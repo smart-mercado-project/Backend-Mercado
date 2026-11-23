@@ -211,10 +211,10 @@ observation.
 
 - `POST /api/me/push-devices` registers or refreshes the FCM token of the user's Android device (`token`, `platform=ANDROID`) and answers `204`. A token already registered by another account moves to the caller.
 - `DELETE /api/me/push-devices/{token}` removes the token (`204`). A token that is unknown or belongs to another user answers `404`.
-- `POST /api/authentication/logout-all` also removes all of the user's tokens.
-- An active shopping session with no changes for `PUSH_IDLE_REMINDER_HOURS` (default 3) triggers one reminder, at most once per session and never for completed or cancelled ones. The notification carries `type=shopping_session_idle` and a `url` built from `PUSH_REMINDER_URL_TEMPLATE`, where `{sessionId}` is replaced by the session id.
+- `POST /api/authentication/logout-all` and a password reset also remove all of the user's tokens.
+- An active shopping session with no changes for `PUSH_IDLE_REMINDER_HOURS` (default 3) triggers one reminder, at most once per session and never for completed or cancelled ones. The notification carries `type=shopping_session_idle` and a `url` that defaults to `/basket`, the app's cart route; `PUSH_REMINDER_URL_TEMPLATE` overrides it, with `{sessionId}` replaced by the session id.
 
-Push notifications use Firebase Cloud Messaging and only Android is supported. Set `PUSH_PROVIDER=firebase` and `FIREBASE_CREDENTIALS_JSON` (the service account JSON, or its base64 on a single line) in the environments where devices should be notified. With the default `PUSH_PROVIDER=none` nothing is sent and no credentials are needed, which is the right setting for local runs and CI. Tokens that FCM reports as unregistered are deleted. Never commit the credentials.
+Push notifications use Firebase Cloud Messaging and only Android is supported. Set `PUSH_PROVIDER=firebase` and `FIREBASE_CREDENTIALS_JSON` (the service account JSON, or its base64 on a single line) in the environments where devices should be notified. With the default `PUSH_PROVIDER=none` nothing is sent and no credentials are needed, which is the right setting for local runs and CI. Tokens that FCM rejects for good (unregistered, registered to another sender, or malformed) are deleted. Never commit the credentials.
 
 ### External product catalog
 
@@ -334,7 +334,7 @@ The local PostgreSQL setup uses separate roles for application queries and Flywa
 
 A development-only seeder can create a demo user. It is enabled by the local Compose configuration, does not overwrite an existing user, and is disabled in the Render service configuration. Configure it with `SEED_ENABLED`, `SEED_USER_EMAIL`, and `SEED_USER_PASSWORD`; the values in `.env.example` create `developer@example.test` with the password `password123@`. To populate 15 backdated purchases over the last 6 months for that demo user (so the Smart History chart and summary have data across all period filters without adding a Flyway migration), run `python3 ./scripts/seed-demo-purchases.py` after starting the Compose stack.
 
-Push notifications are configured with `PUSH_PROVIDER`, `FIREBASE_CREDENTIALS_JSON`, `PUSH_IDLE_REMINDER_HOURS`, and `PUSH_REMINDER_URL_TEMPLATE`; see `.env.example`.
+Push notifications are configured with `PUSH_PROVIDER`, `FIREBASE_CREDENTIALS_JSON`, `PUSH_IDLE_REMINDER_HOURS`, `PUSH_REMINDER_URL_TEMPLATE`, and `PUSH_IDLE_REMINDER_CHECK_INTERVAL` (how often the reminder job runs, default `PT10M`); see `.env.example`.
 
 Flyway migrations live in `src/main/resources/db/migration`. V1–V5 form the initial baseline and replace the earlier template migrations; subsequent changes use new versioned migrations. The baseline requires a fresh or deliberately reset database; an existing database with the old Flyway history must be reset before it is deployed. Back up any data that must be retained before resetting it. Do not edit migrations already applied to shared environments. Hibernate validates the schema and does not manage schema changes at runtime.
 
