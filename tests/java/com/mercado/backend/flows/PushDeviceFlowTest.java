@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.mercado.backend.notification.application.PushNotificationService;
 import com.mercado.backend.notification.application.port.PushMessage;
+import com.mercado.backend.notification.application.port.PushSendResult;
 import com.mercado.backend.support.IntegrationTestSupport;
 import java.util.Map;
 import java.util.UUID;
@@ -114,10 +115,12 @@ class PushDeviceFlowTest extends IntegrationTestSupport {
     String dead = newToken();
     post(DEVICES, device(live), user);
     post(DEVICES, device(dead), user);
-    push.markUnregistered(dead);
+    push.failNextSend(dead, PushSendResult.INVALID_TOKEN);
 
     int delivered =
-        notifications.notifyUser(userId, new PushMessage("Title", "Body", Map.of("url", "x")));
+        notifications
+            .notifyUser(userId, new PushMessage("Title", "Body", Map.of("url", "x")))
+            .delivered();
 
     assertThat(delivered).isEqualTo(1);
     assertThat(push.sentTo(live)).hasSize(1);

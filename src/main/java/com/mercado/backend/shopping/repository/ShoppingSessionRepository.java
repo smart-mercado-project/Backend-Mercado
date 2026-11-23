@@ -24,13 +24,18 @@ public interface ShoppingSessionRepository extends JpaRepository<ShoppingSession
   @Query("select s from ShoppingSession s where s.id = :id and s.userId = :userId")
   Optional<ShoppingSession> lockByIdAndUserId(UUID id, UUID userId);
 
+  /**
+   * Oldest idle active sessions whose owner has a device. Sessions without one are left out, so
+   * they cannot fill every batch and keep the others from being reached.
+   */
   @Query(
       """
       select s from ShoppingSession s
-      where s.status = :status and s.idleReminderSentAt is null and s.lastActivityAt < :idleBefore
+      where s.status = ACTIVE and s.idleReminderSentAt is null and s.lastActivityAt < :idleBefore
+        and exists (select 1 from PushDevice d where d.userId = s.userId)
       order by s.lastActivityAt
       """)
-  List<ShoppingSession> findIdle(ShoppingSessionStatus status, Instant idleBefore, Pageable page);
+  List<ShoppingSession> findIdle(Instant idleBefore, Pageable page);
 
   /** Reserves the reminder: only one caller gets 1 back, even with several instances running. */
   @Transactional
@@ -38,10 +43,11 @@ public interface ShoppingSessionRepository extends JpaRepository<ShoppingSession
   @Query(
       """
       update ShoppingSession s set s.idleReminderSentAt = :now
-      where s.id = :id and s.status = :status and s.idleReminderSentAt is null
+      where s.id = :id and s.status = ACTIVE and s.idleReminderSentAt is null
         and s.lastActivityAt < :idleBefore
+        and exists (select 1 from PushDevice d where d.userId = s.userId)
       """)
-  int claimIdleReminder(UUID id, ShoppingSessionStatus status, Instant now, Instant idleBefore);
+  int claimIdleReminder(UUID id, Instant now, Instant idleBefore);
 
   @Transactional
   @Modifying

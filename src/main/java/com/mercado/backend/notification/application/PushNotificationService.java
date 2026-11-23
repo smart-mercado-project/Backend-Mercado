@@ -15,21 +15,22 @@ public class PushNotificationService {
   private final PushDeviceRepository devices;
   private final PushNotificationSender sender;
 
-  public boolean hasDevices(UUID userId) {
-    return !devices.findByUserId(userId).isEmpty();
-  }
+  /** How many devices got the message, and whether a failed send may succeed if tried later. */
+  public record Delivery(int delivered, boolean retryLater) {}
 
-  /** Sends to every device of the user and deletes the tokens FCM reports as UNREGISTERED. */
-  public int notifyUser(UUID userId, PushMessage message) {
+  /** Sends to every device of the user and deletes the tokens FCM will never accept again. */
+  public Delivery notifyUser(UUID userId, PushMessage message) {
     int delivered = 0;
+    boolean retryLater = false;
     for (PushDevice device : devices.findByUserId(userId)) {
       PushSendResult result = sender.send(device.getToken(), message);
       switch (result) {
         case SENT -> delivered++;
-        case UNREGISTERED -> devices.deleteByToken(device.getToken());
+        case INVALID_TOKEN -> devices.deleteByToken(device.getToken());
+        case RETRY_LATER -> retryLater = true;
         case FAILED -> {}
       }
     }
-    return delivered;
+    return new Delivery(delivered, retryLater);
   }
 }

@@ -1,10 +1,10 @@
 package com.mercado.backend.shopping.application;
 
 import com.mercado.backend.notification.application.PushNotificationService;
+import com.mercado.backend.notification.application.PushNotificationService.Delivery;
 import com.mercado.backend.notification.application.port.PushMessage;
 import com.mercado.backend.shopping.config.IdleReminderProperties;
 import com.mercado.backend.shopping.model.ShoppingSession;
-import com.mercado.backend.shopping.model.ShoppingSessionStatus;
 import com.mercado.backend.shopping.repository.ShoppingSessionRepository;
 import java.time.Clock;
 import java.time.Duration;
@@ -32,24 +32,17 @@ public class IdleSessionReminderService {
     Instant now = Instant.now(clock);
     Instant idleBefore = now.minus(Duration.ofHours(properties.hours()));
     int sent = 0;
-    for (ShoppingSession session :
-        sessions.findIdle(
-            ShoppingSessionStatus.ACTIVE, idleBefore, PageRequest.of(0, BATCH_SIZE))) {
-      UUID userId = session.getUserId();
-      if (!notifications.hasDevices(userId)) {
-        continue; // do not use up the reminder before there is a device to receive it
-      }
-      int claimed =
-          sessions.claimIdleReminder(
-              session.getId(), ShoppingSessionStatus.ACTIVE, now, idleBefore);
-      if (claimed == 0) {
+    for (ShoppingSession session : sessions.findIdle(idleBefore, PageRequest.of(0, BATCH_SIZE))) {
+      if (sessions.claimIdleReminder(session.getId(), now, idleBefore) == 0) {
         continue; // another run or instance took it, or the user just came back
       }
-      if (notifications.notifyUser(userId, message(session.getId())) == 0) {
-        sessions.releaseIdleReminder(session.getId()); // nothing delivered: try again next run
-      } else {
+      Delivery delivery = notifications.notifyUser(session.getUserId(), message(session.getId()));
+      if (delivery.delivered() > 0) {
         sent++;
+      } else if (delivery.retryLater()) {
+        sessions.releaseIdleReminder(session.getId()); // temporary failure: try again next run
       }
+      // otherwise the one attempt is used up and the claim stays
     }
     return sent;
   }

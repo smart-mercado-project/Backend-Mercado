@@ -24,9 +24,10 @@ import org.springframework.stereotype.Component;
 /**
  * Sends push notifications through Firebase Cloud Messaging. Active only with {@code
  * app.push.provider=firebase}; the default provider does nothing, so CI and local runs need no
- * credentials. Starting with this provider and without valid credentials fails the application at
- * startup, on purpose: a notifier that silently sends nothing is harder to find than a failed
- * deploy.
+ * credentials. Starting with this provider and with missing or malformed credentials fails the
+ * application at startup, on purpose: a notifier that silently sends nothing is harder to find than
+ * a failed deploy. Credentials that parse but are revoked or lack permission only show up as failed
+ * sends.
  */
 @Slf4j
 @Component
@@ -49,12 +50,18 @@ public class FirebasePushNotificationSender implements PushNotificationSender {
       messaging.send(toFcmMessage(token, message));
       return PushSendResult.SENT;
     } catch (FirebaseMessagingException exception) {
-      if (exception.getMessagingErrorCode() == MessagingErrorCode.UNREGISTERED) {
-        return PushSendResult.UNREGISTERED;
+      MessagingErrorCode code = exception.getMessagingErrorCode();
+      if (code != MessagingErrorCode.UNREGISTERED) {
+        // Only the error code is logged: neither the token nor the message content.
+        log.warn("FCM send failed with code {}", code);
       }
-      // Only the error code is logged: neither the token nor the message content.
-      log.warn("FCM send failed with code {}", exception.getMessagingErrorCode());
-      return PushSendResult.FAILED;
+      // INVALID_ARGUMENT can also mean a bad message, but ours has a fixed shape, so in practice
+      // it is a malformed token.
+      return switch (code) {
+        case UNREGISTERED, SENDER_ID_MISMATCH, INVALID_ARGUMENT -> PushSendResult.INVALID_TOKEN;
+        case UNAVAILABLE, INTERNAL, QUOTA_EXCEEDED -> PushSendResult.RETRY_LATER;
+        case null, default -> PushSendResult.FAILED;
+      };
     } catch (RuntimeException exception) {
       log.warn("FCM send failed unexpectedly: {}", exception.getClass().getSimpleName());
       return PushSendResult.FAILED;

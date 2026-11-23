@@ -3,6 +3,7 @@ package com.mercado.backend.flows;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.mercado.backend.notification.application.port.PushMessage;
+import com.mercado.backend.notification.application.port.PushSendResult;
 import com.mercado.backend.shopping.application.IdleSessionReminderService;
 import com.mercado.backend.support.IntegrationTestSupport;
 import java.time.Duration;
@@ -101,5 +102,49 @@ class IdleSessionReminderFlowTest extends IntegrationTestSupport {
     reminders.sendDueReminders();
 
     assertThat(push.sentTo(token)).hasSize(1);
+  }
+
+  @Test
+  void sessionsWithoutADeviceDoNotKeepOthersFromBeingReminded() {
+    for (int i = 0; i < 101; i++) {
+      startSession(registerUser(), null); // more than one batch, none with a device
+    }
+    TestUser user = registerUser();
+    String token = registerDevice(user);
+    startSession(user, null);
+    clock.advance(Duration.ofHours(4));
+
+    reminders.sendDueReminders();
+
+    assertThat(push.sentTo(token)).hasSize(1);
+  }
+
+  @Test
+  void aTemporaryFailureIsRetriedOnTheNextRun() {
+    TestUser user = registerUser();
+    String token = registerDevice(user);
+    startSession(user, null);
+    clock.advance(Duration.ofHours(4));
+
+    push.failNextSend(token, PushSendResult.RETRY_LATER);
+    reminders.sendDueReminders();
+    assertThat(push.sentTo(token)).isEmpty();
+
+    reminders.sendDueReminders();
+    assertThat(push.sentTo(token)).hasSize(1);
+  }
+
+  @Test
+  void aPermanentFailureUsesUpTheReminder() {
+    TestUser user = registerUser();
+    String token = registerDevice(user);
+    startSession(user, null);
+    clock.advance(Duration.ofHours(4));
+
+    push.failNextSend(token, PushSendResult.FAILED);
+    reminders.sendDueReminders();
+    reminders.sendDueReminders();
+
+    assertThat(push.sentTo(token)).isEmpty();
   }
 }
