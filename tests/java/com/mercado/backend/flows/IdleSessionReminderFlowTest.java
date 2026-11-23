@@ -31,7 +31,7 @@ class IdleSessionReminderFlowTest extends IntegrationTestSupport {
   void anIdleActiveSessionIsRemindedExactlyOnce() {
     TestUser user = registerUser();
     String token = registerDevice(user);
-    String sessionId = startSession(user, null);
+    startSession(user, null);
 
     reminders.sendDueReminders();
     assertThat(push.sentTo(token)).isEmpty(); // not idle yet
@@ -42,7 +42,7 @@ class IdleSessionReminderFlowTest extends IntegrationTestSupport {
 
     assertThat(push.sentTo(token)).hasSize(1);
     PushMessage message = push.sentTo(token).get(0).message();
-    assertThat(message.data().get("url")).contains(sessionId);
+    assertThat(message.data()).containsEntry("url", "/basket");
     assertThat(message.data()).containsEntry("type", "shopping_session_idle");
   }
 

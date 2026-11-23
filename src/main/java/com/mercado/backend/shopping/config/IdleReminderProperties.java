@@ -4,7 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("app.push.idle-reminder")
 public record IdleReminderProperties(Integer hours, String urlTemplate) {
-  public static final String DEFAULT_URL_TEMPLATE = "mercado://shopping-sessions/{sessionId}/cart";
+  public static final String DEFAULT_URL_TEMPLATE = "/basket";
 
   public IdleReminderProperties {
     if (hours == null || hours <= 0) {
