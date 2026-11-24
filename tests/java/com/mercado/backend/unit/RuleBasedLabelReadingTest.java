@@ -158,6 +158,25 @@ class RuleBasedLabelReadingTest {
   }
 
   @Test
+  void aCurrencySignMisreadAsRsStillReadsThePrices() {
+    LabelReading reading =
+        shelf(
+            line("ARROZ TIPO1 CAMIL 5KG FD6", 8, 18),
+            line("30/09/2015", 30, 12),
+            line("Varejo", 45, 14),
+            line("RS 12,49", 62, 44),
+            line("Atacado", 110, 14),
+            line("RS 9.99", 128, 30),
+            line("UN", 162, 10),
+            line("RS", 174, 10),
+            line("FD", 186, 10),
+            line("LEVE + PA", 198, 12),
+            line("17896006711251", 214, 12));
+
+    assertThat(selected(reading)).isEqualByComparingTo("12.49");
+  }
+
+  @Test
   void twoSimilarPricesLeaveTheChoiceToTheShopper() {
     LabelReading reading = shelf(line("R$ 13,90", 0, 40), line("R$ 15,90", 50, 38));
 

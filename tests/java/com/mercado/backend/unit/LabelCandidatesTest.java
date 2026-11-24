@@ -29,6 +29,23 @@ class LabelCandidatesTest {
   }
 
   @Test
+  void aCurrencySignMisreadByOcrStillMarksTheAmount() {
+    List<MoneyCandidate> money =
+        candidates(
+                SHELF,
+                line("Varejo", 0, 14),
+                line("RS12.49", 20, 44),
+                line("Atacado", 70, 14),
+                line("AS9.99", 90, 30))
+            .money();
+
+    assertThat(money)
+        .extracting(MoneyCandidate::amount)
+        .containsExactly(money("12.49"), money("9.99"));
+    assertThat(money).extracting(MoneyCandidate::currencySymbol).containsExactly(true, true);
+  }
+
+  @Test
   void ignoresContentDatesCodesAndAmountsOutOfRange() {
     LabelCandidates read =
         candidates(
