@@ -15,6 +15,10 @@ public final class LabelText {
   private static final Pattern NUMERIC_TOKEN =
       Pattern.compile("(R?\\$?)([\\dOISLB.,]+?)(KG|GR|G|ML|LT|L|UND|UN|)");
 
+  /** OCR reads the {@code R$} sign as RS, R5 or AS; only right before an amount is it the sign. */
+  private static final Pattern MISREAD_CURRENCY =
+      Pattern.compile("(?<![A-Z\\d])(?:RS|R5|AS)(\\s?)(?=\\d{1,4}(?:\\.\\d{3})*[,.]\\d{2}(?!\\d))");
+
   /** Lines whose vertical centers differ by less than this share of the shorter height align. */
   private static final double SAME_BAND = 0.4;
 
@@ -51,7 +55,7 @@ public final class LabelText {
             new TextLine(
                 ordered.size(),
                 SPACES.matcher(line.text()).replaceAll(" ").strip(),
-                fixDigits(fold(line.text())),
+                fixDigits(fixCurrency(fold(line.text()))),
                 line.left(),
                 line.top(),
                 line.width(),
@@ -66,6 +70,10 @@ public final class LabelText {
     double firstCenter = first.top() + first.height() / 2.0;
     double center = line.top() + line.height() / 2.0;
     return Math.abs(center - firstCenter) < SAME_BAND * Math.min(first.height(), line.height());
+  }
+
+  private static String fixCurrency(String folded) {
+    return MISREAD_CURRENCY.matcher(folded).replaceAll("R\\$$1");
   }
 
   /**

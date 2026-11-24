@@ -158,6 +158,45 @@ class RuleBasedLabelReadingTest {
   }
 
   @Test
+  void aCurrencySignMisreadAsRsStillReadsThePrices() {
+    LabelReading reading =
+        shelf(
+            line("ARROZ TIPO1 CAMIL 5KG FD6", 8, 18),
+            line("30/09/2015", 30, 12),
+            line("Varejo", 45, 14),
+            line("RS 12,49", 62, 44),
+            line("Atacado", 110, 14),
+            line("RS 9.99", 128, 30),
+            line("UN", 162, 10),
+            line("RS", 174, 10),
+            line("FD", 186, 10),
+            line("LEVE + PA", 198, 12),
+            line("17896006711251", 214, 12));
+
+    assertThat(selected(reading)).isEqualByComparingTo("12.49");
+    assertThat(reading.prices())
+        .extracting(LabelReading.Price::amount)
+        .anyMatch(amount -> amount.compareTo(new BigDecimal("9.99")) == 0);
+  }
+
+  @Test
+  void aUnitMarkerUnderThePriceKeepsItThePrice() {
+    LabelReading reading =
+        shelf(
+            line("ÁGUA MINERAL SEM GÁS 500ML", 203, 66),
+            line("R$1,39", 295, 92),
+            line("R$ 2,78 por LITRO", 397, 45),
+            line("UNID", 346, 19),
+            line("07896371000038", 358, 20));
+
+    assertThat(selected(reading)).isEqualByComparingTo("1.39");
+    assertThat(reading.unitPrice().amount()).isEqualByComparingTo("2.78");
+    assertThat(reading.unitPrice().unit()).isEqualTo(PriceUnit.L);
+    assertThat(reading.name()).isEqualTo("Água Mineral sem Gás");
+    assertThat(reading.confidence()).isEqualTo(Confidence.HIGH);
+  }
+
+  @Test
   void twoSimilarPricesLeaveTheChoiceToTheShopper() {
     LabelReading reading = shelf(line("R$ 13,90", 0, 40), line("R$ 15,90", 50, 38));
 

@@ -266,7 +266,8 @@ public final class LabelCandidates {
           && !Character.isDigit(next.charAt(0))
           && !next.startsWith("R$")) {
         Basis nextBasis = afterBasis(next);
-        if (nextBasis != null) {
+        // A unit marker alone under the price ("UNID") names how it is sold: still the price.
+        if (nextBasis != null && nextBasis.unit() != PriceUnit.UNIT) {
           return nextBasis;
         }
       }

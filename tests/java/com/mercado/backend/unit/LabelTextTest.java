@@ -28,6 +28,21 @@ class LabelTextTest {
         .isEqualTo(expected);
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "'RS12.49', 'R$12.49'",
+    "'RS 12,49', 'R$ 12,49'",
+    "'AS9.99', 'R$9.99'",
+    "'R5 1.249,90', 'R$ 1.249,90'",
+    "'RS', 'RS'",
+    "'ARROZ RS', 'ARROZ RS'",
+    "'PARS 12,49', 'PARS 12,49'"
+  })
+  void readsAMisreadCurrencySignOnlyBeforeAnAmount(String ocr, String expected) {
+    assertThat(LabelText.normalize(List.of(line(ocr, 0, 10))).getFirst().text())
+        .isEqualTo(expected);
+  }
+
   @Test
   void keepsTheOriginalSpellingForDisplay() {
     TextLine line = LabelText.normalize(List.of(line("Café  Pilão", 0, 10))).getFirst();
