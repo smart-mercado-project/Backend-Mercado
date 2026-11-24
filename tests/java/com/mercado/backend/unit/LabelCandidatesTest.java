@@ -46,6 +46,14 @@ class LabelCandidatesTest {
   }
 
   @Test
+  void aUnitMarkerAloneOnTheNextLineIsNotAUnitPrice() {
+    List<MoneyCandidate> money =
+        candidates(SHELF, line("R$1,39", 0, 92), line("UNID", 51, 19)).money();
+
+    assertThat(money).singleElement().extracting(MoneyCandidate::unit).isNull();
+  }
+
+  @Test
   void ignoresContentDatesCodesAndAmountsOutOfRange() {
     LabelCandidates read =
         candidates(
