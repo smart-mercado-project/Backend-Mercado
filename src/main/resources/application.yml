@@ -80,6 +80,14 @@ app:
       api-key: ${BREVO_API_KEY:}
       sender-email: ${BREVO_SENDER_EMAIL:no-reply@mercadobackend.app}
       sender-name: ${BREVO_SENDER_NAME:Mercadô}
+  push:
+    provider: ${PUSH_PROVIDER:none}
+    firebase:
+      credentials: ${FIREBASE_CREDENTIALS_JSON:}
+    idle-reminder:
+      hours: ${PUSH_IDLE_REMINDER_HOURS:3}
+      url-template: ${PUSH_REMINDER_URL_TEMPLATE:}
+      check-interval: ${PUSH_IDLE_REMINDER_CHECK_INTERVAL:PT10M}
   capture:
     # Label interpreter: rules (deterministic, no external call) or llm (rules as fallback).
     interpreter: ${CAPTURE_INTERPRETER:rules}

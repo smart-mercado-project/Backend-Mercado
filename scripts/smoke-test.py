@@ -179,6 +179,13 @@ def shopping_flow():
     email = f"smoke-{time.time_ns()}@example.test"
     user = register_and_verify(email, "smoke-test-password")
     token = user["accessToken"]
+
+    device = {"token": f"smoke-token-{time.time_ns()}", "platform": "ANDROID"}
+    request("/api/me/push-devices", "POST", device, token=token, expected=204)
+    request("/api/me/push-devices", "POST", device, token=token, expected=204)
+    request(f"/api/me/push-devices/{device['token']}", "DELETE", token=token, expected=204)
+    request(f"/api/me/push-devices/{device['token']}", "DELETE", token=token, expected=404)
+
     me = json.loads(request("/api/users/me", token=token))
     assert "updatedAt" not in me, f"updatedAt should be omitted for a user that was never edited: {me}"
     edited = patch_profile(token, {"fullName": "Smoke Edited"})

@@ -40,6 +40,8 @@ address. A session may have no budget or known store; a cart line may be manual 
 4. A substitution writes the replacement line, marks the original `REPLACED`, and records both
    line totals in `cart_item_substitutions`. Its estimate is `max(originalTotal - replacementTotal,
    0)`; reversal is allowed only while the event is `APPLIED` and the replacement is `ACTIVE`.
+5. A scheduled job reminds the owner of an `ACTIVE` session left untouched for the configured
+   number of hours, once per session, with a push notification that opens the cart.
 
 ![Shopping session read flow](../../diagrams/session-read-flow.svg)
 
@@ -117,6 +119,8 @@ budget, optional list, and optional store describe this trip, not a recurring pr
 | completed_at | TIMESTAMP(6) WITH TIME ZONE<br>optional | Time of completion when status is COMPLETED. |
 | created_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the session record was created. |
 | version | BIGINT<br>required<br>default 0 | Concurrency marker used to detect conflicting updates. |
+| last_activity_at | TIMESTAMP(6) WITH TIME ZONE<br>required | Time the trip was started or last changed (cart lines, checklist, substitutions, budget, cancellation). Reading the session does not change it. |
+| idle_reminder_sent_at | TIMESTAMP(6) WITH TIME ZONE<br>optional | Time the idle-trip reminder was reserved for this session; empty until then. A session is reminded at most once. |
 
 ### Relationships and rules
 
@@ -127,6 +131,10 @@ budget, optional list, and optional store describe this trip, not a recurring pr
 - The budget is informational. It may be exceeded; remaining budget may be negative.
 - Cart total, remaining budget, and budget-used percentage are derived from active cart lines.
 - A completed or cancelled session should no longer accept ordinary cart edits.
+- An `ACTIVE` session whose `last_activity_at` is older than the configured idle time and whose
+  `idle_reminder_sent_at` is empty is due for one push reminder once its owner has a device (see
+  [Notifications](notifications.md)). Completed and cancelled sessions are never reminded. The
+  partial index `idx_shopping_sessions_idle` serves this lookup.
 
 Each user may have at most one ACTIVE shopping session. Completing or cancelling that session
 allows the user to start another trip. A partial unique index enforces this rule even when two
@@ -355,6 +363,7 @@ later substitutions, removals, and reversals. Remaining under budget is never su
 | Checklist and cart state values | Stored checklist, cart, and substitution statuses must come from their schema-defined sets. |
 | Substitution references and active uniqueness | Source and replacement are distinct cart rows in the declared session. Partial unique indexes allow at most one APPLIED substitution per source line and per replacement line. |
 | SKIPPED checklist guard | Database triggers reject SKIPPED when a linked CartItem is ACTIVE and reject ACTIVE cart lines linked to a SKIPPED item. |
+| Activity timestamp | A shopping session always has a `last_activity_at`. |
 
 The source list-item reference on a checklist entry is optional and points to an existing list
 item, but the foreign key does not prove that it came from the exact list selected by the session

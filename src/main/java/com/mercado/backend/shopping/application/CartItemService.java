@@ -76,6 +76,9 @@ public class CartItemService {
             command.entryMethodOrDefault(),
             command.priceSourceOrDefault(),
             Instant.now(clock)));
+
+    session.touch(Instant.now(clock));
+
     recordCapture(command, line);
     return new ShoppingSessionWrite(views.assemble(session), true);
   }

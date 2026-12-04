@@ -101,10 +101,11 @@ BEGIN
 
         INSERT INTO shopping_sessions (
             id, user_id, status, budget_amount, currency,
-            started_at, completed_at, created_at, version
+            started_at, completed_at, created_at, last_activity_at, version
         ) VALUES (
             v_session_id, v_user_id, 'COMPLETED', v_budgets[i], 'BRL',
-            v_completed - interval '35 minutes', v_completed, v_completed - interval '35 minutes', 0
+            v_completed - interval '35 minutes', v_completed, v_completed - interval '35 minutes',
+            v_completed, 0
         );
 
         INSERT INTO purchases (

@@ -142,7 +142,8 @@ another row for the same user.
 - An access session belongs to one user; a user can have independent sessions.
 - Revoking a session prevents further renewal for that device.
 - Its expiry is distinct from the state of a ShoppingSession.
-- The model does not store a device name, location, or hardware identifier.
+- Authentication sessions do not store a device name, location, or hardware identifier. The only
+  device data in the model is the push token kept in `push_devices` (see [Notifications](notifications.md)).
 
 ## auth_refresh_tokens — renewal history
 
@@ -183,9 +184,10 @@ authentication session.
 | Session and token references | Each access session belongs to a user; each refresh token belongs to an access session. |
 | Token successor reference | A non-null successor must point to an existing token. Deleting that successor sets the pointer to null. |
 
-Authentication sessions are dependent records. Shopping history and authored
-price observations retain their user reference, so the database prevents deleting a user while
-those records exist. A user can be deleted only after dependent records have been handled according
+Authentication sessions are dependent records. Push devices are also dependent records
+and are deleted with the user. Shopping history and authored price observations retain
+their user reference, so the database prevents deleting a user while those records
+exist. A user can be deleted only after dependent records have been handled according
 to their ownership and retention rules.
 
 Password hashing, token rotation, expiration, reuse detection, and authorization are application
@@ -201,7 +203,8 @@ shopping session stores its own budget value.
 
 Price observations are attributed to their author and remain private to that user. The
 database records the author; catalog and pricing operations must also enforce owner-only access.
-Device names and device metadata are not part of the Mercadô domain model.
+Device names and hardware metadata are not part of the Mercadô domain model; the push token and
+platform in [Notifications](notifications.md) are the only device data.
 
 ## See also
 

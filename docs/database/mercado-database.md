@@ -66,6 +66,7 @@ historical reads. Catalog lookup is optional; the domain pages explain each rela
 | Cart item | A selected line; it may or may not have an SKU and preserves the data used for that session. |
 | Purchase | The record of a completed session and the lines actually recorded. |
 | Snapshot | A copy of data in the context of a decision, so later changes do not rewrite the past. |
+| Push device | An app installation registered to receive push notifications, identified by its FCM token. |
 
 ## How the domains connect
 
@@ -75,11 +76,13 @@ historical reads. Catalog lookup is optional; the domain pages explain each rela
 | Reference data | Dimensions, units, stores, and the seeded category taxonomy | Units give quantities meaning. Categories classify products. Stores contextualize prices and purchases. |
 | Catalog and pricing | Products, SKUs, identifiers, comparison groups and measures, price observations, external catalog sources and lookups | Product groups SKUs; identifiers resolve SKUs. Comparison measures express a presentation-specific equivalence within a shared basis; observations record dated price evidence. |
 | Planning and active shopping | Lists, planned items, sessions, checklist, cart, substitutions, the produce reference list, and produce capture events | A reusable list seeds trip-specific checklist intent; cart lines record selected items and may link to checklist entries or name a produce item. Substitutions connect two lines in the same trip. Capture events record the produce model's answers apart from any user or line. |
+| Notifications | Push devices | A user may register several devices to receive push notifications; an idle shopping session triggers one reminder to them. |
 | Purchase history | Purchase and purchase lines | A completed session produces a purchase whose lines preserve the recorded data. |
 
 Domain reference pages: [Identity and access](domains/identity-and-access.md),
 [Reference data](domains/reference-data.md), [Catalog and pricing](domains/catalog-and-pricing.md),
-[Planning and active shopping](domains/planning-and-shopping.md), and
+[Planning and active shopping](domains/planning-and-shopping.md),
+[Notifications](domains/notifications.md) and
 [Purchase history](domains/purchase-history.md). Each page includes the relevant runtime flow and
 SVGs; the diagrams are illustrations of those domain descriptions.
 
@@ -106,6 +109,7 @@ the business meaning, validation responsibilities, and data movement for each re
 | --- | --- | --- | --- | --- |
 | User | 1 → 0..N | owns | Shopping sessions | Each session has one user owner. |
 | User | 1 → 0..N | owns | Shopping lists | Each list has one user owner. |
+| User | 1 → 0..N | registers | Push devices | Each device token belongs to one user. |
 | Category | 1 → 0..N | classifies | Products | A Product has zero or one direct category. |
 | Product | 1 → 0..N | groups | SKUs | Each SKU belongs to one Product. |
 | SKU | 1 → 0..N | is identified by | Product identifiers | An SKU may have multiple codes or none. |
@@ -133,6 +137,7 @@ the business meaning, validation responsibilities, and data movement for each re
 | Shopping session and purchase | A session is mutable while active; a purchase is a consolidated historical record. |
 | Observed price and current price | A past value does not prove present availability or price. |
 | Remaining budget and savings | Not spending the whole ceiling does not mean a substitution saved money. |
+| Push device and authentication session | A device token receives notifications; an authentication session authorizes API access. Logging out from every device deletes the tokens; logging out of one device does not unless the app removes its token. |
 
 ## Cross-domain rules
 

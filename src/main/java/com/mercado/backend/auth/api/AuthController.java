@@ -232,7 +232,8 @@ public class AuthController {
       summary = "Logout all",
       description =
           "Revokes every refresh-token session for the authenticated user. Existing access "
-              + "tokens can remain valid until their 15-minute expiration.")
+              + "tokens can remain valid until their 15-minute expiration. "
+              + "It also removes the user's push notification tokens.")
   @SecurityRequirement(name = "bearerAuth")
   @ApiResponses({
     @ApiResponse(responseCode = "204", description = "All refresh sessions were revoked."),

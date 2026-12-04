@@ -53,6 +53,12 @@ public class ShoppingSession {
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
 
+  @Column(name = "last_activity_at", nullable = false)
+  private Instant lastActivityAt;
+
+  @Column(name = "idle_reminder_sent_at")
+  private Instant idleReminderSentAt;
+
   @Version
   @Column(nullable = false)
   private long version;
@@ -81,6 +87,7 @@ public class ShoppingSession {
     session.shoppingListNameSnapshot = shoppingListName;
     session.startedAt = now;
     session.createdAt = now;
+    session.lastActivityAt = now;
     return session;
   }
 
@@ -119,5 +126,10 @@ public class ShoppingSession {
     if (amount != null && (amount.signum() < 0 || amount.scale() > 2)) {
       throw new IllegalArgumentException("budget must be a nonnegative amount with two decimals");
     }
+  }
+
+  /** Records that the user changed the trip; resets the idle-reminder clock. */
+  public void touch(Instant now) {
+    this.lastActivityAt = now;
   }
 }

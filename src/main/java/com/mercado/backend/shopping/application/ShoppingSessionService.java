@@ -117,6 +117,7 @@ public class ShoppingSessionService {
     if (!session.isActive()) {
       throw new ShoppingSessionNotActiveException();
     }
+    session.touch(Instant.now(clock));
     return session;
   }
 

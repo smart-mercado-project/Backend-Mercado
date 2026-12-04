@@ -11,6 +11,7 @@ import com.mercado.backend.auth.repository.PasswordResetCodeRepository;
 import com.mercado.backend.auth.repository.PendingRegistrationRepository;
 import com.mercado.backend.auth.repository.RefreshTokenRepository;
 import com.mercado.backend.auth.repository.UserRepository;
+import com.mercado.backend.common.application.AllSessionsRevokedEvent;
 import com.mercado.backend.common.application.InvalidCredentialsException;
 import com.mercado.backend.common.application.InvalidOperationException;
 import com.mercado.backend.common.application.ResourceConflictException;
@@ -24,6 +25,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -66,6 +68,7 @@ public class AuthService {
       MailProvider mailProvider,
       RefreshTokenProperties refreshTokenProperties,
       Clock clock,
+      ApplicationEventPublisher events,
       @Value("${app.security.jwt.issuer}") String issuer,
       @Value("${app.security.jwt.audience}") String audience,
       @Value("${app.security.jwt.access-token-ttl}") long tokenTtlSeconds) {
@@ -83,11 +86,13 @@ public class AuthService {
     this.audience = audience;
     this.tokenTtlSeconds = tokenTtlSeconds;
     this.unusableCodeHash = passwordEncoder.encode(generateCode());
+    this.events = events;
   }
 
   private static final int CODE_VALIDITY_MINUTES = 10;
   private static final Duration RESEND_INTERVAL = Duration.ofSeconds(30);
   private static final SecureRandom RANDOM = new SecureRandom();
+  private final ApplicationEventPublisher events;
 
   @Transactional
   public void startRegistration(RegisterUserCommand command) {
@@ -277,6 +282,7 @@ public class AuthService {
   @Transactional
   public void logoutAll(UUID userId) {
     sessions.revokeActiveSessionsForUser(userId, Instant.now());
+    events.publishEvent(new AllSessionsRevokedEvent(userId));
   }
 
   private IssuedAuthentication issueSession(User user) {
@@ -372,6 +378,7 @@ public class AuthService {
 
     // Revoke existing active sessions for security after password reset
     sessions.revokeActiveSessionsForUser(user.getId(), now);
+    events.publishEvent(new AllSessionsRevokedEvent(user.getId()));
   }
 
   private User checkPasswordResetCode(String email, String code, Instant now) {

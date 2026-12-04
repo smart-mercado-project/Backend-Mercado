@@ -17,6 +17,8 @@ class PasswordRecoveryFlowTest extends IntegrationTestSupport {
     TestUser user = registerUser();
     ResponseEntity<Map> login = login(user.email(), OLD_PASSWORD);
     String refreshToken = (String) login.getBody().get("refreshToken");
+    String pushToken = "fcm-token-" + System.nanoTime();
+    post("/api/me/push-devices", Map.of("token", pushToken, "platform", "ANDROID"), user);
 
     assertThat(forgot(user.email()).getStatusCode()).isEqualTo(HttpStatus.OK);
     String code = mail.lastResetCodeFor(user.email());
@@ -39,6 +41,9 @@ class PasswordRecoveryFlowTest extends IntegrationTestSupport {
                     Map.class)
                 .getStatusCode())
         .isEqualTo(HttpStatus.UNAUTHORIZED);
+    // A lost phone stops getting notifications.
+    assertThat(delete("/api/me/push-devices/" + pushToken, user).status())
+        .isEqualTo(HttpStatus.NOT_FOUND);
 
     // The code works only once.
     assertInvalidCode(reset(user.email(), code, "yet-another-password"));
